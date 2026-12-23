@@ -4,3 +4,4 @@ SPEC.md
 **/gen
 **/dist
 evals/**/results
+**/generated
