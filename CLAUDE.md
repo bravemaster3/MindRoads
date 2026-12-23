@@ -2,6 +2,7 @@
 
 Local first learning app (Tauri 2, thin Rust core, TypeScript) plus community hub. Full spec: SPEC.md.
 Read docs/STATUS.md first, then only the SPEC sections you need.
+New computer, or a tool is missing: follow docs/SETUP.md.
 
 ## Rules that are easy to forget
 
@@ -28,6 +29,7 @@ Read docs/STATUS.md first, then only the SPEC sections you need.
 ## Commands
 
 - `pnpm install`, then `pnpm app` (desktop app) or `pnpm dev` (interface in a browser)
+- `pnpm check:setup` (what this computer still needs), `pnpm get:models` (local test models)
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm check:prose`
 - `pnpm test:screens` (Playwright at 360, 768 and 1440 px). With Edge: set `PW_CHANNEL=msedge`
 - `pnpm eval:quotes` (20 real pages, needs internet the first time)

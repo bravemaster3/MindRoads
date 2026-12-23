@@ -11,11 +11,12 @@ Updated: 2026-12-23. **Phase 0 is not finished.**
 - `mcp-tools`: four tools, tried with Claude Code.
 - Desktop core in Rust: model process and job clock.
 - Coolify deployment plan in SPEC 10.1.
+- Setup guide for a new computer: [SETUP.md](SETUP.md), with `pnpm check:setup` and `pnpm get:models`.
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md).
 
 ## Left in Phase 0
 
-1. Timing of two local models. Needs about 6 GB of free memory.
+1. Timing of two local models. Needs about 6 GB of free memory. Get them with `pnpm get:models qwen3.5-4b gemma-4-e4b`.
 2. CI green on GitHub, which needs a push.
 3. The visuals, sound and job on macOS and Linux.
 

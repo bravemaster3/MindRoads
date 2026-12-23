@@ -8,7 +8,7 @@ Mindroads will be a desktop app that turns any topic into a visual roadmap of st
 
 ## Develop
 
-You need Node 24, pnpm 12, Rust (stable) and the [Tauri system packages](https://tauri.app/start/prerequisites/).
+New computer? Follow [docs/SETUP.md](docs/SETUP.md), or ask your coding assistant to do it. Then:
 
 ```sh
 pnpm install
