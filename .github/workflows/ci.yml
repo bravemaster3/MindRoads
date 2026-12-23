@@ -68,7 +68,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-          cache: pnpm
+          # The pnpm store holds linked folders. On Windows they come back from the cache unreadable
+          # ("Access is denied"), and installing without the cache is just as fast.
+          cache: ${{ runner.os != 'Windows' && 'pnpm' || '' }}
+          package-manager-cache: false
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy, rustfmt
