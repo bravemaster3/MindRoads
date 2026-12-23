@@ -152,6 +152,8 @@ export const Source = z.strictObject({
 export type Source = z.infer<typeof Source>;
 
 const CLAIM_REF = /\[\[claim:([^\]]+)\]\]/g;
+export const claimsUsedIn = (blocks: readonly Block[]): Set<Id> =>
+  new Set(Array.from(JSON.stringify(blocks).matchAll(CLAIM_REF), (m) => m[1]!));
 
 export const Step = z
   .strictObject({
@@ -167,8 +169,8 @@ export const Step = z
     if (!unique(step.blocks.map((b) => b.id))) fail("block ids must be unique");
     if (!unique(step.claims.map((c) => c.id))) fail("claim ids must be unique");
     const claims = new Set(step.claims.map((c) => c.id));
-    for (const [, ref] of JSON.stringify(step.blocks).matchAll(CLAIM_REF))
-      if (!claims.has(ref!)) fail(`text refers to a missing claim: ${ref}`);
+    for (const ref of claimsUsedIn(step.blocks))
+      if (!claims.has(ref)) fail(`text refers to a missing claim: ${ref}`);
   });
 export type Step = z.infer<typeof Step>;
 
