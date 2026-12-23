@@ -3,6 +3,7 @@
  * Windows only, because it uses the WebView2 debugging port.
  *
  *   node evals/desktop/drive.mjs <app.exe> screens [screenshot folder]
+ *   node evals/desktop/drive.mjs <app.exe> learn
  *   node evals/desktop/drive.mjs <app.exe> writer <model.gguf>
  *   node evals/desktop/drive.mjs <app.exe> job <minutes>
  *
@@ -59,7 +60,8 @@ try {
     await open("visuals");
     await page
       .waitForFunction(
-        () => /^10 of 10/.test(document.querySelector("[data-testid=visuals-ready]")?.textContent),
+        () =>
+          /^(\d+) of \1 /.test(document.querySelector("[data-testid=visuals-ready]")?.textContent),
         undefined,
         { timeout: 30_000 },
       )
@@ -86,6 +88,32 @@ try {
         () => true,
       ),
     );
+  } else if (mode === "learn") {
+    // The learner's screens, in the web view of the system: every example, every step.
+    await page.goto(`${base}/?lang=en&all#/`);
+    const roads = await page.locator(".mr-card h3 a").evaluateAll((all) => all.map((a) => a.hash));
+    report.roadmaps = roads.length;
+    report.steps = [];
+    for (const road of roads) {
+      await page.goto(`${base}/?lang=en&all${road}`);
+      await page.locator(".mr-stage li a").first().waitFor();
+      const steps = await page
+        .locator(".mr-stage li a")
+        .evaluateAll((all) => all.map((a) => a.hash));
+      for (const step of steps) {
+        await page.goto(`${base}/?lang=en&all${step}`);
+        const wanted = await page.locator("[data-visual-id]").count();
+        await page.locator(`.mr-reader[data-drawn="${wanted}"]`).waitFor({ timeout: 30_000 });
+        report.steps.push(`${await page.locator("h1").textContent()}: ${wanted} drawings`);
+      }
+      await page.goto(`${base}/?lang=en&all${road}`);
+    }
+    const save = page.waitForEvent("download", { timeout: 10_000 }).then(
+      (d) => d.suggestedFilename(),
+      () => "no download started",
+    );
+    await page.getByRole("button", { name: "Save as a file" }).click();
+    report.save = await save;
   } else if (mode === "writer") {
     await open("writer");
     await page.getByLabel("Model").selectOption(argument);
@@ -114,7 +142,7 @@ try {
     const after = browser.contexts()[0].pages()[0];
     report.job = JSON.parse(await after.getByTestId("job").getAttribute("data-run"));
     report.finished = report.job.done === minutes * 60;
-  } else throw new Error("mode must be screens, writer or job");
+  } else throw new Error("mode must be screens, learn, writer or job");
   report.problems = problems;
 } catch (error) {
   report.failed = String(error);

@@ -23,7 +23,7 @@ for (const theme of ["light", "dark"] as const)
             .then(() => expect(page.locator(".react-flow__node:visible")).toHaveCount(100));
         if (name === "visuals")
           await expect(page.getByTestId("visuals-ready"))
-            .toHaveText("10 of 10 drawn", {
+            .toHaveText("18 of 18 drawn", {
               timeout: 30_000,
             })
             .then(() =>

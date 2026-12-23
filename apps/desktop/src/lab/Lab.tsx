@@ -17,7 +17,9 @@ const pages: [string, MessageKey, ComponentType<{ dark: boolean }>][] = [
 ];
 const current = () => pages.find(([id]) => `#${id}` === location.hash) ?? pages[0]!;
 
-/** Phase 0 only. The real screens (SPEC 11) replace this from Phase 3. */
+export const isLabPage = (hash: string) => pages.some(([id]) => `#${id}` === hash);
+
+/** Checks for developers, apart from the learner's screens. */
 export const Lab = () => {
   const { t } = useT();
   const dark = useDark();
@@ -30,9 +32,9 @@ export const Lab = () => {
   return (
     <div className="mx-auto max-w-[1536px] px-4 py-6 md:px-8">
       <header className="mb-6">
-        <p className="m-0 font-semibold">
-          {t("app.title", { name: APP_NAME, tagline: t("app.tagline") })}
-        </p>
+        <a href="#/" className="font-semibold text-[color:var(--mr-ink)]">
+          {t("lab.back", { name: APP_NAME })}
+        </a>
         <h1 className="mt-2 mb-1 text-[length:var(--mr-text-title)] leading-tight font-bold">
           {t("lab.title")}
         </h1>

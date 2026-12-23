@@ -1,4 +1,4 @@
-import { VisualView, type VisualLabels } from "@mindroads/renderers";
+import { VisualView } from "@mindroads/renderers";
 import { Visual } from "@mindroads/format";
 import { useCallback, useMemo, useState } from "react";
 import { useT } from "../i18n.tsx";
@@ -8,14 +8,13 @@ import { samples } from "./samples.ts";
 const Item = ({
   index,
   dark,
-  labels,
   report,
 }: {
   index: number;
   dark: boolean;
-  labels: VisualLabels;
   report: (index: number, error: string | null) => void;
 }) => {
+  const { t, locale } = useT();
   const sample = samples[index]!;
   const visual = useMemo(() => Visual.parse(sample.visual), [sample]);
   const onResult = useCallback((e: string | null) => report(index, e), [report, index]);
@@ -28,7 +27,8 @@ const Item = ({
         visual={visual}
         altText={sample.altText}
         dark={dark}
-        labels={labels}
+        locale={locale}
+        say={t}
         onResult={onResult}
       />
       <figcaption className="mt-3 text-[length:var(--mr-text-small)] text-[color:var(--mr-ink-soft)]">
@@ -45,16 +45,6 @@ export const VisualLab = ({ dark }: { dark: boolean }) => {
     (index: number, error: string | null) => setResults((r) => ({ ...r, [index]: error })),
     [],
   );
-  const labels = useMemo<VisualLabels>(
-    () => ({
-      failed: t("visual.failed"),
-      loading: t("visual.loading"),
-      play: t("visual.play"),
-      stop: t("visual.stop"),
-      playFailed: (reason) => t("visual.playFailed", { reason }),
-    }),
-    [t],
-  );
   const errors = Object.entries(results).filter(([, e]) => e !== null);
   return (
     <section>
@@ -67,7 +57,7 @@ export const VisualLab = ({ dark }: { dark: boolean }) => {
       </p>
       <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
         {samples.map((s, i) => (
-          <Item key={s.visual.type} index={i} dark={dark} labels={labels} report={report} />
+          <Item key={s.visual.type} index={i} dark={dark} report={report} />
         ))}
       </div>
       <pre data-testid="visuals-errors" hidden>

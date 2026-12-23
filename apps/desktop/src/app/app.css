@@ -1,0 +1,372 @@
+/* The learner's screens. Tokens only. No gradients and no glass (SPEC 11): colour does the work. */
+.mr-top,
+.mr-page,
+.mr-bar,
+.mr-reader {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+.mr-top {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+}
+.mr-brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  color: var(--mr-ink);
+  font: 750 1.35rem var(--mr-font-display);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+.mr-plain,
+.mr-back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--mr-ink-soft);
+  font-weight: 600;
+  text-decoration: none;
+}
+:is(.mr-plain, .mr-back):hover {
+  color: var(--mr-ink);
+  text-decoration: underline;
+}
+.mr-page {
+  display: grid;
+  gap: var(--mr-space-8);
+  padding-block: var(--mr-space-6) 96px;
+}
+.mr-page > * {
+  min-width: 0;
+}
+.mr-display {
+  max-width: 18ch;
+  margin: 0;
+  font-size: var(--mr-text-display);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.mr-go {
+  display: inline-flex;
+  min-height: 56px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--mr-space-3) 28px;
+  border-radius: 28px;
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: transform 180ms var(--mr-ease);
+}
+.mr-go:hover {
+  transform: translateY(-2px);
+}
+.mr-go:active {
+  transform: scale(0.98);
+}
+:is(.mr-hero, .mr-roadhead, .mr-done) :focus-visible {
+  outline-color: var(--mr-on-cover);
+}
+
+.mr-hero,
+.mr-roadhead {
+  overflow: hidden;
+  border-radius: 32px;
+  background: var(--cover);
+  color: var(--mr-on-cover);
+}
+.mr-hero {
+  display: grid;
+  align-items: center;
+  gap: var(--mr-space-6);
+  padding: clamp(24px, 5vw, 56px);
+}
+.mr-hero p {
+  margin: 0;
+  font-weight: 600;
+}
+.mr-hero h2 {
+  margin: var(--mr-space-2) 0 var(--mr-space-6);
+  font-size: clamp(1.75rem, 1.3rem + 2.4vw, 3rem);
+  font-weight: 750;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.mr-road {
+  display: block;
+  width: 100%;
+}
+.mr-road circle {
+  transition: fill 400ms var(--mr-ease);
+}
+@media (min-width: 900px) {
+  .mr-hero {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+
+.mr-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mr-space-3);
+  margin-block-start: var(--mr-space-4);
+}
+.mr-row h2,
+.mr-split h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 750;
+}
+.mr-cards {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--mr-space-6);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  list-style: none;
+}
+.mr-card {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  padding-block-end: var(--mr-space-6);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  transition: transform 220ms var(--mr-ease);
+}
+.mr-card:hover {
+  transform: translateY(-4px);
+}
+.mr-card > :not(.mr-cover) {
+  margin-inline: var(--mr-space-6);
+}
+.mr-cover {
+  padding: var(--mr-space-4) 0;
+  background: var(--cover);
+  color: var(--mr-on-cover);
+}
+.mr-card h3 {
+  margin-block: 20px var(--mr-space-2);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mr-card h3 a {
+  color: var(--mr-ink);
+  text-decoration: none;
+}
+/* The whole card is the link, with one name for a screen reader. */
+.mr-card h3 a::after {
+  position: absolute;
+  border-radius: inherit;
+  content: "";
+  inset: 0;
+}
+.mr-card:has(a:focus-visible) {
+  outline: 3px solid var(--mr-accent);
+  outline-offset: 3px;
+}
+.mr-card h3 a:focus-visible {
+  outline: none;
+}
+.mr-card p {
+  margin-block: 0 var(--mr-space-4);
+  color: var(--mr-ink-soft);
+}
+.mr-card .mr-meta {
+  margin-block: auto 0;
+  color: var(--mr-ink);
+  font-size: var(--mr-text-small);
+  font-weight: 700;
+}
+
+.mr-roadhead {
+  padding: clamp(24px, 5vw, 56px);
+}
+.mr-roadhead > p {
+  max-width: 56ch;
+  margin-block: var(--mr-space-4) var(--mr-space-6);
+  font-size: var(--mr-text-large);
+  line-height: 1.45;
+}
+.mr-roadhead > .mr-finished {
+  margin-block-end: 0;
+  font-weight: 700;
+}
+.mr-map {
+  height: 190px;
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+}
+.mr-split {
+  display: grid;
+  gap: var(--mr-space-12);
+}
+@media (min-width: 900px) {
+  .mr-split {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+.mr-split aside ul {
+  margin-block: var(--mr-space-3);
+  padding-inline-start: 20px;
+  list-style: disc;
+}
+.mr-split aside li {
+  margin-block-end: var(--mr-space-2);
+}
+.mr-split aside .mr-button {
+  margin-block-start: var(--mr-space-4);
+}
+.mr-stage + .mr-stage {
+  margin-block-start: var(--mr-space-8);
+}
+.mr-stage ol {
+  margin: var(--mr-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mr-stage li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-3);
+}
+.mr-stage li > svg {
+  position: relative;
+}
+/* The line runs from the first station to the last, behind the marks. */
+.mr-stage li::before {
+  position: absolute;
+  width: 6px;
+  background: var(--line);
+  content: "";
+  inset-block: 0;
+  inset-inline-start: 9px;
+}
+.mr-stage li:first-child::before {
+  inset-block-start: 50%;
+}
+.mr-stage li:last-child::before {
+  inset-block-end: 50%;
+}
+.mr-stage li a {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 14px var(--mr-space-4);
+  border-radius: var(--mr-radius);
+  color: var(--mr-ink);
+  line-height: 1.35;
+  text-decoration: none;
+}
+.mr-stage li a:hover,
+.mr-stage li[data-state="next"] a {
+  background: var(--mr-surface);
+}
+.mr-stage li a span {
+  color: var(--mr-ink-soft);
+  font-size: var(--mr-text-small);
+}
+
+.mr-bar {
+  position: sticky;
+  z-index: 5;
+  display: flex;
+  max-width: none;
+  align-items: center;
+  gap: var(--mr-space-4);
+  padding-block: var(--mr-space-2);
+  background: var(--mr-paper);
+  inset-block-start: 0;
+}
+.mr-bar [role="progressbar"] {
+  overflow: hidden;
+  height: 10px;
+  flex: 1;
+  border-radius: 5px;
+  background: var(--mr-sunken);
+}
+.mr-bar [role="progressbar"] span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--mr-accent);
+  transform-origin: left;
+  transition: transform 400ms var(--mr-ease);
+}
+[dir="rtl"] .mr-bar [role="progressbar"] span {
+  transform-origin: right;
+}
+.mr-reader {
+  max-width: 800px;
+  padding-block: var(--mr-space-8) 96px;
+}
+.mr-reader .mr-step {
+  max-width: none;
+}
+.mr-reader .mr-block {
+  animation: mr-arrive 420ms var(--mr-ease);
+}
+@keyframes mr-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+.mr-button.mr-wide {
+  min-height: 56px;
+  align-self: start;
+  padding-inline: 36px;
+  border-radius: 28px;
+  font-size: 1.1rem;
+}
+
+.mr-done {
+  display: flex;
+  min-height: calc(100dvh - 72px);
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--mr-space-6);
+  padding: var(--mr-space-8) var(--mr-space-4);
+  background: var(--cover);
+  color: var(--mr-on-cover);
+  text-align: center;
+}
+.mr-done .mr-road {
+  max-width: 460px;
+  animation: mr-arrive 600ms var(--mr-ease);
+}
+.mr-done h1:focus {
+  outline: none;
+}
+.mr-done p {
+  max-width: 44ch;
+  margin: 0;
+  font-size: var(--mr-text-large);
+}
+.mr-done .mr-plain {
+  color: var(--mr-on-cover);
+}
+@media (max-width: 480px) {
+  .mr-button.mr-wide {
+    width: 100%;
+  }
+}

@@ -19,6 +19,7 @@
     "get:models": "node scripts/get-models.mjs",
     "check:prose": "node scripts/check-prose.mjs",
     "eval:quotes": "tsx evals/quote-matching/run.ts",
+    "eval:examples": "tsx evals/examples/check-quotes.ts",
     "test:screens": "pnpm --filter @mindroads/desktop exec vite build --outDir ../../.cache/preview && playwright test"
   },
   "devDependencies": {

@@ -110,6 +110,114 @@ export const samples: { altText: string; visual: Visual }[] = [
       ],
     },
   },
+  {
+    altText: "Bread has four ingredients. Flour gives gluten and starch, yeast gives gas.",
+    visual: {
+      type: "mindmap",
+      nodes: [
+        { key: "bread", label: "Bread" },
+        { key: "flour", label: "Flour", parent: "bread" },
+        { key: "gluten", label: "Gluten holds the gas", parent: "flour" },
+        { key: "starch", label: "Starch sets in the oven", parent: "flour" },
+        { key: "yeast", label: "Yeast", parent: "bread" },
+        { key: "gas", label: "Gas and flavour", parent: "yeast" },
+        { key: "water", label: "Water", parent: "bread" },
+        { key: "salt", label: "Salt", parent: "bread" },
+      ],
+    },
+  },
+  {
+    altText: "A browser asks a server for a page, and the server sends it back.",
+    visual: {
+      type: "sequence",
+      actors: [
+        { key: "browser", label: "Browser" },
+        { key: "server", label: "Server; #1" },
+      ],
+      messages: [
+        { from: "browser", to: "server", label: "Please send the page", reply: false },
+        { from: "server", to: "browser", label: "Here it is: 200 <OK>", reply: true },
+      ],
+    },
+  },
+  {
+    altText: "Three early space flights, from 1957 to 1969.",
+    visual: {
+      type: "timeline",
+      events: [
+        { when: "1957", title: "Sputnik 1", detail: "The first artificial satellite." },
+        { when: "1961", title: "Vostok 1", detail: "The first person in orbit." },
+        { when: "1969", title: "Apollo 11" },
+      ],
+    },
+  },
+  {
+    altText: "A wave whose height and speed can be changed, and a hyperbola with a gap at zero.",
+    visual: {
+      type: "plot",
+      xLabel: "x",
+      yLabel: "y",
+      x: [-6, 6],
+      y: [-3, 3],
+      curves: [
+        { label: "Wave", formula: "a * sin(b * x)" },
+        { label: "1 divided by x", formula: "1 / x" },
+      ],
+      sliders: [
+        { key: "a", label: "Height", min: 0, max: 3, step: 0.1, value: 2 },
+        { key: "b", label: "Speed", min: 0.5, max: 4, step: 0.5, value: 1 },
+      ],
+    },
+  },
+  {
+    altText: "The chord of D major: D with finger 1, F sharp with finger 3, A with finger 5.",
+    visual: {
+      type: "keyboard",
+      from: "C4",
+      to: "B4",
+      pressed: [
+        { note: "D4", finger: 1 },
+        { note: "F#4", finger: 3 },
+        { note: "A4", finger: 5 },
+      ],
+    },
+  },
+  {
+    altText: "The D major chord on a guitar. The lowest string is not played.",
+    visual: {
+      type: "fretboard",
+      strings: ["E2", "A2", "D3", "G3", "B3", "E4"],
+      firstFret: 1,
+      frets: 4,
+      dots: [
+        { string: 1, fret: 0 },
+        { string: 2, fret: 0 },
+        { string: 3, fret: 2, finger: 1 },
+        { string: 4, fret: 3, finger: 3 },
+        { string: 5, fret: 2, finger: 2 },
+      ],
+      muted: [0],
+    },
+  },
+  {
+    altText: "A cannon on a mountain. A slow ball lands nearby, a fast ball goes around the Earth.",
+    visual: {
+      type: "illustration",
+      svg: `<svg viewBox="0 0 200 160"><circle cx="100" cy="95" r="45" fill="var(--mr-line-1)" fill-opacity="0.25" stroke="var(--mr-line-1)" stroke-width="2"/><path d="M94 51L100 32L106 51Z" fill="var(--mr-ink-soft)"/><path d="M100 32C118 32 130 45 134 64" fill="none" stroke="var(--mr-line-2)" stroke-width="2" stroke-dasharray="4 3"/><circle cx="100" cy="95" r="62" fill="none" stroke="var(--mr-accent)" stroke-width="2"/><text x="140" y="62" font-size="11">slow</text><text x="150" y="38" font-size="11">fast</text></svg>`,
+    },
+  },
+  {
+    altText: "The Earth above the horizon of the Moon.",
+    visual: {
+      type: "image",
+      author: "NASA, William Anders",
+      licence: "Public domain",
+      from: {
+        kind: "commons",
+        page: "https://commons.wikimedia.org/wiki/File:NASA-Apollo8-Dec24-Earthrise.jpg",
+      },
+    },
+  },
 ];
 
 /** Written for this check, so nobody's text is redistributed. */

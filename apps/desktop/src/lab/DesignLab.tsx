@@ -70,7 +70,7 @@ const Everything = () => {
             {t("design.sample")}
           </p>
         ))}
-        <p className="max-w-[68ch]" style={{ fontFamily: "var(--mr-font-reading)" }}>
+        <p className="max-w-[68ch]" style={{ fontFamily: "var(--mr-font-display)" }}>
           {t("design.sample")}
         </p>
       </Group>
