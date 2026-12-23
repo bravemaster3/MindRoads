@@ -32,7 +32,7 @@ New computer, or a tool is missing: follow docs/SETUP.md.
 - `pnpm check:setup` (what this computer still needs), `pnpm get:models` (local test models)
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test`, `pnpm check:prose`
 - `pnpm test:screens` (Playwright at 360, 768 and 1440 px). With Edge: set `PW_CHANNEL=msedge`
-- `pnpm eval:quotes` (20 real pages, needs internet the first time)
+- `pnpm eval:quotes` (20 real pages, needs internet the first time), `pnpm eval:examples` (quotes of the examples)
 - Rust: `cargo test`, `cargo clippy` in `apps/desktop/src-tauri`. Tests also write `src/generated`
 - `pnpm --filter @mindroads/desktop tauri build`
 - The repository may sit in a synced folder: set `CARGO_TARGET_DIR` outside it.

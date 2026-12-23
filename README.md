@@ -4,7 +4,7 @@
 
 Mindroads will be a desktop app that turns any topic into a visual roadmap of steps, grounded in real sources, plus a community hub for sharing them. It runs on your own computer and needs no account.
 
-**State:** early foundations. It cannot create a roadmap yet. See [docs/STATUS.md](docs/STATUS.md) for what works, and [SPEC.md](SPEC.md) for the plan.
+**State:** early. You can learn from three example roadmaps, save them and open roadmap files. It cannot create a roadmap yet. See [docs/STATUS.md](docs/STATUS.md) for what works, and [SPEC.md](SPEC.md) for the plan.
 
 ## Develop
 
