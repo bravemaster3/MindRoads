@@ -1,31 +1,46 @@
 /*
- * Mindroads design tokens. Field guide feeling: warm paper, dark ink, one accent.
+ * Mindroads design tokens. A clear transit map: crisp ground, deep ink, one accent, bright lines.
  * Spacing follows an 8 px grid with 4 px steps inside components. Type scale ratio 1.2.
  * Every pair used for text is checked by tokens.test.ts, light and dark.
  */
+@import "@fontsource-variable/figtree";
+@import "@fontsource-variable/bricolage-grotesque";
+
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --mr-paper: #f6f1e7;
-  --mr-surface: #fdfaf3;
-  --mr-sunken: #ebe4d6;
-  --mr-rule: #8a8271;
-  --mr-ink: #26231e;
-  --mr-ink-soft: #5b5549;
-  --mr-accent: #a5402b;
-  --mr-accent-strong: #873220;
-  --mr-on-accent: #fdfaf3;
-  --mr-good: #2f6b3a;
-  --mr-warning: #7d5300;
-  --mr-error: #a3232f;
-  --mr-info: #23607a;
+  --mr-paper: #f4f6fc;
+  --mr-surface: #fefeff;
+  --mr-sunken: #e6eaf6;
+  --mr-rule: #78819b;
+  --mr-ink: #12172b;
+  --mr-ink-soft: #4a5370;
+  --mr-accent: #2546e0;
+  --mr-accent-strong: #1a34b4;
+  --mr-on-accent: #fefeff;
+  --mr-good: #08704a;
+  --mr-warning: #8a5200;
+  --mr-error: #bd1f3a;
+  --mr-info: #0b6580;
 
-  --mr-line-1: #1f6f78;
-  --mr-line-2: #b4552d;
-  --mr-line-3: #5d5aa8;
-  --mr-line-4: #4c7a34;
-  --mr-line-5: #a03e72;
-  --mr-line-6: #8a6a14;
+  --mr-line-1: #2f5bea;
+  --mr-line-2: #c9430d;
+  --mr-line-3: #0b8457;
+  --mr-line-4: #b3209a;
+  --mr-line-5: #9a6203;
+  --mr-line-6: #0b7f99;
+
+  /* Covers keep their colour in both themes. White text on them passes 4.5 to 1. */
+  --mr-cover-1: #2446d8;
+  --mr-cover-2: #b93b0a;
+  --mr-cover-3: #08734b;
+  --mr-cover-4: #9c1b86;
+  --mr-cover-5: #5a3fc4;
+  --mr-cover-6: #086a80;
+  --mr-on-cover: #fefeff;
+  /* Only for the moment something is finished. */
+  --mr-sun: #ffd042;
+  --mr-on-sun: #12172b;
 
   --mr-space-1: 4px;
   --mr-space-2: 8px;
@@ -34,45 +49,50 @@
   --mr-space-6: 24px;
   --mr-space-8: 32px;
   --mr-space-12: 48px;
+  --mr-space-16: 64px;
 
   --mr-text-small: 0.875rem;
   --mr-text-body: 1.0625rem;
   --mr-text-large: 1.275rem;
   --mr-text-title: 1.875rem;
+  --mr-text-display: clamp(2.25rem, 1.6rem + 2.9vw, 3.75rem);
   --mr-measure: 68ch;
 
-  --mr-radius: 8px;
-  --mr-radius-small: 4px;
+  --mr-radius-large: 24px;
+  --mr-radius: 14px;
+  --mr-radius-small: 8px;
   --mr-control: 44px;
 
+  /* Bundled, so they work offline. Other scripts use the fonts of the system. */
   --mr-font:
-    ui-sans-serif, system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic", "Noto Sans JP",
-    sans-serif;
-  --mr-font-reading: Charter, "Iowan Old Style", "Sitka Text", Cambria, "Noto Serif", serif;
+    "Figtree Variable", ui-sans-serif, system-ui, "Segoe UI", "Noto Sans", "Noto Sans Arabic",
+    "Noto Sans JP", sans-serif;
+  --mr-font-display: "Bricolage Grotesque Variable", var(--mr-font);
+  --mr-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --mr-paper: #1c1a17;
-  --mr-surface: #26231f;
-  --mr-sunken: #141210;
-  --mr-rule: #7d7565;
-  --mr-ink: #ece6da;
-  --mr-ink-soft: #b9b1a1;
-  --mr-accent: #e8937c;
-  --mr-accent-strong: #f0a994;
-  --mr-on-accent: #1c1a17;
-  --mr-good: #8cc792;
-  --mr-warning: #e0b45c;
-  --mr-error: #f09a9a;
-  --mr-info: #86c0d8;
+  --mr-paper: #0d1120;
+  --mr-surface: #181e33;
+  --mr-sunken: #080b16;
+  --mr-rule: #6d7793;
+  --mr-ink: #eceffa;
+  --mr-ink-soft: #a9b2cc;
+  --mr-accent: #93aaff;
+  --mr-accent-strong: #b3c3ff;
+  --mr-on-accent: #0d1120;
+  --mr-good: #5fd6a2;
+  --mr-warning: #f2bd55;
+  --mr-error: #ff97a6;
+  --mr-info: #74cbe6;
 
-  --mr-line-1: #5fb6bf;
-  --mr-line-2: #e08a62;
-  --mr-line-3: #a3a0e6;
-  --mr-line-4: #93c178;
-  --mr-line-5: #de86b3;
-  --mr-line-6: #cfae55;
+  --mr-line-1: #7f9bff;
+  --mr-line-2: #ff9566;
+  --mr-line-3: #45cf97;
+  --mr-line-4: #ee82da;
+  --mr-line-5: #eebb4d;
+  --mr-line-6: #55c8e2;
 }
 
 body {
@@ -82,6 +102,13 @@ body {
   font: 400 var(--mr-text-body) / 1.55 var(--mr-font);
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--mr-font-display);
+  letter-spacing: -0.02em;
+}
+
 :focus-visible {
   outline: 3px solid var(--mr-accent);
   outline-offset: 2px;
@@ -89,11 +116,17 @@ body {
 
 .mr-button {
   min-height: var(--mr-control);
-  padding: var(--mr-space-2) var(--mr-space-4);
+  padding: var(--mr-space-2) 20px;
   border: 1px solid transparent;
   border-radius: var(--mr-radius);
   font: 600 1rem/1.3 var(--mr-font);
   cursor: pointer;
+  transition:
+    transform 140ms var(--mr-ease),
+    background-color 140ms var(--mr-ease);
+}
+.mr-button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .mr-button[data-kind="primary"] {
   background: var(--mr-accent);

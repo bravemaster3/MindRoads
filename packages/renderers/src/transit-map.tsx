@@ -20,6 +20,8 @@ export interface Station {
   stage: number;
   state: StationState;
   stateLabel: string;
+  /** Opens the step. Without it the station is only a mark. */
+  href?: string;
 }
 export interface Track {
   from: string;
@@ -48,7 +50,16 @@ const StationView = ({ data: { station } }: NodeProps<StationNode>) => (
     <div style={{ position: "relative", display: "flex", justifyContent: "center" }}>
       <StationMark state={station.state} stage={station.stage} />
     </div>
-    <div style={{ fontSize: 14, lineHeight: 1.25, marginTop: 4 }}>{station.title}</div>
+    <div style={{ fontSize: 14, lineHeight: 1.25, marginTop: 4 }}>
+      {station.href ? (
+        <a className="mr-station nopan" href={station.href}>
+          {station.title}
+          <span className="mr-hidden"> {station.stateLabel}</span>
+        </a>
+      ) : (
+        station.title
+      )}
+    </div>
   </div>
 );
 
@@ -85,7 +96,7 @@ const layout = async (stations: Station[], tracks: Track[]) => {
  * Reports once every track is drawn and the stations are visible. It looks at the page itself,
  * because useNodesInitialized stays false when nodes are passed in without a change handler.
  */
-const Painted = ({ tracks, onPainted }: { tracks: number; onPainted: () => void }) => {
+export const Painted = ({ tracks, onPainted }: { tracks: number; onPainted: () => void }) => {
   const marker = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     let frame = 0;
@@ -109,11 +120,14 @@ export const TransitMap = ({
   tracks,
   label,
   onReady,
+  still = false,
 }: {
   stations: Station[];
   tracks: Track[];
   label: string;
   onReady?: (ms: number) => void;
+  /** Fits the picture and leaves scrolling to the page. For small maps. */
+  still?: boolean;
 }) => {
   const [places, setPlaces] = useState<Map<string, { x: number; y: number }> | null>(null);
   const [started] = useState(() => performance.now());
@@ -157,11 +171,18 @@ export const TransitMap = ({
       nodesDraggable={false}
       nodesConnectable={false}
       minZoom={0.1}
+      maxZoom={still ? 1.25 : 2}
       fitView
+      nodesFocusable={!still}
+      panOnDrag={!still}
+      zoomOnScroll={!still}
+      zoomOnPinch={!still}
+      zoomOnDoubleClick={!still}
+      preventScrolling={!still}
       aria-label={label}
-      style={{ background: "var(--mr-paper)" }}
+      style={{ background: "transparent" }}
     >
-      <Controls showInteractive={false} />
+      {!still && <Controls showInteractive={false} />}
       <Painted tracks={tracks.length} onPainted={painted} />
     </ReactFlow>
   );

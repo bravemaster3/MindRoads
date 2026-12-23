@@ -20,6 +20,11 @@ const contrast = (a: string, b: string) => {
   return (high + 0.05) / (low + 0.05);
 };
 
+it.each([1, 2, 3, 4, 5, 6])("white text on cover %i is readable", (n) => {
+  const light = themeOf('[data-theme="light"]');
+  expect(contrast(light["on-cover"]!, light[`cover-${n}`]!)).toBeGreaterThanOrEqual(4.5);
+});
+
 describe.each([
   ["light", themeOf('[data-theme="light"]')],
   ["dark", themeOf('[data-theme="dark"]')],

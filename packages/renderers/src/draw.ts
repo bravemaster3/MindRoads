@@ -7,6 +7,7 @@ import type { Visual } from "@mindroads/format";
 export interface DrawContext {
   element: HTMLElement;
   dark: boolean;
+  altText: string;
   /** Unique and safe to use as an element id. */
   id: string;
 }
@@ -44,33 +45,64 @@ export const flowSource = (v: Spec<"flow">): string =>
     ),
   ].join("\n");
 
-export const flow = async (v: Spec<"flow">, ctx: DrawContext): Promise<Cleanup> => {
+export const sequenceSource = (v: Spec<"sequence">): string =>
+  [
+    "sequenceDiagram",
+    ...v.actors.map((a) => `participant a_${a.key} as ${mermaidText(a.label).slice(1, -1)}`),
+    ...v.messages.map(
+      (m) =>
+        `a_${m.from}${m.reply ? "-->>" : "->>"}a_${m.to}: ${mermaidText(m.label).slice(1, -1)}`,
+    ),
+  ].join("\n");
+
+const mermaidSvg = async (source: string, ctx: DrawContext): Promise<Cleanup> => {
   const [{ default: mermaid }, { default: purify }] = await Promise.all([
     import("mermaid"),
     import("dompurify"),
   ]);
+  const [ink, surface, sunken, border] = [css("ink"), css("surface"), css("sunken"), css("line-1")];
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: "strict",
     theme: "base",
     themeVariables: {
       darkMode: ctx.dark,
-      background: css("surface"),
-      primaryColor: css("sunken"),
-      primaryTextColor: css("ink"),
-      primaryBorderColor: css("line-1"),
+      background: surface,
+      primaryColor: sunken,
+      primaryTextColor: ink,
+      primaryBorderColor: border,
       lineColor: css("ink-soft"),
-      edgeLabelBackground: css("surface"),
+      edgeLabelBackground: surface,
+      actorBkg: sunken,
+      actorBorder: border,
+      actorTextColor: ink,
+      actorLineColor: css("rule"),
+      signalColor: ink,
+      signalTextColor: ink,
     },
+    sequence: { mirrorActors: false, wrap: true },
   });
-  const { svg } = await mermaid.render(`mermaid-${ctx.id}`, flowSource(v));
+  const { svg } = await mermaid.render(`mermaid-${ctx.id}`, source);
   ctx.element.innerHTML = purify.sanitize(svg, {
     USE_PROFILES: { svg: true, svgFilters: true },
     ADD_TAGS: ["style"],
     FORBID_TAGS: ["foreignObject", "a", "image"],
   });
+  // Wide drawings scroll inside their frame instead of shrinking until nobody can read them.
+  const drawn = ctx.element.querySelector("svg");
+  const natural = drawn?.viewBox.baseVal.width ?? 0;
+  if (drawn) drawn.style.minWidth = `${Math.round(natural * 0.8)}px`;
+  drawn?.setAttribute("aria-hidden", "true");
+  ctx.element.className = "mr-scroll";
+  // The keyboard must reach what can be scrolled.
+  ctx.element.tabIndex = 0;
+  ctx.element.setAttribute("role", "group");
+  ctx.element.setAttribute("aria-label", ctx.altText);
   return () => ctx.element.replaceChildren();
 };
+export const flow = (v: Spec<"flow">, ctx: DrawContext) => mermaidSvg(flowSource(v), ctx);
+export const sequence = (v: Spec<"sequence">, ctx: DrawContext) =>
+  mermaidSvg(sequenceSource(v), ctx);
 
 export const chart = async (v: Spec<"chart">, { element }: DrawContext): Promise<Cleanup> => {
   const [vega, lite, { expressionInterpreter }] = await Promise.all([
@@ -320,6 +352,9 @@ interface NoteEvent {
 export const music = async (v: Spec<"music">, { element }: DrawContext): Promise<Tune> => {
   const { default: abcjs } = await import("abcjs");
   const [tune] = abcjs.renderAbc(element, v.abc, {
+    // As wide as its frame, with as many bars per line as stay readable.
+    staffwidth: Math.max(240, element.clientWidth - 24),
+    wrap: { minSpacing: 1.6, maxSpacing: 2.8, preferredMeasuresPerLine: 4 },
     responsive: "resize",
     foregroundColor: css("ink"),
     paddingleft: 0,

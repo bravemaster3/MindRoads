@@ -7,7 +7,8 @@ const FORBIDDEN =
   /\b(commit(s|ted)?|hash(es)?|fork(s|ed)?|pull requests?|PRs?|merge(s|d)?|merge requests?|diffs?|branch(es)?|maintainers?|contributors?|issues?|revert(s|ed)?|reset|conflicts?|repo(s|sitory)?)\b/i;
 /** SPEC 11, words kept for an Advanced section. */
 const TECHNICAL = /\b(tokens?|inference|quanti[sz]ation|context window|embeddings?)\b/i;
-const argumentsIn = (text: string) => [...text.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort();
+const argumentsIn = (text: string) =>
+  [...text.matchAll(/\{(\w+)(?=[,}])/g)].map((m) => m[1]).sort();
 
 describe("English messages", () => {
   it.each(english)("%s uses plain words", (key, text) => {

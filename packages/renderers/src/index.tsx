@@ -1,88 +1,63 @@
 import type { Visual } from "@mindroads/format";
 import { Button, Notice } from "@mindroads/ui";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { ConceptMapView } from "./concept-map.tsx";
 import * as draw from "./draw.ts";
-import { TransitMap, type Station, type Track } from "./transit-map.tsx";
+import { InlineText } from "./inline.tsx";
+import { FretboardView, KeyboardView } from "./instruments.tsx";
+import type { Say } from "./labels.ts";
+import { PlotView } from "./plot.tsx";
+import { IllustrationView, ImageView, MindMapView, TimelineView } from "./trees.tsx";
 
 export * from "./transit-map.tsx";
-export { flowSource } from "./draw.ts";
+export * from "./step-view.tsx";
+export * from "./labels.ts";
+export { InlineText, RichText } from "./inline.tsx";
 
-export interface VisualLabels {
-  failed: string;
-  loading: string;
-  play: string;
-  stop: string;
-  playFailed: (reason: string) => string;
-}
 export interface VisualProps {
   visual: Visual;
   altText: string;
   dark: boolean;
-  labels: VisualLabels;
+  /** For numbers inside drawings. */
+  locale: string;
+  say: Say;
   onResult?: (error: string | null) => void;
 }
-
-const ConceptMapView = ({
-  visual,
-  altText,
-  onResult,
-}: VisualProps & { visual: Extract<Visual, { type: "concept_map" }> }) => {
-  const [stations, tracks] = useMemo(
-    (): [Station[], Track[]] => [
-      visual.nodes.map((n) => ({
-        id: n.key,
-        title: n.label,
-        stage: 0,
-        state: "todo",
-        stateLabel: "",
-      })),
-      visual.edges.map(({ from, to }) => ({ from, to })),
-    ],
-    [visual],
-  );
-  const ready = useCallback(() => onResult?.(null), [onResult]);
-  return (
-    <div style={{ height: 260 }}>
-      <TransitMap stations={stations} tracks={tracks} label={altText} onReady={ready} />
-    </div>
-  );
-};
 
 const CompareTableView = ({
   visual,
   altText,
-  onResult,
-}: VisualProps & { visual: Extract<Visual, { type: "compare_table" }> }) => {
-  useEffect(() => onResult?.(null), [onResult]);
-  return (
-    <div style={{ overflowX: "auto" }}>
-      <table aria-label={altText} style={{ borderCollapse: "collapse", minWidth: "100%" }}>
-        <thead>
-          <tr>
-            {visual.columns.map((c) => (
-              <th key={c} scope="col" style={{ textAlign: "start", padding: 8 }}>
-                {c}
-              </th>
+}: {
+  visual: Extract<Visual, { type: "compare_table" }>;
+  altText: string;
+}) => (
+  <div className="mr-scroll" role="group" aria-label={altText} tabIndex={0}>
+    <table className="mr-table">
+      <thead>
+        <tr>
+          {visual.columns.map((c) => (
+            <th key={c} scope="col">
+              {c}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {visual.rows.map((row, i) => (
+          <tr key={i}>
+            {row.map((cell, j) => (
+              <td key={j}>
+                <InlineText text={cell} />
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {visual.rows.map((row, i) => (
-            <tr key={i} style={{ borderTop: "1px solid var(--mr-rule)" }}>
-              {row.map((cell, j) => (
-                <td key={j} style={{ padding: 8 }}>
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-};
+        ))}
+      </tbody>
+    </table>
+  </div>
+);
 
-const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => {
+const DrawnView = ({ visual, altText, dark, say, onResult }: VisualProps) => {
   const host = useRef<HTMLDivElement>(null);
   const tune = useRef<draw.Tune | null>(null);
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -94,7 +69,7 @@ const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => 
     // A fresh child per run, because the libraries write into it while React owns the parent.
     const element = document.createElement("div");
     host.current?.replaceChildren(element);
-    const ctx = { element, dark, id };
+    const ctx = { element, dark, id, altText };
     let live = true;
     let cleanup: (() => void) | undefined;
     const start = async (): Promise<() => void> => {
@@ -103,6 +78,8 @@ const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => 
           return draw.formula(visual, ctx);
         case "flow":
           return draw.flow(visual, ctx);
+        case "sequence":
+          return draw.sequence(visual, ctx);
         case "chart":
           return draw.chart(visual, ctx);
         case "geometry":
@@ -138,7 +115,7 @@ const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => 
       cleanup?.();
       tune.current = null;
     };
-  }, [visual, dark, id, onResult]);
+  }, [visual, altText, dark, id, onResult]);
 
   const play = () => {
     setSoundError(null);
@@ -152,13 +129,14 @@ const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => 
   };
   return (
     <>
-      {state === "loading" && <p>{labels.loading}</p>}
+      {state === "loading" && <p>{say("visual.loading")}</p>}
       {state === "failed" && (
         <Notice tone="warning">
-          {labels.failed} {altText}
+          {say("visual.failed")} {altText}
         </Notice>
       )}
-      {visual.type === "code" ? (
+      {/* These name themselves, because they can hold the focus. */}
+      {["code", "flow", "sequence"].includes(visual.type) ? (
         <div ref={host} hidden={state === "failed"} />
       ) : (
         <div ref={host} role="img" aria-label={altText} hidden={state === "failed"} />
@@ -171,17 +149,80 @@ const DrawnView = ({ visual, altText, dark, labels, onResult }: VisualProps) => 
             setPlaying(false);
           }}
         >
-          {playing ? labels.stop : labels.play}
+          {playing ? say("visual.stop") : say("visual.play")}
         </Button>
       )}
-      {soundError && <Notice tone="error">{labels.playFailed(soundError)}</Notice>}
+      {soundError && (
+        <Notice tone="error">{say("visual.playFailed", { reason: soundError })}</Notice>
+      )}
     </>
   );
 };
 
+/** Our own components draw at once. They are done when they are on the page. */
+const Drawn = ({ children, onDone }: { children: ReactNode; onDone: () => void }) => {
+  useEffect(onDone, [onDone]);
+  return children;
+};
+/** A drawing that fails must never take the text around it along. */
+class Guard extends Component<
+  { fallback: ReactNode; onError: (error: string) => void; children: ReactNode },
+  { failed: boolean }
+> {
+  override state = { failed: false };
+  static getDerivedStateFromError = () => ({ failed: true });
+  override componentDidCatch(error: unknown) {
+    this.props.onError(String(error));
+  }
+  override render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+const ownView = ({ visual, altText, locale, say }: VisualProps): ReactNode => {
+  switch (visual.type) {
+    case "compare_table":
+      return <CompareTableView visual={visual} altText={altText} />;
+    case "mindmap":
+      return <MindMapView visual={visual} altText={altText} />;
+    case "timeline":
+      return <TimelineView visual={visual} altText={altText} />;
+    case "plot":
+      return <PlotView visual={visual} altText={altText} locale={locale} />;
+    case "keyboard":
+      return <KeyboardView visual={visual} altText={altText} />;
+    case "fretboard":
+      return <FretboardView visual={visual} altText={altText} say={say} />;
+    case "illustration":
+      return <IllustrationView visual={visual} altText={altText} />;
+    case "image":
+      return <ImageView visual={visual} altText={altText} say={say} />;
+    default:
+      return null;
+  }
+};
+
 export const VisualView = (props: VisualProps) => {
-  const { visual } = props;
-  if (visual.type === "concept_map") return <ConceptMapView {...props} visual={visual} />;
-  if (visual.type === "compare_table") return <CompareTableView {...props} visual={visual} />;
-  return <DrawnView {...props} />;
+  const { visual, altText, say, onResult } = props;
+  const done = useCallback((error: string | null) => onResult?.(error), [onResult]);
+  const drawn = useCallback(() => done(null), [done]);
+  const own = ownView(props);
+  return (
+    <Guard
+      onError={done}
+      fallback={
+        <Notice tone="warning">
+          {say("visual.failed")} {altText}
+        </Notice>
+      }
+    >
+      {own ? (
+        <Drawn onDone={drawn}>{own}</Drawn>
+      ) : visual.type === "concept_map" ? (
+        <ConceptMapView visual={visual} altText={altText} onDone={done} />
+      ) : (
+        <DrawnView {...props} />
+      )}
+    </Guard>
+  );
 };
