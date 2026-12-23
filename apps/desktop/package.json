@@ -1,0 +1,33 @@
+{
+  "name": "@mindroads/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@mindroads/format": "workspace:*",
+    "@mindroads/engine": "workspace:*",
+    "@mindroads/host": "workspace:*",
+    "@mindroads/i18n": "workspace:*",
+    "@mindroads/providers": "workspace:*",
+    "@mindroads/renderers": "workspace:*",
+    "@mindroads/retrieval": "workspace:*",
+    "@mindroads/ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "vite": "^8.4.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "tailwindcss": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/katex": "*"
+  }
+}
