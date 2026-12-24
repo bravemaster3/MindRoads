@@ -28,6 +28,13 @@ export interface ModelProcess {
   stop(): Promise<void>;
 }
 
+/** Small documents by kind and id. Each one is written whole, or not at all. */
+export interface DocumentStore {
+  list(kind: string): Promise<string[]>;
+  put(kind: string, id: string, value: string): Promise<void>;
+  remove(kind: string, id: string): Promise<void>;
+}
+
 export interface JobTick {
   sequence: number;
   /** Milliseconds since the job started, measured by the core. */

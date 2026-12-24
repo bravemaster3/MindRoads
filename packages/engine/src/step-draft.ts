@@ -1,54 +1,106 @@
 import { z } from "zod";
 import {
   Step,
+  evaluate,
   newId,
+  parseExpression,
   wordCount,
   MAX_QUOTE_WORDS,
   type Block,
   type Claim,
+  type Exercise,
   type Id,
+  type Topic,
 } from "@mindroads/format";
+import { wordsOf } from "@mindroads/retrieval/passages";
 import { indexPage, matchQuote } from "@mindroads/retrieval/quote";
 
 /**
  * What a model is asked to return for one step. It is flatter than Step: models never invent
- * ids, sources or claim states. Code adds those.
+ * ids, sources or claim states, and never do sums. Code adds those.
  */
-export const StepDraft = z.strictObject({
-  title: z.string().min(3).max(120),
-  predict: z.strictObject({
-    question: z.string().min(10).max(400),
-    reveal: z.string().min(10).max(600),
-  }),
-  explanation: z.array(z.string().min(40).max(900)).min(2).max(4),
-  practice: z.strictObject({
-    prompt: z.string().min(10).max(500),
-    options: z.array(z.string().min(1).max(200)).min(3).max(4),
+const text = (min: number, max: number) => z.string().min(min).max(max);
+const Fact = z.strictObject({
+  text: text(10, 240),
+  passage: z.int().min(0).max(20),
+  quote: z.string().max(260),
+});
+const prompt = text(10, 500);
+const hints = z.array(text(5, 300)).min(2).max(3);
+/** Comes before the answer in every kind: a model writes in this order, so it thinks first. */
+const explanation = text(10, 500);
+const Practice = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("choice"),
+    prompt,
+    options: z.array(text(1, 160)).min(3).max(4),
+    explanation,
     correctOption: z.int().min(1).max(4),
-    hints: z.array(z.string().min(5).max(300)).min(2).max(3),
-    explanation: z.string().min(10).max(600),
+    hints,
   }),
-  explainBack: z.strictObject({
-    prompt: z.string().min(10).max(300),
-    mustMention: z.array(z.string().min(2).max(120)).min(2).max(4),
+  z.strictObject({
+    kind: z.literal("numeric"),
+    prompt,
+    explanation,
+    calculation: text(1, 120),
+    unit: z.string().max(20),
+    hints,
   }),
-  claims: z
-    .array(
-      z.strictObject({
-        text: z.string().min(10).max(300),
-        passage: z.int().min(0).max(20),
-        quote: z.string().max(300),
-      }),
-    )
+  z.strictObject({
+    kind: z.literal("order"),
+    prompt,
+    items: z.array(text(1, 120)).min(3).max(6),
+    explanation,
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("do"),
+    prompt,
+    checklist: z.array(text(3, 160)).min(2).max(5),
+    success: text(5, 240),
+    explanation,
+    hints,
+  }),
+]);
+export const DRAWINGS = [
+  "none",
+  "concept_map",
+  "flow",
+  "mindmap",
+  "sequence",
+  "timeline",
+  "compare_table",
+  "code",
+  "formula",
+  "plot",
+] as const;
+
+export const StepDraft = z.strictObject({
+  title: text(3, 120),
+  warning: z.string().max(400),
+  predict: z.strictObject({ question: text(10, 400), reveal: text(10, 500) }),
+  explanation: z
+    .array(z.strictObject({ text: text(40, 900), facts: z.array(Fact).max(2) }))
     .min(2)
-    .max(6),
+    .max(5),
+  example: z.strictObject({
+    problem: text(10, 400),
+    parts: z.array(text(5, 300)).min(2).max(5),
+  }),
+  practice: z.array(Practice).min(1).max(2),
+  explainBack: z.strictObject({
+    prompt: text(10, 300),
+    mustMention: z.array(text(2, 120)).min(2).max(4),
+  }),
+  drawing: z.strictObject({ type: z.enum(DRAWINGS), shows: z.string().max(400) }),
 });
 export type StepDraft = z.infer<typeof StepDraft>;
 
-export const stepDraftJsonSchema = () => {
-  const { $schema: _, ...schema } = z.toJSONSchema(StepDraft, { target: "draft-2020-12" });
-  return schema;
+export const jsonSchemaOf = (schema: z.ZodType) => {
+  const { $schema: _, ...rest } = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  return rest;
 };
+export const stepDraftJsonSchema = () => jsonSchemaOf(StepDraft);
 
 export interface Passage {
   sourceId: Id;
@@ -64,35 +116,140 @@ export interface QuoteReport {
 }
 
 export type BuildResult =
-  { ok: true; step: Step; quotes: QuoteReport[] } | { ok: false; errors: string[] };
+  | {
+      ok: true;
+      step: Step;
+      quotes: QuoteReport[];
+      drawing: StepDraft["drawing"] | null;
+    }
+  | { ok: false; errors: string[] };
 
-const describe = (error: z.ZodError) =>
-  error.issues.map((i) => `${i.path.join(".") || "step"}: ${i.message}`);
+export const describeIssues = (error: z.ZodError) =>
+  error.issues.map((i) => `${i.path.join(".") || "answer"}: ${i.message}`);
+
+/** Models love long dashes and the interface does not (hard rule 11). Ranges keep a hyphen. */
+export const withoutLongDashes = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value)
+      .replace(/(?<=\d)\s?[\u2013\u2014]\s?(?=\d)/g, "-")
+      .replace(/\s*[\u2013\u2014]\s*/g, ", "),
+  );
+
+/** Small models sometimes get stuck and write the same words until the space is full. */
+export const stuckText = (value: unknown): string | null => {
+  if (typeof value === "string") {
+    if (
+      /[^\s/.:]{45,}/u.test(
+        value.replace(
+          /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Thai}/gu,
+          " ",
+        ),
+      )
+    )
+      return value;
+    return /(.{8,80}?)\1{3,}/su.test(value) ? value : null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+  for (const inner of Object.values(value)) {
+    const found = stuckText(inner);
+    if (found !== null) return found;
+  }
+  return null;
+};
+
+/** The fact must be something the part itself says. Otherwise its source proves nothing here. */
+const saidIn = (fact: string, part: string) => {
+  const words = wordsOf(fact).filter((w) => w.length > 3 || /\P{Script=Latin}/u.test(w));
+  const said = new Set(wordsOf(part));
+  return words.filter((w) => said.has(w)).length >= words.length * 0.5;
+};
+
+const roundTo = (value: number, digits: number) => Number(value.toPrecision(digits));
+/** Same input, same order, and never the order it came in. */
+const mixed = (count: number): number[] => {
+  const order = Array.from({ length: count }, (_, i) => (i * 2 + 1) % (count | 1));
+  const valid = order.map((x) => x % count);
+  return new Set(valid).size === count && valid.some((x, i) => x !== i)
+    ? valid
+    : Array.from({ length: count }, (_, i) => count - 1 - i);
+};
+
+const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
+  const common = { prompt: p.prompt, hints: p.hints, explanation: p.explanation };
+  switch (p.kind) {
+    case "choice":
+      if (p.correctOption > p.options.length) throw new Error("correctOption does not exist");
+      return {
+        ...common,
+        kind: "choice",
+        data: { options: p.options },
+        answer: { correct: [p.correctOption - 1] },
+      };
+    case "numeric": {
+      // Compute, do not trust (SPEC 7.4 step 5).
+      const value = evaluate(parseExpression(p.calculation), {});
+      if (!Number.isFinite(value)) throw new Error("the calculation has no result");
+      const answer = roundTo(value, 4);
+      return {
+        ...common,
+        // The model may have written a wrong result in its explanation. Ours comes first.
+        explanation: `$${answer}$${p.unit ? ` ${p.unit}` : ""}. ${p.explanation}`,
+        kind: "numeric",
+        data: { unit: p.unit },
+        answer: { value: answer, tolerance: Math.abs(roundTo(value * 0.02, 2)) },
+      };
+    }
+    case "order": {
+      const order = mixed(p.items.length);
+      const items = order.map((from) => p.items[from]!);
+      return {
+        ...common,
+        kind: "order",
+        data: { items },
+        answer: { order: p.items.map((_, i) => order.indexOf(i)) },
+      };
+    }
+    case "do":
+      return {
+        ...common,
+        kind: "do_it_offline",
+        data: { checklist: p.checklist },
+        answer: { successLooksLike: p.success },
+      };
+  }
+};
+
+export interface StepFrame {
+  id?: Id;
+  title?: string;
+  topics?: Topic[];
+}
 
 /**
  * Turns an untrusted draft into a Step. A quote that is not in the passage is dropped and its
  * claim becomes "unsourced". A found quote only proves that the words exist, not that they
- * support the claim, so the claim stays at "partly_supported" until the judge (SPEC 7.4 step 4,
- * Phase 2) has read both.
+ * support the claim, so the claim stays at "partly_supported" until the judge has read both.
  */
 export const buildStep = (
   input: unknown,
   goal: string,
   minutes: number,
   passages: Passage[],
+  frame: StepFrame = {},
 ): BuildResult => {
-  const parsed = StepDraft.safeParse(input);
-  if (!parsed.success) return { ok: false, errors: describe(parsed.error) };
+  const parsed = StepDraft.safeParse(withoutLongDashes(input));
+  if (!parsed.success) return { ok: false, errors: describeIssues(parsed.error) };
   const draft = parsed.data;
-  if (draft.practice.correctOption > draft.practice.options.length)
-    return { ok: false, errors: ["practice.correctOption: this option does not exist"] };
+  const stuck = stuckText(draft);
+  if (stuck !== null)
+    return { ok: false, errors: [`this text repeats itself: ${stuck.slice(0, 60)}`] };
 
   const quotes: QuoteReport[] = [];
   const indexes = passages.map((p) => indexPage(p.text));
-  const claims = draft.claims.map((c): Claim => {
+  const claims: Claim[] = [];
+  const claimOf = (c: z.infer<typeof Fact>): Claim => {
     const report = (result: QuoteReport["result"]) =>
       quotes.push({ claim: c.text, passage: c.passage, quote: c.quote, result });
-    const unsourced: Claim = { id: newId(), text: c.text, status: "unsourced", evidence: [] };
     const passage = passages[c.passage - 1];
     const index = indexes[c.passage - 1];
     if (c.passage === 0 || c.quote.trim() === "") report("none_given");
@@ -110,28 +267,57 @@ export const buildStep = (
           evidence: [{ sourceId: passage.sourceId, quote: match.found, matched: match.matched }],
         };
     }
-    return unsourced;
-  });
+    return { id: newId(), text: c.text, status: "unsourced", evidence: [] };
+  };
 
+  const errors: string[] = [];
+  const exercises = draft.practice.flatMap((p, i) => {
+    try {
+      return [exerciseOf(p)];
+    } catch (error) {
+      errors.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
+  });
+  if (errors.length) return { ok: false, errors };
+
+  const parts = draft.example.parts;
   const blocks: Block[] = [
+    ...(draft.warning.trim()
+      ? [{ id: newId(), type: "warning" as const, body: draft.warning }]
+      : []),
     { id: newId(), type: "predict", ...draft.predict },
-    ...draft.explanation.map((body): Block => ({ id: newId(), type: "text", body })),
+    ...draft.explanation.map((part): Block => {
+      const own = part.facts.filter((f) => saidIn(f.text, part.text)).map(claimOf);
+      claims.push(...own);
+      const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
+      return { id: newId(), type: "text", body: marks ? `${part.text} ${marks}` : part.text };
+    }),
     {
       id: newId(),
-      type: "practice",
-      exercise: {
-        kind: "choice",
-        prompt: draft.practice.prompt,
-        hints: draft.practice.hints,
-        explanation: draft.practice.explanation,
-        data: { options: draft.practice.options },
-        answer: { correct: [draft.practice.correctOption - 1] },
-      },
+      type: "worked_example",
+      problem: draft.example.problem,
+      // The learner finishes it (SPEC 6, fading).
+      parts: parts.map((x, i) => ({ text: x, hidden: i > 0 && i === parts.length - 1 })),
     },
+    ...exercises.map((exercise): Block => ({ id: newId(), type: "practice", exercise })),
     { id: newId(), type: "explain_back", ...draft.explainBack },
   ];
-  const step = Step.safeParse({ id: newId(), title: draft.title, goal, minutes, blocks, claims });
+  const step = Step.safeParse({
+    id: frame.id ?? newId(),
+    title: frame.title ?? draft.title,
+    goal,
+    minutes,
+    ...(frame.topics?.length ? { topics: frame.topics } : {}),
+    blocks,
+    claims,
+  });
   return step.success
-    ? { ok: true, step: step.data, quotes }
-    : { ok: false, errors: describe(step.error) };
+    ? {
+        ok: true,
+        step: step.data,
+        quotes,
+        drawing: draft.drawing.type === "none" ? null : draft.drawing,
+      }
+    : { ok: false, errors: describeIssues(step.error) };
 };

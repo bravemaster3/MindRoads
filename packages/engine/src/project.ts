@@ -1,0 +1,134 @@
+import type { Drawable, Id, Roadmap, Source, Step } from "@mindroads/format";
+
+/**
+ * Everything the engine knows about one roadmap that is being made. It is saved whole after every
+ * job, and the next job follows from what is still missing (see run.ts). So closing the app
+ * loses at most the job that was running.
+ */
+export type Depth = "quick" | "solid" | "deep";
+/** How a subject wants to be taught. It decides what a step must contain. */
+export type Subject = "programming" | "language" | "maths_science" | "craft" | "knowledge";
+
+export interface Request {
+  topic: string;
+  level: Roadmap["level"];
+  depth: Depth;
+  /** BCP 47. */
+  language: string;
+  /** What the learner wants to do with it, in their own words. */
+  purpose?: string;
+}
+
+export interface Scope {
+  title: string;
+  summary: string;
+  subject: Subject;
+  care: boolean;
+  outcomes: string[];
+  assumedKnowledge: string[];
+  queries: string[];
+}
+export interface CollectedPage {
+  source: Source;
+  text: string;
+}
+export interface PlannedStep {
+  id: Id;
+  title: string;
+  goal: string;
+  minutes: number;
+  needs: Id[];
+  topics: { id: Id; label: string; detail: string }[];
+  /** What to look up for this step. */
+  search: string;
+}
+export interface PlannedStage {
+  id: Id;
+  title: string;
+  goal: string;
+  /** Null until this stage is planned. */
+  steps: PlannedStep[] | null;
+}
+export interface Written {
+  step: Step;
+  /** The drawing the writer asked for, until it is made or given up. */
+  drawing: { type: Drawable; shows: string } | null;
+  judged: boolean;
+}
+export interface Trouble {
+  /** Refused: the topic is one we do not help with. Offline: no source could be read. */
+  kind: "refused" | "offline" | "failed";
+  message: string;
+}
+
+export interface Project {
+  version: 1;
+  id: Id;
+  created: string;
+  model: string;
+  request: Request;
+  scope: Scope | null;
+  /** Searches that are done, by their words. */
+  searched: string[];
+  pages: Record<Id, CollectedPage>;
+  /** The learner chose to go on although nothing could be looked up. */
+  withoutSources: boolean;
+  stages: PlannedStage[] | null;
+  /** The learner has seen the plan and said yes. */
+  approved: boolean;
+  /** Written before all others. */
+  first: Id | null;
+  written: Record<Id, Written>;
+  /** Steps that failed, with the reason. They are skipped until somebody tries again. */
+  failed: Record<Id, string>;
+  trouble: Trouble | null;
+  /** Which prompts made it. */
+  prompts: string[];
+}
+
+export const newProject = (
+  id: Id,
+  request: Request,
+  model: string,
+  created = new Date().toISOString(),
+): Project => ({
+  version: 1,
+  id,
+  created,
+  model,
+  request,
+  scope: null,
+  searched: [],
+  pages: {},
+  withoutSources: false,
+  stages: null,
+  approved: false,
+  first: null,
+  written: {},
+  failed: {},
+  trouble: null,
+  prompts: [],
+});
+
+export const plannedSteps = (p: Project): PlannedStep[] =>
+  (p.stages ?? []).flatMap((s) => s.steps ?? []);
+
+/** Takes a step out of the plan. Steps that needed it now need what it needed. */
+export const withoutStep = (p: Project, id: Id): Project => {
+  const gone = plannedSteps(p).find((s) => s.id === id);
+  if (!gone || plannedSteps(p).length <= 1) return p;
+  const stages = (p.stages ?? [])
+    .map((stage) => ({
+      ...stage,
+      steps:
+        stage.steps
+          ?.filter((s) => s.id !== id)
+          .map((s) =>
+            s.needs.includes(id)
+              ? { ...s, needs: [...new Set(s.needs.flatMap((n) => (n === id ? gone.needs : [n])))] }
+              : s,
+          ) ?? null,
+    }))
+    .filter((stage) => stage.steps?.length !== 0);
+  return { ...p, stages };
+};

@@ -1,6 +1,8 @@
 //! Thin desktop core (SPEC 4.4). It knows about files, processes and time, never about roadmaps.
+mod fetch;
 mod jobs;
 mod model;
+mod store;
 
 use tauri::{Manager, RunEvent};
 
@@ -13,7 +15,16 @@ pub fn run() {
             model::model_chat,
             model::model_stop,
             jobs::job_ticks,
+            fetch::fetch_page,
+            store::store_list,
+            store::store_put,
+            store::store_remove,
         ])
+        .setup(|app| {
+            let folder = app.path().app_local_data_dir()?;
+            app.manage(store::Store::open(&folder)?);
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("the window could not be created")
         .run(|app, event| {

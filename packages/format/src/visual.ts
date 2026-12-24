@@ -183,6 +183,20 @@ const connected = (v: { nodes: { key: string }[]; edges: { from: string; to: str
   return keys.size === v.nodes.length && v.edges.every((e) => keys.has(e.from) && keys.has(e.to));
 };
 
+/** The kinds that a writing model may draw, each by itself, so the request can be small. */
+export const drawable = {
+  concept_map: ConceptMap,
+  flow: Flow,
+  mindmap: MindMap,
+  sequence: Sequence,
+  timeline: Timeline,
+  compare_table: CompareTable,
+  code: Code,
+  formula: Formula,
+  plot: Plot,
+};
+export type Drawable = keyof typeof drawable;
+
 export const Visual = z
   .discriminatedUnion("type", [
     ConceptMap,

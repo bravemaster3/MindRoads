@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./quote": "./src/quote.ts"
+    "./quote": "./src/quote.ts",
+    "./passages": "./src/passages.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

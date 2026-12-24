@@ -45,7 +45,7 @@ export const WriterLab = () => {
           messages: stepWriterMessages({
             goal: orbitGoal,
             level: "starter",
-            language: "English",
+            language: "en",
             passages: orbitPassages,
           }),
           schema: stepDraftJsonSchema(),

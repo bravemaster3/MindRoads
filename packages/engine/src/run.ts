@@ -1,0 +1,571 @@
+import {
+  Visual,
+  drawable,
+  newId,
+  seal,
+  type Block,
+  type Claim,
+  type Content,
+  type Drawable,
+  type Id,
+  type Step,
+} from "@mindroads/format";
+import type { PageFetcher } from "@mindroads/host";
+import {
+  chunksOf,
+  extractPage,
+  indexPage,
+  matchQuote,
+  openConnectors,
+  rank,
+  type Connector,
+  wordsOf,
+} from "@mindroads/retrieval";
+import { z } from "zod";
+import {
+  DRAW_VERSION,
+  JUDGE_VERSION,
+  SOLVE_VERSION,
+  SolveDraft,
+  VerdictDraft,
+  drawMessages,
+  judgeMessages,
+  solveMessages,
+  type Verdict,
+} from "./check.prompt.ts";
+import {
+  SCOPE_VERSION,
+  STAGES_VERSION,
+  STEPS_VERSION,
+  ScopeDraft,
+  StagesDraft,
+  StepsDraft,
+  languageName,
+  scopeMessages,
+  stagesMessages,
+  stepsMessages,
+} from "./plan.prompt.ts";
+import {
+  plannedSteps,
+  type PlannedStep,
+  type Project,
+  type Trouble,
+  type Written,
+} from "./project.ts";
+import {
+  StepDraft,
+  buildStep,
+  describeIssues,
+  jsonSchemaOf,
+  stuckText,
+  withoutLongDashes,
+  type BuildResult,
+} from "./step-draft.ts";
+import { STEP_WRITER_VERSION, stepWriterMessages } from "./step-writer.prompt.ts";
+
+export interface Message {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+export interface Services {
+  /** Any model. It gets the words and the shape, and returns what it wrote. */
+  ask(request: {
+    messages: Message[];
+    schema: object;
+    maxTokens: number;
+    seed: number;
+  }): Promise<unknown>;
+  fetcher: PageFetcher;
+  connectors?: Connector[];
+}
+
+/** One piece of work. Which one comes next follows from the project alone. */
+export type Job =
+  | { kind: "scope" }
+  | { kind: "search"; query: string; done: number; total: number }
+  | { kind: "stages" }
+  | { kind: "steps"; stage: number; total: number }
+  | { kind: "write" | "draw" | "check"; step: Id };
+
+export const nextJob = (p: Project): Job | null => {
+  if (p.trouble) return null;
+  if (!p.scope) return { kind: "scope" };
+  if (!p.stages) {
+    const open = p.scope.queries.filter((q) => !p.searched.includes(q));
+    const total = p.scope.queries.length;
+    if (open[0] && !p.withoutSources)
+      return { kind: "search", query: open[0], done: total - open.length, total };
+    return { kind: "stages" };
+  }
+  const stage = p.stages.findIndex((s) => s.steps === null);
+  if (stage >= 0) return { kind: "steps", stage, total: p.stages.length };
+  if (!p.approved) return null;
+  const steps = plannedSteps(p);
+  for (const { id } of steps) {
+    const w = p.written[id];
+    if (w && !w.judged) return { kind: "check", step: id };
+    if (w?.drawing) return { kind: "draw", step: id };
+  }
+  const waiting = steps.filter((s) => !p.written[s.id] && !p.failed[s.id]);
+  const next = waiting.find((s) => s.id === p.first) ?? waiting[0];
+  return next ? { kind: "write", step: next.id } : null;
+};
+
+export const isFinished = (p: Project) => {
+  const steps = plannedSteps(p);
+  return p.approved && steps.length > 0 && steps.every((s) => p.written[s.id]) && !nextJob(p);
+};
+
+class GaveUp extends Error {}
+const TRIES = 3;
+/** Asks until the answer is usable. The model sees its own exact mistake. */
+const insist = async <T>(
+  services: Services,
+  messages: Message[],
+  schema: object,
+  maxTokens: number,
+  read: (answer: unknown) => { ok: true; value: T } | { ok: false; errors: string[] },
+): Promise<T> => {
+  let talk = messages;
+  let reason = "";
+  for (let seed = 1; seed <= TRIES; seed += 1) {
+    let answer: unknown;
+    try {
+      answer = await services.ask({ messages: talk, schema, maxTokens, seed });
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
+      continue;
+    }
+    const result = read(answer);
+    if (result.ok) return result.value;
+    reason = result.errors.slice(0, 6).join("; ");
+    talk = [
+      ...messages,
+      { role: "assistant", content: JSON.stringify(answer) },
+      {
+        role: "user",
+        content: `That cannot be used: ${reason}. Return the whole JSON, corrected.`,
+      },
+    ];
+  }
+  throw new GaveUp(reason);
+};
+const reading =
+  <T>(schema: z.ZodType<T>, problems: (value: T) => string[] = () => []) =>
+  (answer: unknown) => {
+    const parsed = schema.safeParse(withoutLongDashes(answer));
+    if (!parsed.success) return { ok: false as const, errors: describeIssues(parsed.error) };
+    const stuck = stuckText(parsed.data);
+    const errors = stuck === null ? problems(parsed.data) : [`this repeats: ${stuck.slice(0, 60)}`];
+    return errors.length
+      ? { ok: false as const, errors }
+      : { ok: true as const, value: parsed.data };
+  };
+
+const noteProblem = (p: Project, kind: Trouble["kind"], message: string): Project => ({
+  ...p,
+  trouble: { kind, message },
+});
+
+const MAX_PAGES = 40;
+const MAX_TEXT = 60_000;
+/** Search engines always answer something. The start of the page has to be about the question. */
+const fits = (query: string, title: string, text: string) => {
+  const wanted = [...new Set(wordsOf(query))].filter((w) => w.length > 2);
+  const start = new Set(wordsOf(`${title} ${text.slice(0, 2500)}`));
+  return wanted.filter((w) => start.has(w)).length >= wanted.length * 0.6;
+};
+
+/** Looks up one thing and keeps the pages that can be read. */
+const collect = async (p: Project, query: string, s: Services, perPlace: number) => {
+  const pages = { ...p.pages };
+  const have = new Set(Object.values(pages).map((x) => x.source.url));
+  const languages = new Set(["en", new Intl.Locale(p.request.language).language]);
+  let answered = false;
+  for (const connector of s.connectors ?? openConnectors(s.fetcher))
+    for (const language of languages) {
+      // Books are a second opinion: one is enough.
+      const limit = connector.id === "wikipedia" ? perPlace : 1;
+      try {
+        const found = await connector.search(query, language, limit);
+        answered = true;
+        for (const f of found) {
+          if (have.has(f.url) || Object.keys(pages).length >= MAX_PAGES) continue;
+          const page = await s.fetcher.fetchPage(f.url);
+          const { text } = extractPage(page.body);
+          have.add(f.url);
+          if (text.length < 600 || (language === "en" && !fits(query, f.title, text))) continue;
+          const id = newId();
+          pages[id] = {
+            text: text.slice(0, MAX_TEXT),
+            source: {
+              id,
+              url: f.url,
+              title: f.title,
+              publisher: f.publisher,
+              licence: f.licence,
+              kind: f.kind,
+              accessed: page.fetchedAt,
+            },
+          };
+        }
+      } catch {
+        // One silent server must not stop the rest. Nothing at all is handled by the caller.
+      }
+    }
+  return { pages, answered };
+};
+
+const passagesFor = (p: Project, step: PlannedStep) => {
+  const query = [step.title, step.goal, step.search, ...step.topics.map((t) => t.label)].join(" ");
+  const pages = Object.entries(p.pages).map(([sourceId, { source, text }]) => ({
+    sourceId,
+    title: source.title,
+    text,
+  }));
+  return rank(query, pages.flatMap(chunksOf), 5);
+};
+
+const withWritten = (p: Project, id: Id, written: Written): Project => ({
+  ...p,
+  written: { ...p.written, [id]: written },
+});
+
+/** After the first text blocks: the reader has met the idea, and has not practised yet. */
+const insertDrawing = (step: Step, block: Block): Step => {
+  const texts = step.blocks.flatMap((b, i) => (b.type === "text" ? [i] : []));
+  const at = (texts[Math.min(1, texts.length - 1)] ?? 0) + 1;
+  return { ...step, blocks: [...step.blocks.slice(0, at), block, ...step.blocks.slice(at)] };
+};
+
+const drawingSchema = (type: Drawable) => {
+  const schema = jsonSchemaOf(
+    z.strictObject({
+      visual: drawable[type] as z.ZodType,
+      caption: z.string().min(5).max(200),
+      altText: z.string().min(10).max(400),
+    }),
+  );
+  // The format allows a node without details. A model has to write them.
+  const nodes = (
+    schema as unknown as {
+      properties: { visual: { properties: { nodes?: { items: { required: string[] } } } } };
+    }
+  ).properties.visual.properties.nodes;
+  if (nodes) nodes.items.required = [...new Set([...nodes.items.required, "detail"])];
+  return schema;
+};
+
+const verdictStatus = (claim: Claim, verdict: Verdict | undefined): Claim => {
+  switch (verdict) {
+    case "supports":
+      return { ...claim, status: "supported" };
+    case "contradicts":
+      return { ...claim, status: "disputed" };
+    case "does_not_support":
+      return { ...claim, status: "unsourced", evidence: [] };
+    default:
+      return claim;
+  }
+};
+
+const used = (p: Project, ...versions: string[]): Project => ({
+  ...p,
+  prompts: [...new Set([...p.prompts, ...versions])],
+});
+
+const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
+  const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
+  const titles = new Set(before.map((x) => x.title.toLowerCase()));
+  const draft = await insist(
+    s,
+    stepsMessages(p, at),
+    jsonSchemaOf(StepsDraft),
+    3000,
+    reading(StepsDraft, ({ steps }) => {
+      const own = steps.map((x) => x.title.toLowerCase());
+      return own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
+        ? ["two steps have the same title, or repeat an earlier step"]
+        : [];
+    }),
+  );
+  const ids = [...before.map((x) => x.id), ...draft.steps.map(() => newId())];
+  const steps = draft.steps.map((x, i): PlannedStep => {
+    const number = before.length + i;
+    // Only earlier steps count, so a circle cannot exist.
+    const needs = [...new Set(x.needs)]
+      .filter((n) => n >= 1 && n <= number)
+      .map((n) => ids[n - 1]!);
+    return {
+      id: ids[number]!,
+      title: x.title,
+      goal: x.goal.replace(/[.\s]+$/, ""),
+      minutes: x.minutes,
+      needs: needs.length || !before.length ? needs : [before.at(-1)!.id],
+      topics: x.topics.map((t) => ({ id: newId(), ...t })),
+      search: x.search,
+    };
+  });
+  return used(
+    { ...p, stages: p.stages!.map((x, i) => (i === at ? { ...x, steps } : x)) },
+    STEPS_VERSION,
+  );
+};
+
+const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const steps = plannedSteps(p);
+  const at = steps.findIndex((x) => x.id === id);
+  const plan = steps[at]!;
+  let project = p;
+  if (!p.withoutSources && !p.searched.includes(plan.search)) {
+    const { pages } = await collect(p, plan.search, s, 2);
+    project = { ...p, pages, searched: [...p.searched, plan.search] };
+  }
+  const passages = passagesFor(project, plan);
+  const built = await insist(
+    s,
+    stepWriterMessages({
+      title: plan.title,
+      goal: plan.goal,
+      topics: plan.topics,
+      ...(steps[at - 1] ? { previousGoal: steps[at - 1]!.goal } : {}),
+      ...(steps[at + 1] ? { nextGoal: steps[at + 1]!.goal } : {}),
+      level: p.request.level,
+      subject: p.scope!.subject,
+      care: p.scope!.care,
+      language: p.request.language,
+      passages,
+    }),
+    jsonSchemaOf(StepDraft),
+    5000,
+    (answer) => {
+      const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
+        id,
+        title: plan.title,
+        topics: plan.topics,
+      });
+      return result.ok ? { ok: true, value: result } : result;
+    },
+  );
+  return used(
+    withWritten(project, id, {
+      step: built.step,
+      drawing: built.drawing as Written["drawing"],
+      judged: false,
+    }),
+    STEP_WRITER_VERSION,
+  );
+};
+
+const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
+  const open = step.claims.filter((c) => c.evidence.length > 0);
+  if (open.length === 0) return step;
+  const pairs = open.map((c) => {
+    const e = c.evidence[0]!;
+    const match = matchQuote(e.quote, indexPage(p.pages[e.sourceId]!.text));
+    return { claim: c.text, context: match?.context ?? e.quote };
+  });
+  const { verdicts } = await insist(
+    s,
+    judgeMessages(pairs),
+    jsonSchemaOf(VerdictDraft),
+    800,
+    reading(VerdictDraft),
+  );
+  const verdictOf = new Map(verdicts.map((v) => [open[v.number - 1]?.id, v.verdict]));
+  const claims = step.claims.map((c) =>
+    c.evidence.length ? verdictStatus(c, verdictOf.get(c.id)) : c,
+  );
+  return { ...step, claims };
+};
+
+const textOf = (step: Step) =>
+  step.blocks
+    .flatMap((b) => (b.type === "text" ? [b.body.replace(/\s*\[\[claim:\w+\]\]/g, "")] : []))
+    .join("\n\n");
+
+/** Removes questions whose marked answer a second look does not reach. */
+const solve = async (step: Step, s: Services): Promise<Step> => {
+  const questions = step.blocks.flatMap((b) =>
+    b.type === "practice" && b.exercise.kind === "choice" ? [{ id: b.id, e: b.exercise }] : [],
+  );
+  if (questions.length === 0) return step;
+  const { answers } = await insist(
+    s,
+    solveMessages(
+      textOf(step),
+      questions.map(({ e }) => ({ prompt: e.prompt, options: e.data.options })),
+    ),
+    jsonSchemaOf(SolveDraft),
+    1200,
+    reading(SolveDraft),
+  );
+  const wrong = new Set(
+    questions
+      .filter(({ e }, i) => {
+        const answer = answers.find((x) => x.number === i + 1);
+        return !answer || !e.answer.correct.includes(answer.option - 1);
+      })
+      .map((q) => q.id),
+  );
+  return { ...step, blocks: step.blocks.filter((b) => !wrong.has(b.id)) };
+};
+
+const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const written = p.written[id]!;
+  const judged = await judge(p, written.step, s).catch((error: unknown) => {
+    // Unread, a fact keeps its careful label.
+    if (error instanceof GaveUp) return written.step;
+    throw error;
+  });
+  const step = await solve(judged, s);
+  return used(withWritten(p, id, { ...written, step, judged: true }), JUDGE_VERSION, SOLVE_VERSION);
+};
+
+const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const written = p.written[id]!;
+  const { step, drawing } = written;
+  const { type, shows } = drawing!;
+  const Answer = z.strictObject({
+    visual: Visual,
+    caption: z.string().max(400),
+    altText: z.string().min(1).max(800),
+  });
+  const block = await insist(
+    s,
+    drawMessages(
+      type,
+      shows,
+      { title: step.title, goal: step.goal, text: textOf(step) },
+      languageName(p.request.language),
+    ),
+    drawingSchema(type),
+    2500,
+    reading(Answer, ({ visual }) =>
+      visual.type === type ? [] : [`the drawing must have the type ${type}`],
+    ),
+  );
+  return used(
+    withWritten(p, id, {
+      ...written,
+      step: insertDrawing(step, { id: newId(), type: "visual", ...block }),
+      drawing: null,
+    }),
+    DRAW_VERSION,
+  );
+};
+
+/** Does one job and returns the project with its result. Never throws for a model's mistake. */
+export const runJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
+  try {
+    switch (job.kind) {
+      case "scope": {
+        const { risk, ...scope } = await insist(
+          s,
+          scopeMessages(p.request),
+          jsonSchemaOf(ScopeDraft),
+          1500,
+          reading(ScopeDraft),
+        );
+        if (risk === "refuse") return noteProblem(p, "refused", "");
+        const queries = [...new Set(scope.queries)];
+        return used({ ...p, scope: { ...scope, queries, care: risk === "care" } }, SCOPE_VERSION);
+      }
+      case "search": {
+        const { pages, answered } = await collect(p, job.query, s, 2);
+        const searched = [...p.searched, job.query];
+        const last = p.scope!.queries.every((q) => searched.includes(q));
+        if (last && !answered && Object.keys(pages).length === 0)
+          return noteProblem(p, "offline", "");
+        return { ...p, pages, searched };
+      }
+      case "stages": {
+        const { stages } = await insist(
+          s,
+          stagesMessages(p),
+          jsonSchemaOf(StagesDraft),
+          1500,
+          reading(StagesDraft),
+        );
+        return used(
+          { ...p, stages: stages.map((x) => ({ id: newId(), ...x, steps: null })) },
+          STAGES_VERSION,
+        );
+      }
+      case "steps":
+        return await planSteps(p, job.stage, s);
+      case "write":
+        return await write(p, job.step, s);
+      case "check":
+        return await check(p, job.step, s);
+      case "draw":
+        return await drawIt(p, job.step, s);
+    }
+  } catch (error) {
+    if (!(error instanceof GaveUp)) throw error;
+    // A step without a drawing is still a step, and an unread claim keeps its careful label.
+    if (job.kind === "draw")
+      return withWritten(p, job.step, { ...p.written[job.step]!, drawing: null });
+    if (job.kind === "check") {
+      const w = p.written[job.step]!;
+      // Nobody could check the questions, so none is shown.
+      const blocks = w.step.blocks.filter(
+        (b) => b.type !== "practice" || b.exercise.kind !== "choice",
+      );
+      return withWritten(p, job.step, { ...w, step: { ...w.step, blocks }, judged: true });
+    }
+    if (job.kind === "write") return { ...p, failed: { ...p.failed, [job.step]: error.message } };
+    return noteProblem(p, "failed", error.message);
+  }
+};
+
+/** The learner wants another attempt at whatever went wrong. */
+export const tryAgain = (p: Project): Project => {
+  const offline = p.trouble?.kind === "offline";
+  return { ...p, trouble: null, failed: {}, ...(offline ? { searched: [] } : {}) };
+};
+
+/** The part that is ready, as a real roadmap: learning starts while the rest is being written. */
+export const contentOf = async (p: Project, appVersion: string): Promise<Content | null> => {
+  const ready = (id: Id) => p.written[id]?.judged && !p.written[id].drawing;
+  const steps = plannedSteps(p).filter((s) => ready(s.id));
+  if (!p.scope || steps.length === 0) return null;
+  const objects = Object.fromEntries(steps.map((s) => [s.id, p.written[s.id]!.step]));
+  const cited = new Set(
+    Object.values(objects).flatMap((s) =>
+      s.claims.flatMap((c) => c.evidence.map((e) => e.sourceId)),
+    ),
+  );
+  const { title, summary, outcomes, assumedKnowledge, subject } = p.scope;
+  return seal(
+    {
+      formatVersion: 1,
+      id: p.id,
+      title,
+      summary,
+      language: p.request.language,
+      level: p.request.level,
+      outcomes,
+      assumedKnowledge,
+      estimatedHours: Math.max(1, Math.round(steps.reduce((n, s) => n + s.minutes, 0) / 60)),
+      category: subject,
+      tags: [{ label: p.request.topic.slice(0, 80) }],
+      stages: (p.stages ?? [])
+        .map((s) => ({
+          id: s.id,
+          title: s.title,
+          stepIds: (s.steps ?? []).map((x) => x.id).filter((id) => objects[id]),
+        }))
+        .filter((s) => s.stepIds.length > 0),
+      links: steps.flatMap((s) =>
+        s.needs
+          .filter((n) => objects[n])
+          .map((from) => ({ from, to: s.id, kind: "requires" as const })),
+      ),
+      madeWith: { appVersion, model: p.model, provider: "local", date: p.created },
+      licence: "CC-BY-SA-4.0",
+    },
+    objects,
+    Object.fromEntries([...cited].map((id) => [id, p.pages[id]!.source])),
+  );
+};

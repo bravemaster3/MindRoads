@@ -58,7 +58,7 @@ export interface GuardOptions {
   userAgent?: string;
 }
 
-const READABLE = /^(text\/html|text\/plain|application\/xhtml\+xml)\b/i;
+const READABLE = /^(text\/html|text\/plain|application\/xhtml\+xml|application\/json)\b/i;
 
 export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
   const maxBytes = options.maxBytes ?? 8_000_000;

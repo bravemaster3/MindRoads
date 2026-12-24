@@ -45,19 +45,30 @@ const save = async (quote: string) => {
     step: {
       title: "Falling",
       predict: { question: "Why does it stay up?", reveal: "It keeps falling." },
-      explanation: ["A thrown ball falls. ".repeat(3), "Faster throws land farther. ".repeat(2)],
-      practice: {
-        prompt: "What if it stops?",
-        options: ["Floats", "Drops", "Climbs"],
-        correctOption: 2,
-        hints: ["What pulls?", "No sideways speed."],
-        explanation: "It falls straight down.",
-      },
-      explainBack: { prompt: "Explain an orbit.", mustMention: ["gravity", "speed"] },
-      claims: [
-        { text: "It falls all the time", passage: 1, quote },
-        { text: "It is a large station", passage: 0, quote: "" },
+      warning: "",
+      explanation: [
+        {
+          text: "The station falls all the time, and never comes down.",
+          facts: [{ text: "It falls all the time", passage: 1, quote }],
+        },
+        {
+          text: "It is a large station, and it needs no engine for this.",
+          facts: [{ text: "It is a large station", passage: 0, quote: "" }],
+        },
       ],
+      example: { problem: "How long is one round?", parts: ["Take the length.", "Divide it."] },
+      practice: [
+        {
+          kind: "choice",
+          prompt: "What if it stops?",
+          options: ["Floats", "Drops", "Climbs"],
+          explanation: "It falls straight down.",
+          correctOption: 2,
+          hints: ["What pulls?", "No sideways speed."],
+        },
+      ],
+      explainBack: { prompt: "Explain an orbit.", mustMention: ["gravity", "speed"] },
+      drawing: { type: "none", shows: "" },
     },
   });
 };
