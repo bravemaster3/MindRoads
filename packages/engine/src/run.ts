@@ -197,6 +197,7 @@ const collect = async (p: Project, query: string, s: Services) => {
   // Projects from before the field existed do without.
   const field = p.scope?.field ?? "";
   let answered = false;
+  let reason = "";
   const read = async (found: Found, wanted: string | null): Promise<boolean> => {
     if (have.has(found.url)) return true;
     if (Object.keys(pages).length >= MAX_PAGES) return false;
@@ -231,11 +232,12 @@ const collect = async (p: Project, query: string, s: Services) => {
       for (const f of found) {
         if ((await read(f, wanted)) && f.translation) await read(f.translation, null);
       }
-    } catch {
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
       // One silent server must not stop the rest. Nothing at all is handled by the caller.
     }
   }
-  return { pages, answered };
+  return { pages, answered, reason };
 };
 
 const passagesFor = (p: Project, step: PlannedStep) => {
@@ -545,11 +547,11 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
         );
       }
       case "search": {
-        const { pages, answered } = await collect(p, job.query, s);
+        const { pages, answered, reason } = await collect(p, job.query, s);
         const searched = [...p.searched, job.query];
         const last = p.scope!.queries.every((q) => searched.includes(q));
         if (last && !answered && Object.keys(pages).length === 0)
-          return noteProblem(p, "offline", "");
+          return noteProblem(p, "offline", reason);
         return { ...p, pages, searched };
       }
       case "stages": {

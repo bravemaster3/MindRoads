@@ -96,7 +96,11 @@ export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
               return reject(new NetworkGuardError("the page redirects to an invalid address"));
             }
           }
-          if (status !== 200) return refuse(`the page answered with status ${status}`);
+          const wait = /^\d+$/.exec(response.headers["retry-after"] ?? "");
+          if (status !== 200)
+            return refuse(
+              `the page answered with status ${status}${wait ? `, wait ${wait[0]}` : ""}`,
+            );
           const contentType = response.headers["content-type"] ?? "";
           if (!READABLE.test(contentType)) return refuse(`cannot read ${contentType || "unknown"}`);
           const chunks: Buffer[] = [];

@@ -135,10 +135,26 @@ export type BuildResult =
 export const describeIssues = (error: z.ZodError) =>
   error.issues.map((i) => `${i.path.join(".") || "answer"}: ${i.message}`);
 
+/**
+ * Models write \theta with one backslash, and then JSON reads \t as a tab. Inside a formula such
+ * a character can only be the start of a command.
+ */
+const withFormulas = (key: string, value: unknown): unknown => {
+  if (typeof value !== "string") return value;
+  const mend = (formula: string) =>
+    formula
+      .replace(/\t(?=[a-z])/g, "\\t")
+      .replace(/\f(?=[a-z])/g, "\\f")
+      .replace(/[\b](?=[a-z])/g, "\\b")
+      .replace(/\r(?=[a-z])/g, "\\r")
+      .replace(/\n(?=(?:u|eq|abla|otin)(?![a-z]))/g, "\\n");
+  return key === "tex" ? mend(value) : value.replace(/\$[^$]+\$/g, mend);
+};
+
 /** Models love long dashes and the interface does not (hard rule 11). Ranges keep a hyphen. */
 export const withoutLongDashes = (value: unknown): unknown =>
   JSON.parse(
-    JSON.stringify(value)
+    JSON.stringify(value, withFormulas)
       .replace(/(?<=\d)\s?[\u2013\u2014]\s?(?=\d)/g, "-")
       .replace(/\s*[\u2013\u2014]\s*/g, ", "),
   );
@@ -204,6 +220,8 @@ const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
         answer: { correct: [p.correctOption - 1] },
       };
     case "numeric": {
+      // What models write when the answer is not a number at all.
+      if (/^\s*0?\s*$/.test(p.calculation)) throw new Error("the answer is not a number");
       // Compute, do not trust (SPEC 7.4 step 5).
       const value = evaluate(parseExpression(p.calculation), {});
       if (!Number.isFinite(value)) throw new Error("the calculation has no result");

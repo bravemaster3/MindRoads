@@ -9,12 +9,28 @@ import {
   type Request,
 } from "@mindroads/engine";
 import { newId } from "@mindroads/format";
+import type { FetchedPage, PageFetcher } from "@mindroads/host";
 import { nodePageFetcher } from "@mindroads/host/node";
 import { generateJson } from "@mindroads/providers";
+import { patient } from "@mindroads/retrieval";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { startLocalModel } from "./local-model.ts";
 
 const folder = ".cache/generate";
+const pages = ".cache/pages";
+
+/** Every model reads the same pages, and nobody is asked twice for one. */
+const kept = (fetcher: PageFetcher): PageFetcher => ({
+  async fetchPage(url) {
+    const file = `${pages}/${createHash("sha256").update(url).digest("hex")}.json`;
+    if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8")) as FetchedPage;
+    const page = await fetcher.fetchPage(url);
+    mkdirSync(pages, { recursive: true });
+    writeFileSync(file, JSON.stringify(page));
+    return page;
+  },
+});
 
 export interface Made {
   project: Project;
@@ -38,7 +54,7 @@ export const make = async (
         measured: { seconds: 0, firstStep: null, drawings: 0, drawn: 0 },
       };
   const services: Parameters<typeof runJob>[2] = {
-    fetcher: nodePageFetcher(),
+    fetcher: kept(patient(nodePageFetcher())),
     ask: async (question) => (await generateJson(model, question)).value,
   };
   const { measured } = made;

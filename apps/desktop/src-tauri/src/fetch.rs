@@ -3,7 +3,7 @@ use futures_util::StreamExt;
 use reqwest::{
     Client, StatusCode, Url,
     dns::{Addrs, Name, Resolve, Resolving},
-    header::{ACCEPT, CONTENT_TYPE, LOCATION},
+    header::{ACCEPT, CONTENT_TYPE, LOCATION, RETRY_AFTER},
     redirect::Policy,
 };
 use serde::Serialize;
@@ -154,8 +154,11 @@ pub async fn fetch_page(url: String) -> Result<PageAnswer, String> {
             continue;
         }
         if response.status() != StatusCode::OK {
+            let wait = header(RETRY_AFTER)
+                .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+                .map_or(String::new(), |v| format!(", wait {v}"));
             return Err(format!(
-                "the page answered with status {}",
+                "the page answered with status {}{wait}",
                 response.status().as_u16()
             ));
         }
