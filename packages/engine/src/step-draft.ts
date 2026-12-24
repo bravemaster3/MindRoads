@@ -142,7 +142,20 @@ export const StepDraft = z.strictObject({
 export type StepDraft = z.infer<typeof StepDraft>;
 
 export const jsonSchemaOf = (schema: z.ZodType) => {
-  const { $schema: _, ...rest } = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  const { $schema: _, ...rest } = z.toJSONSchema(schema, {
+    target: "draft-2020-12",
+    override: ({ jsonSchema }) => {
+      const { prefixItems } = jsonSchema;
+      const [first] = prefixItems ?? [];
+      if (!prefixItems || !first) return;
+      // llama.cpp refuses a pair that is written as "these items and no others". All our pairs
+      // hold one kind of thing, so a list of a fixed length says the same.
+      delete jsonSchema.prefixItems;
+      jsonSchema.items = first;
+      jsonSchema.minItems = prefixItems.length;
+      jsonSchema.maxItems = prefixItems.length;
+    },
+  });
   return rest;
 };
 /** Lessons about programming show a snippet on every card, and the others get more pictures. */

@@ -1,4 +1,4 @@
-import { contentProblems } from "@mindroads/format";
+import { contentProblems, drawable } from "@mindroads/format";
 import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,6 +24,7 @@ import {
   tryAgain,
   type Job,
   type Services,
+  drawingSchema,
   fits,
 } from "./run.ts";
 
@@ -480,4 +481,12 @@ it("looks up the topic itself when the names of the model lead nowhere", async (
   expect(asked).toHaveLength(p.scope!.queries.length + 1);
   expect(asked.at(-1)).toBe("Voltage dividers");
   expect(Object.keys(p.pages)).toHaveLength(1);
+});
+
+it("describes every drawing in words that the model program understands", () => {
+  for (const type of Object.keys(drawable) as (keyof typeof drawable)[]) {
+    const schema = JSON.stringify(drawingSchema(type));
+    expect(schema, type).not.toMatch(/prefixItems|"items":(?:false|true)/);
+  }
+  expect(JSON.stringify(drawingSchema("plot"))).toContain('"minItems":2,"maxItems":2');
 });

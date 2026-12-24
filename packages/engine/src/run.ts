@@ -362,7 +362,7 @@ const insertDrawing = (step: Step, block: Block, after: Id | undefined): Step =>
   return { ...step, blocks: [...step.blocks.slice(0, at), block, ...step.blocks.slice(at)] };
 };
 
-const drawingSchema = (type: Drawable) => {
+export const drawingSchema = (type: Drawable) => {
   const schema = jsonSchemaOf(
     z.strictObject({
       visual: drawable[type] as z.ZodType,
