@@ -15,7 +15,7 @@ import {
 } from "@mindroads/format";
 import { slidIntoEnglish } from "./own-language.ts";
 import { wordsOf } from "@mindroads/retrieval/passages";
-import { indexPage, matchQuote } from "@mindroads/retrieval/quote";
+import { indexPage, matchQuote, type PageIndex } from "@mindroads/retrieval/quote";
 
 /**
  * What a model is asked to return for one step. It is flatter than Step: models never invent
@@ -25,7 +25,7 @@ const text = (min: number, max: number) => z.string().min(min).max(max);
 const Fact = z.strictObject({
   text: text(10, 240),
   passage: z.int().min(0).max(20),
-  quote: z.string().max(260),
+  quote: z.string().max(400),
 });
 const prompt = text(10, 300);
 const hints = z.array(text(5, 200)).length(2);
@@ -209,7 +209,7 @@ export interface QuoteReport {
   claim: string;
   passage: number;
   quote: string;
-  result: "exact" | "close" | "not_found" | "too_long" | "no_such_passage" | "none_given";
+  result: "exact" | "close" | "not_found" | "no_such_passage" | "none_given";
 }
 
 export type BuildResult =
@@ -280,6 +280,34 @@ export const stuckText = (value: unknown, key = ""): string | null => {
 /** The learner never sees the passages, so a remark about them means nothing to anybody. */
 const withoutNotes = (text: string) =>
   text.replace(/\s*[([]\s*passages?\s+\d+[^()[\]]*(?:\([^()]*\)[^()[\]]*)*[)\]]/gi, "").trim();
+
+/** The part of a long quote that says most of what the fact says. */
+const shortened = (quote: string, fact: string): string => {
+  const words = [...new Intl.Segmenter("und", { granularity: "word" }).segment(quote)].filter(
+    (w) => w.isWordLike,
+  );
+  if (words.length <= MAX_QUOTE_WORDS) return quote;
+  const wanted = new Set(wordsOf(fact));
+  let best = { at: 0, hits: -1 };
+  for (let at = 0; at + MAX_QUOTE_WORDS <= words.length; at += 1) {
+    const part = words.slice(at, at + MAX_QUOTE_WORDS).map((w) => w.segment);
+    const hits = new Set(wordsOf(part.join(" ")).filter((w) => wanted.has(w))).size;
+    if (hits > best.hits) best = { at, hits };
+  }
+  const last = words[best.at + MAX_QUOTE_WORDS - 1]!;
+  return quote.slice(words[best.at]!.index, last.index + last.segment.length);
+};
+
+/** The page's own words, not the model's. Null when the page does not have them. */
+export const evidenceFor = (
+  fact: string,
+  quote: string,
+  sourceId: string,
+  page: PageIndex,
+): Claim["evidence"][number] | null => {
+  const match = matchQuote(quote, page);
+  return match && { sourceId, quote: shortened(match.found, fact), matched: match.matched };
+};
 
 /** The fact must be something the part itself says. Otherwise its source proves nothing here. */
 const saidIn = (fact: string, part: string) => {
@@ -476,17 +504,15 @@ export const buildStep = (
     const index = indexes[c.passage - 1];
     if (c.passage === 0 || c.quote.trim() === "") report("none_given");
     else if (!passage || !index) report("no_such_passage");
-    else if (wordCount(c.quote) > MAX_QUOTE_WORDS) report("too_long");
     else {
-      const match = matchQuote(c.quote, index);
-      report(match?.matched ?? "not_found");
-      if (match)
+      const evidence = evidenceFor(c.text, c.quote, passage.sourceId, index);
+      report(evidence?.matched ?? "not_found");
+      if (evidence)
         return {
           id: newId(),
           text: c.text,
           status: "partly_supported",
-          // The page's own words, not the model's.
-          evidence: [{ sourceId: passage.sourceId, quote: match.found, matched: match.matched }],
+          evidence: [evidence],
         };
     }
     return { id: newId(), text: c.text, status: "unsourced", evidence: [] };

@@ -32,6 +32,7 @@ import { z } from "zod";
 import {
   DRAW_VERSION,
   JUDGE_VERSION,
+  PROOF_VERSION,
   REVIEW_VERSION,
   reviewDraft,
   SOLVE_VERSION,
@@ -39,6 +40,8 @@ import {
   verdictDraft,
   drawMessages,
   judgeMessages,
+  proofDraft,
+  proofMessages,
   reviewMessages,
   solveMessages,
   type Asked,
@@ -70,6 +73,7 @@ import {
 import {
   buildStep,
   describeIssues,
+  evidenceFor,
   jsonSchemaOf,
   stepDraftJsonSchema,
   stuckText,
@@ -335,16 +339,17 @@ const collect = async (p: Project, query: string, s: Services, alone = false) =>
 
 /** Makers and teachers before encyclopedias, and those before the rest of the web (SPEC 7.3). */
 const TRUST = { official: 1.25, textbook: 1.25, other: 0.8 } as Record<string, number>;
-const passagesFor = (p: Project, step: PlannedStep) => {
-  const query = [step.title, step.goal, step.search, ...step.topics.map((t) => t.label)].join(" ");
-  const pages = Object.entries(p.pages).map(([sourceId, { source, text }]) => ({
+const readable = (p: Project) =>
+  Object.entries(p.pages).map(([sourceId, { source, text }]) => ({
     sourceId,
     title: source.title,
     text,
     ...(source.publisher ? { publisher: source.publisher } : {}),
     weight: TRUST[source.kind] ?? 1,
   }));
-  return mixed(query, pages, 5);
+const passagesFor = (p: Project, step: PlannedStep) => {
+  const query = [step.title, step.goal, step.search, ...step.topics.map((t) => t.label)].join(" ");
+  return mixed(query, readable(p), 5);
 };
 
 const withWritten = (p: Project, id: Id, written: Written): Project =>
@@ -512,13 +517,21 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   );
 };
 
-const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
-  const open = step.claims.filter((c) => c.evidence.length > 0);
-  if (open.length === 0) return step;
+/** What the judge reads: the line of the quote, and of a very long line the part around it. */
+const AROUND = 1200;
+export const around = (line: string, quote: string) => {
+  const middle = Math.max(0, line.indexOf(quote)) + quote.length / 2;
+  const start = Math.max(0, Math.min(Math.round(middle - AROUND / 2), line.length - AROUND));
+  return line.slice(start, start + AROUND);
+};
+
+const judge = async (p: Project, claims: Claim[], s: Services): Promise<Claim[]> => {
+  const open = claims.filter((c) => c.evidence.length > 0);
+  if (open.length === 0) return claims;
   const pairs = open.map((c) => {
     const e = c.evidence[0]!;
     const match = matchQuote(e.quote, indexPage(p.pages[e.sourceId]!.text));
-    return { claim: c.text, context: match?.context ?? e.quote };
+    return { claim: c.text, context: match ? around(match.context, match.found) : e.quote };
   });
   const shape = verdictDraft(pairs.length);
   const verdicts = await insist(s, judgeMessages(pairs), jsonSchemaOf(shape), 800, reading(shape));
@@ -528,10 +541,50 @@ const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
       return [c.id, verdict === "supports" && missing.trim().length > 3 ? "partly" : verdict];
     }),
   );
-  const claims = step.claims.map((c) =>
-    c.evidence.length ? verdictStatus(c, verdictOf.get(c.id)) : c,
+  return claims.map((c) => (c.evidence.length ? verdictStatus(c, verdictOf.get(c.id)) : c));
+};
+
+/**
+ * One more search for each fact that is not proven yet. The writer saw five passages and had a
+ * lesson to think of. Here code picks the passages for the fact itself, out of every page.
+ */
+const prove = async (p: Project, id: Id, claims: Claim[], s: Services): Promise<Claim[]> => {
+  const open = claims.filter((c) => c.status === "unsourced" || c.status === "partly_supported");
+  const pages = readable(p);
+  if (open.length === 0 || pages.length === 0) return claims;
+  // The search words are English, so they also reach English pages from a lesson in Swahili.
+  const search = plannedSteps(p).find((x) => x.id === id)?.search ?? "";
+  const passages = [
+    ...new Map(
+      open
+        .flatMap((c) => [...mixed(c.text, pages, 3), ...mixed(`${c.text} ${search}`, pages, 2)])
+        .map((x) => [x.text, x]),
+    ).values(),
+  ].slice(0, 10);
+  if (passages.length === 0) return claims;
+  const shape = proofDraft(open.length);
+  const proofs = await insist(
+    s,
+    proofMessages(
+      open.map((c) => c.text),
+      passages,
+    ),
+    jsonSchemaOf(shape),
+    1200,
+    reading(shape),
   );
-  return { ...step, claims };
+  const found = open.flatMap((c, i): Claim[] => {
+    const { passage, quote } = proofs[`n${i + 1}`]!;
+    const from = passages[passage - 1];
+    const evidence = from && evidenceFor(c.text, quote, from.sourceId, indexPage(from.text));
+    return evidence ? [{ ...c, status: "partly_supported", evidence: [evidence] }] : [];
+  });
+  const better = new Map((await judge(p, found, s)).map((c) => [c.id, c]));
+  return claims.map((c) => {
+    const now = better.get(c.id);
+    // Half a proof is only worth something where there was none.
+    return now && (now.status === "supported" || c.status === "unsourced") ? now : c;
+  });
 };
 
 const textOf = (step: Step) =>
@@ -641,11 +694,14 @@ const solve = async (step: Step, s: Services): Promise<Step> => {
 
 const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const written = slotOf(p, id)!;
-  const judged = await judge(p, written.step, s).catch((error: unknown) => {
-    // Unread, a fact keeps its careful label.
-    if (error instanceof GaveUp) return written.step;
+  // Unread, a fact keeps its careful label.
+  const orKeep = (claims: Claim[]) => (error: unknown) => {
+    if (error instanceof GaveUp) return claims;
     throw error;
-  });
+  };
+  const read = await judge(p, written.step.claims, s).catch(orKeep(written.step.claims));
+  const claims = await prove(p, id, read, s).catch(orKeep(read));
+  const judged = { ...written.step, claims };
   const reviewed = await review(p, judged, s).catch((error: unknown) => {
     if (error instanceof GaveUp) return judged;
     throw error;
@@ -654,6 +710,7 @@ const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
   return used(
     withWritten(p, id, { ...written, step, judged: true }),
     JUDGE_VERSION,
+    ...(claims === read ? [] : [PROOF_VERSION]),
     ...(reviewed === judged ? [] : [REVIEW_VERSION]),
     SOLVE_VERSION,
   );

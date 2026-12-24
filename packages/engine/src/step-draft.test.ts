@@ -1,7 +1,8 @@
-import { newId } from "@mindroads/format";
+import { newId, wordCount } from "@mindroads/format";
 import { describe, expect, it } from "vitest";
 import { buildStep, stepWriterMessages, type StepDraft } from "./index.ts";
-import { stepDraftJsonSchema, withoutLongDashes } from "./step-draft.ts";
+import { indexPage } from "@mindroads/retrieval/quote";
+import { evidenceFor, stepDraftJsonSchema, withoutLongDashes } from "./step-draft.ts";
 
 const passages = [
   { sourceId: newId(), title: "Orbit", text: "The station falls around the Earth all the time." },
@@ -64,6 +65,12 @@ describe("buildStep", () => {
       "none_given",
     ]);
     expect(result.step.claims.map((c) => c.evidence.length)).toEqual([1, 0, 0, 0]);
+  });
+  it("cuts a long quote to the part that says the fact", () => {
+    const quote = `${"It was a long and quiet day at the lake. ".repeat(4)}Copper wire carries the current to the lamp.`;
+    const found = evidenceFor("Copper wire carries current", quote, "x", indexPage(quote));
+    expect(found!.quote).toContain("Copper wire carries the current");
+    expect(wordCount(found!.quote)).toBe(25);
   });
   it("never calls a claim supported before a judge has read it", () => {
     const result = build(draft([claim("falls around the Earth"), claim("", 0)]));

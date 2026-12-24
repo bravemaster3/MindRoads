@@ -24,6 +24,7 @@ import {
   tryAgain,
   type Job,
   type Services,
+  around,
   drawingSchema,
   fits,
 } from "./run.ts";
@@ -43,7 +44,10 @@ const fetcher: PageFetcher = {
 };
 
 type Answers = Partial<
-  Record<"scope" | "step" | "verdict" | "numbers" | "words" | "missing" | "drawing", unknown>
+  Record<
+    "scope" | "step" | "verdict" | "proof" | "numbers" | "words" | "missing" | "drawing",
+    unknown
+  >
 >;
 /** Recognises each request by the shape it asks for. */
 const model = (answers: Answers = {}) => {
@@ -75,6 +79,8 @@ const model = (answers: Answers = {}) => {
           "verdicts",
           all({ missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" }),
         );
+      if (fields.includes("quote"))
+        return say("proof", all((answers.proof as object) ?? { passage: 0, quote: "" }));
       if (fields.includes("wrong"))
         return say(
           "review",
@@ -312,6 +318,33 @@ describe("the chain of jobs", () => {
       status: "unsourced",
       evidence: [],
     });
+  });
+  describe("a fact that came without a quote", () => {
+    const [first, ...rest] = step.explanation;
+    const bare = first!.facts.map((f) => ({ ...f, passage: 0, quote: "" }));
+    const lesson = { ...step, explanation: [{ ...first!, facts: bare }, ...rest] };
+    const factOf = async (answers: Answers) =>
+      Object.values(
+        (await finish(start(), model({ step: lesson, ...answers }).services)).written,
+      )[0]!.step.claims[0];
+    it("is searched for once more in every page", async () => {
+      const fact = await factOf({ proof: { passage: 1, quote: sentence } });
+      expect(fact).toMatchObject({ status: "supported" });
+      expect(fact!.evidence[0]!.quote).toContain("divider lowers the voltage");
+    });
+    it("stays unproven when the quote is invented, or the judge does not agree", async () => {
+      const invented = { passage: 1, quote: "Dividers were invented by the moon people." };
+      expect(await factOf({ proof: invented })).toMatchObject({ status: "unsourced" });
+      const proof = { passage: 1, quote: sentence };
+      const refused = await factOf({ proof, verdict: "does_not_support" });
+      expect(refused).toMatchObject({ status: "unsourced", evidence: [] });
+    });
+  });
+  it("shows the judge the part of a long line where the quote is", () => {
+    const line = `${"Before. ".repeat(400)}The quote itself.${" After.".repeat(400)}`;
+    expect(around(line, "The quote itself.")).toContain("The quote itself.");
+    expect(around(line, "The quote itself.")).toHaveLength(1200);
+    expect(around("Short line.", "line")).toBe("Short line.");
   });
   it("removes a question when a second look finds another answer", async () => {
     const p = await finish(start(), model({ numbers: [2] }).services);
