@@ -493,6 +493,8 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
     2500,
     reading(Answer, ({ visual }) => {
       if (visual.type !== type) return [`the drawing must have the type ${type}`];
+      if (visual.type === "music" && !/^X:.*\n(?:[A-Z]:.*\n)*K:.+\n.*[A-Ga-g]/.test(visual.abc))
+        return ["abc must begin with the lines X:, M:, L:, Q: and K:, and then the notes"];
       // Models that cannot draw like to write a program that would.
       const paints = /matplotlib|pyplot|turtle|tkinter|graphviz/;
       return visual.type === "code" &&

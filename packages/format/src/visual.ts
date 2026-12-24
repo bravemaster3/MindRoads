@@ -194,6 +194,9 @@ export const drawable = {
   code: Code,
   formula: Formula,
   plot: Plot,
+  keyboard: Keyboard,
+  fretboard: Fretboard,
+  music: Music,
 };
 export type Drawable = keyof typeof drawable;
 

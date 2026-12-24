@@ -125,6 +125,8 @@ export const createAuthoringServer = (
         known.map((s) => s.passage),
       );
       if (!built.ok) return reject(`Not saved. Fix these: ${built.errors.join("; ")}`);
+      if (built.dropped.length > 0)
+        return reject(`Not saved. Fix these: ${built.dropped.join("; ")}`);
       const bad = built.quotes.filter(
         (q) => q.result !== "exact" && q.result !== "close" && q.result !== "none_given",
       );

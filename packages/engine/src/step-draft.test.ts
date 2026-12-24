@@ -88,8 +88,6 @@ describe("buildStep", () => {
     expect(build(text("<img src=x onerror=alert(1)>".repeat(2))).ok).toBe(false);
     expect(build(text("why_formula_used_here_".repeat(12))).ok).toBe(false);
     expect(build(text("and then again and ".repeat(9))).ok).toBe(false);
-    const choice = { ...base.practice[0], correctOption: 4 };
-    expect(build({ ...base, practice: [choice] }).ok).toBe(false);
   });
   it("does the sums itself and mixes what has to be ordered", () => {
     const base = draft([]);
@@ -118,10 +116,49 @@ describe("buildStep", () => {
       "three",
       "four",
     ]);
-    expect(
-      build({ ...base, practice: [{ kind: "numeric", ...common, calculation: "1 / 0", unit: "" }] })
-        .ok,
-    ).toBe(false);
+  });
+  it("drops a task that cannot be used, and keeps the lesson", () => {
+    const base = draft([]);
+    const good = base.practice[0]!;
+    const sum = (calculation: string) => ({
+      kind: "numeric",
+      prompt: "How much is it?",
+      explanation: "It is a lot of it.",
+      calculation,
+      unit: "",
+      ...task,
+    });
+    const result = build({
+      ...base,
+      practice: [good, sum("D + Major Third"), { ...good, correctOption: 4 }],
+    });
+    if (!result.ok) throw new Error(result.errors.join());
+    expect(result.dropped).toHaveLength(2);
+    expect(result.step.blocks.filter((b) => b.type === "practice")).toHaveLength(1);
+    const infinite = build({ ...base, practice: [sum("1 / 0")] });
+    expect(infinite.ok && infinite.dropped).toHaveLength(1);
+  });
+  it("does not give the answer away in the options", () => {
+    const base = draft([]);
+    const options = [
+      "F, A, C (This is correct because A is the major third)",
+      "F, Ab, C (This forms a minor triad, not a major one.)",
+      "F (low)",
+    ];
+    const result = build({ ...base, practice: [{ ...base.practice[0], options }] });
+    const block = result.ok && result.step.blocks.find((b) => b.type === "practice");
+    expect(block && block.exercise.data).toEqual({ options: ["F, A, C", "F, Ab, C", "F (low)"] });
+  });
+  it("takes out remarks about the passages", () => {
+    const base = draft([]);
+    const words =
+      'A chord has a root. (Passage 1: "count up (C to E) for a third.") It sounds bright.';
+    const result = build({
+      ...base,
+      explanation: [{ heading: "Root", text: words, facts: [] }, base.explanation[1]],
+    });
+    const body = result.ok && result.step.blocks.find((b) => b.type === "text");
+    expect(body && body.body).toBe("**Root**\n\nA chord has a root. It sounds bright.");
   });
 });
 

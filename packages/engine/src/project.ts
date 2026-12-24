@@ -7,7 +7,8 @@ import type { Drawable, Id, Roadmap, Source, Step } from "@mindroads/format";
  */
 export type Depth = "quick" | "solid" | "deep";
 /** How a subject wants to be taught. It decides what a step must contain. */
-export type Subject = "programming" | "language" | "maths_science" | "craft" | "knowledge";
+export type Subject =
+  "programming" | "language" | "maths_science" | "music" | "craft" | "knowledge";
 
 export interface Request {
   topic: string;

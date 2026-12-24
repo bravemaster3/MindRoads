@@ -46,6 +46,19 @@ Gemma 4 E4B on the processor of a strong Windows computer, one topic each, so th
 | "Ownership and borrowing in Rust", without the app   | First step after 289 s                                                                                         |
 | "Everyday French", without the app                   | First step after 287 s. Its questions were all removed by the second look, so the writer now makes three tasks |
 
+With longer lessons, "Chords and scales on the piano", three lessons read by hand:
+
+|                                          | Result                                                                    |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| Writing one lesson, without a second try | About 180 s                                                               |
+| First lesson ready, with second tries    | 593 s, above the goal of 5 minutes                                        |
+| Facts with a supporting source           | 7 of 21, far below the goal of 80%                                        |
+| Wrong statements found                   | One: a fifth stacked on the third instead of on the root                  |
+| Music drawings                           | Notes one after the other instead of a chord, and bars that do not add up |
+| A lesson lost because of one bad task    | Yes, three tries. Now only the task is dropped                            |
+
+This model is good enough to show the way and not good enough for the default. A larger model has to be measured next.
+
 ## Languages
 
 Searches are in English. For another language, the article in that language is found through the links of the encyclopedia itself, not by searching with English words.

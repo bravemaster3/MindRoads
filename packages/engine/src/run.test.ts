@@ -236,6 +236,16 @@ describe("the chain of jobs", () => {
     );
     expect(blocksOf(p)).not.toContain("visual");
   });
+  it("draws music that can be played, and refuses notes without a key", async () => {
+    const withMusic = (abc: string) =>
+      model({
+        step: { ...step, drawing: { type: "music", shows: "The scale" } },
+        drawing: { ...drawing, visual: { type: "music", abc } },
+      }).services;
+    const good = await finish(start(), withMusic("X:1\nM:4/4\nL:1/4\nQ:1/4=90\nK:C\nC D E F |]"));
+    expect(blocksOf(good)).toContain("visual");
+    expect(blocksOf(await finish(start(), withMusic("C D E F")))).not.toContain("visual");
+  });
   it("keeps the step when the drawing fails", async () => {
     const p = await finish(start(), model({ drawing: { visual: { type: "plot" } } }).services);
     expect(isFinished(p)).toBe(true);

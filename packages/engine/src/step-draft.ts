@@ -73,6 +73,9 @@ export const DRAWINGS = [
   "code",
   "formula",
   "plot",
+  "keyboard",
+  "fretboard",
+  "music",
 ] as const;
 
 export const StepDraft = z.strictObject({
@@ -123,6 +126,8 @@ export type BuildResult =
       ok: true;
       step: Step;
       quotes: QuoteReport[];
+      /** Tasks that could not be used, with the reason. */
+      dropped: string[];
       drawing: StepDraft["drawing"] | null;
     }
   | { ok: false; errors: string[] };
@@ -160,6 +165,10 @@ export const stuckText = (value: unknown): string | null => {
   return null;
 };
 
+/** The learner never sees the passages, so a remark about them means nothing to anybody. */
+const withoutNotes = (text: string) =>
+  text.replace(/\s*[([]\s*passages?\s+\d+[^()[\]]*(?:\([^()]*\)[^()[\]]*)*[)\]]/gi, "").trim();
+
 /** The fact must be something the part itself says. Otherwise its source proves nothing here. */
 const saidIn = (fact: string, part: string) => {
   const words = wordsOf(fact).filter((w) => w.length > 3 || /\P{Script=Latin}/u.test(w));
@@ -177,6 +186,12 @@ const mixed = (count: number): number[] => {
     : Array.from({ length: count }, (_, i) => count - 1 - i);
 };
 
+/** Models like to say behind an option why it is right. That gives the answer away. */
+const withoutReasons = (options: string[]): string[] => {
+  const short = options.map((o) => o.replace(/\s*\([^()]{20,}\)\s*$/, "").trim());
+  return new Set(short).size === options.length && short.every(Boolean) ? short : options;
+};
+
 const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
   const common = { prompt: p.prompt, hints: p.hints, explanation: p.explanation };
   switch (p.kind) {
@@ -185,7 +200,7 @@ const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
       return {
         ...common,
         kind: "choice",
-        data: { options: p.options },
+        data: { options: withoutReasons(p.options) },
         answer: { correct: [p.correctOption - 1] },
       };
     case "numeric": {
@@ -273,17 +288,16 @@ export const buildStep = (
     return { id: newId(), text: c.text, status: "unsourced", evidence: [] };
   };
 
-  const errors: string[] = [];
+  // One task that cannot be used must not cost a whole lesson.
+  const dropped: string[] = [];
   const exercises = draft.practice.flatMap((p, i) => {
     try {
       return [exerciseOf(p)];
     } catch (error) {
-      errors.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);
+      dropped.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);
       return [];
     }
   });
-  if (errors.length) return { ok: false, errors };
-
   const parts = draft.example.parts;
   const blocks: Block[] = [
     ...(draft.warning.trim()
@@ -297,7 +311,7 @@ export const buildStep = (
       return {
         id: newId(),
         type: "text",
-        body: `**${part.heading.replaceAll("*", "")}**\n\n${part.text}${marks && ` ${marks}`}`,
+        body: `**${part.heading.replaceAll("*", "")}**\n\n${withoutNotes(part.text)}${marks && ` ${marks}`}`,
       };
     }),
     {
@@ -310,7 +324,16 @@ export const buildStep = (
     ...draft.readMore.flatMap((r, i, all): Block[] => {
       const id = passages[r.passage - 1]?.sourceId;
       const first = all.findIndex((x) => passages[x.passage - 1]?.sourceId === id) === i;
-      return id && first ? [{ id: newId(), type: "resource", sourceId: id, why: r.why }] : [];
+      return id && first
+        ? [
+            {
+              id: newId(),
+              type: "resource",
+              sourceId: id,
+              why: r.why.replace(/^This passage\b/, "This page"),
+            },
+          ]
+        : [];
     }),
     ...exercises.map((exercise): Block => ({ id: newId(), type: "practice", exercise })),
     { id: newId(), type: "explain_back", ...draft.explainBack },
@@ -329,6 +352,7 @@ export const buildStep = (
         ok: true,
         step: step.data,
         quotes,
+        dropped,
         drawing: draft.drawing.type === "none" ? null : draft.drawing,
       }
     : { ok: false, errors: describeIssues(step.error) };

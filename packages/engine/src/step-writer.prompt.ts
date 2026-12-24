@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/6";
+export const STEP_WRITER_VERSION = "step-writer/7";
 
 export interface StepWriterInput {
   title?: string;
@@ -38,7 +38,7 @@ Write so the learner does the thinking:
   - do: something to do or make away from this text. checklist: 2 to 5 checks. success: how the learner sees that it worked.
 - Hints move from a question, to a pointer, to a nearly complete method. No hint states the answer.
 - explainBack: asks for the idea in the learner's own words. mustMention: 2 to 4 short points a good answer has.
-- readMore: up to 2 passages whose page is worth reading in full, with its number. why: one sentence on what the learner finds there.
+- readMore: up to 2 passages whose page is worth reading in full, with its number. why: one sentence that says what the learner finds there and starts with the thing itself, not with "this passage" or "this page".
 - drawing: the one picture that helps most. type "none" if words are enough. shows: what exactly to draw, with the names and values in it. Choose code only when the learner has to read or write that very code.
 
 Accuracy:
@@ -57,6 +57,8 @@ const BY_SUBJECT: Record<Subject, string> = {
     "This is a human language. Teach real phrases that people say, with their meaning, and one pattern the learner can use again. The drawing is a compare_table of phrases, or a sequence that shows a dialogue. Write foreign words exactly, and explain in the output language. Practice makes the learner produce the language aloud or in writing.",
   maths_science:
     "This is mathematics or science. Reason with numbers and units. The drawing is a plot when two quantities depend on each other, otherwise a concept map or a formula. At least one task is numeric when the goal can be calculated.",
+  music:
+    "This is music. Name exact notes, fingers, beats and chords, and say what to listen for. The drawing is keyboard when keys or chords on a piano matter, fretboard for guitar and other strings, and music for a melody, a rhythm or a scale that the learner can play back. One task is of the kind do: play, sing, clap or listen.",
   craft:
     "This is a practical skill. Say what the hands, eyes and ears notice. One task is of the kind do. The drawing is often a flow with decisions.",
   knowledge:
