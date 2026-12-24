@@ -2,95 +2,66 @@
  * Makes a roadmap with a local model, without the app. For judging prompts and models.
  *
  *   pnpm eval:generate "Sensors and electronics" --model qwen --depth quick --steps 2
+ *   pnpm eval:generate --golden --model gemma
  *
- * The project is saved in .cache/generate after every job, so the same command goes on where it
- * stopped. --steps limits how many steps are written.
+ * The same command goes on where it stopped. --golden takes every topic of golden.json, writes one
+ * step of each and prints the measures of SPEC 14. That takes hours on a processor.
  */
-import { generateJson } from "@mindroads/providers";
-import { newId } from "@mindroads/format";
-import { nodePageFetcher } from "@mindroads/host/node";
-import {
-  contentOf,
-  newProject,
-  nextJob,
-  plannedSteps,
-  runJob,
-  type Project,
-  type Request,
-} from "@mindroads/engine";
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import type { Request } from "@mindroads/engine";
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { startLocalModel } from "./local-model.ts";
+import { make, summary } from "./make.ts";
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
-    model: { type: "string", default: "qwen" },
+    model: { type: "string", default: "gemma" },
     depth: { type: "string", default: "quick" },
     level: { type: "string", default: "starter" },
     lang: { type: "string", default: "en" },
-    steps: { type: "string", default: "2" },
+    steps: { type: "string", default: "1" },
+    golden: { type: "boolean", default: false },
   },
 });
-const topic = positionals[0] ?? "Sensors and electronics";
-const folder = ".cache/generate";
-mkdirSync(folder, { recursive: true });
-const slug = `${topic}-${values.model}-${values.depth}-${values.lang}`.replace(
-  /[^\p{L}\p{N}]+/gu,
-  "-",
-);
-const file = `${folder}/${slug}.json`;
-
-const model = await startLocalModel(values.model);
-let project: Project = existsSync(file)
-  ? (JSON.parse(readFileSync(file, "utf8")) as Project)
-  : newProject(
-      newId(),
+const golden = JSON.parse(readFileSync("evals/generate/golden.json", "utf8")) as {
+  topic: string;
+  language: string;
+  level: Request["level"];
+}[];
+const requests: Request[] = values.golden
+  ? golden.map((g) => ({ ...g, depth: "quick" }))
+  : [
       {
-        topic,
+        topic: positionals[0] ?? "Sensors and electronics",
         level: values.level as Request["level"],
         depth: values.depth as Request["depth"],
         language: values.lang,
       },
-      model.name,
-    );
-let asked = 0;
-const services = {
-  fetcher: nodePageFetcher(),
-  ask: async (request: Parameters<Parameters<typeof runJob>[2]["ask"]>[0]) => {
-    asked += 1;
-    return (await generateJson(model, request)).value;
-  },
-};
+    ];
+
+const model = await startLocalModel(values.model);
+const all: (ReturnType<typeof summary> & { valid: boolean })[] = [];
 try {
-  for (;;) {
-    if (!project.approved && project.stages?.every((s) => s.steps))
-      project = { ...project, approved: true };
-    const job = nextJob(project);
-    const ready = Object.values(project.written).filter((w) => w.judged && !w.drawing).length;
-    if (!job || (job.kind === "write" && ready >= Number(values.steps))) break;
-    const started = performance.now();
-    asked = 0;
-    project = await runJob(project, job, services);
-    writeFileSync(file, JSON.stringify(project, null, 1));
-    const seconds = ((performance.now() - started) / 1000).toFixed(1);
-    console.log(`${seconds.padStart(6)} s  ${asked} calls  ${JSON.stringify(job).slice(0, 110)}`);
+  for (const request of requests) {
+    console.log(`\n${request.topic} (${request.language})`);
+    const made = await make(model, request, Number(values.steps));
+    all.push({ ...summary(made), valid: made.valid });
+    console.log({ file: made.file, ...all.at(-1) });
   }
 } finally {
   model.stop();
 }
-const claims = Object.values(project.written).flatMap((w) => w.step.claims);
-const count = (status: string) => claims.filter((c) => c.status === status).length;
-console.log({
-  file,
-  trouble: project.trouble,
-  steps: plannedSteps(project).length,
-  written: Object.keys(project.written).length,
-  failed: project.failed,
-  facts: claims.length,
-  supported: count("supported"),
-  partly: count("partly_supported"),
-  unsourced: count("unsourced"),
-  disputed: count("disputed"),
-  valid: (await contentOf(project, "eval")) !== null,
-});
+const sum = (key: "written" | "failed" | "facts" | "supported" | "drawings" | "drawn") =>
+  all.reduce((n, s) => n + s[key], 0);
+const share = (part: number, whole: number) =>
+  whole ? `${Math.round((100 * part) / whole)}% (${part} of ${whole})` : "none";
+if (values.golden)
+  console.table({
+    model: model.name,
+    "plans made": share(all.filter((s) => s.planned > 0).length, all.length),
+    "valid steps, gate 98%": share(sum("written"), sum("written") + sum("failed")),
+    "drawings made, gate 95%": share(sum("drawn"), sum("drawings")),
+    "facts supported, gate 80%": share(sum("supported"), sum("facts")),
+    "slowest first step, gate 5 min": `${Math.round(Math.max(...all.map((s) => s.firstStep ?? 0)) / 60)} min`,
+  });
