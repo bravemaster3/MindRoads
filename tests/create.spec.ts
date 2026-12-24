@@ -45,7 +45,7 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
           ? {
               url,
               contentType: "application/json",
-              body: JSON.stringify({ query: { search: [{ title: "Voltage divider" }] } }),
+              body: JSON.stringify({ query: { pages: [{ title: "Voltage divider", index: 1 }] } }),
             }
           : {
               url,

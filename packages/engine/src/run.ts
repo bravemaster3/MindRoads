@@ -19,6 +19,7 @@ import {
   openConnectors,
   rank,
   type Connector,
+  type Found,
   wordsOf,
 } from "@mindroads/retrieval";
 import { z } from "zod";
@@ -174,50 +175,57 @@ const noteProblem = (p: Project, kind: Trouble["kind"], message: string): Projec
 
 const MAX_PAGES = 40;
 const MAX_TEXT = 60_000;
-/** Search engines always answer something. The start of the page has to be about the question. */
+/** Search engines always answer something. The page has to speak about the question. */
 const fits = (query: string, title: string, text: string) => {
   const wanted = [...new Set(wordsOf(query))].filter((w) => w.length > 2);
-  const start = new Set(wordsOf(`${title} ${text.slice(0, 2500)}`));
-  return wanted.filter((w) => start.has(w)).length >= wanted.length * 0.6;
+  const said = new Set(wordsOf(`${title} ${text}`));
+  return wanted.filter((w) => said.has(w)).length >= wanted.length * 0.6;
 };
 
 /** Looks up one thing and keeps the pages that can be read. */
-const collect = async (p: Project, query: string, s: Services, perPlace: number) => {
+const collect = async (p: Project, query: string, s: Services) => {
   const pages = { ...p.pages };
   const have = new Set(Object.values(pages).map((x) => x.source.url));
-  const languages = new Set(["en", new Intl.Locale(p.request.language).language]);
+  const { field } = p.scope!;
   let answered = false;
-  for (const connector of s.connectors ?? openConnectors(s.fetcher))
-    for (const language of languages) {
-      // Books are a second opinion: one is enough.
-      const limit = connector.id === "wikipedia" ? perPlace : 1;
-      try {
-        const found = await connector.search(query, language, limit);
-        answered = true;
-        for (const f of found) {
-          if (have.has(f.url) || Object.keys(pages).length >= MAX_PAGES) continue;
-          const page = await s.fetcher.fetchPage(f.url);
-          const { text } = extractPage(page.body);
-          have.add(f.url);
-          if (text.length < 600 || (language === "en" && !fits(query, f.title, text))) continue;
-          const id = newId();
-          pages[id] = {
-            text: text.slice(0, MAX_TEXT),
-            source: {
-              id,
-              url: f.url,
-              title: f.title,
-              publisher: f.publisher,
-              licence: f.licence,
-              kind: f.kind,
-              accessed: page.fetchedAt,
-            },
-          };
-        }
-      } catch {
-        // One silent server must not stop the rest. Nothing at all is handled by the caller.
+  const read = async (found: Found, wanted: string | null): Promise<boolean> => {
+    if (have.has(found.url)) return true;
+    if (Object.keys(pages).length >= MAX_PAGES) return false;
+    const page = await s.fetcher.fetchPage(found.url);
+    const { text } = extractPage(page.body);
+    if (text.length < 600 || (wanted !== null && !fits(wanted, found.title, text))) return false;
+    have.add(found.url);
+    const id = newId();
+    pages[id] = {
+      text: text.slice(0, MAX_TEXT),
+      source: {
+        id,
+        url: found.url,
+        title: found.title,
+        publisher: found.publisher,
+        licence: found.licence,
+        kind: found.kind,
+        accessed: page.fetchedAt,
+      },
+    };
+    return true;
+  };
+  for (const connector of s.connectors ?? openConnectors(s.fetcher)) {
+    // Books are a second opinion: one is enough.
+    const limit = connector.id === "wikipedia" ? 2 : 1;
+    // "Ownership" alone finds laws about guns. With "Rust" it finds the right page.
+    const known = new Set(wordsOf(query));
+    const wanted = wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
+    try {
+      const found = await connector.search(wanted, p.request.language, limit);
+      answered = true;
+      for (const f of found) {
+        if ((await read(f, wanted)) && f.translation) await read(f.translation, null);
       }
+    } catch {
+      // One silent server must not stop the rest. Nothing at all is handled by the caller.
     }
+  }
   return { pages, answered };
 };
 
@@ -323,7 +331,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const plan = steps[at]!;
   let project = p;
   if (!p.withoutSources && !p.searched.includes(plan.search)) {
-    const { pages } = await collect(p, plan.search, s, 2);
+    const { pages } = await collect(p, plan.search, s);
     project = { ...p, pages, searched: [...p.searched, plan.search] };
   }
   const passages = passagesFor(project, plan);
@@ -497,7 +505,7 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
   try {
     switch (job.kind) {
       case "scope": {
-        const { risk, ...scope } = await insist(
+        const { risk, subject, ...scope } = await insist(
           s,
           scopeMessages(p.request),
           jsonSchemaOf(ScopeDraft),
@@ -506,10 +514,21 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
         );
         if (risk === "refuse") return noteProblem(p, "refused", "");
         const queries = [...new Set(scope.queries)];
-        return used({ ...p, scope: { ...scope, queries, care: risk === "care" } }, SCOPE_VERSION);
+        return used(
+          {
+            ...p,
+            scope: {
+              ...scope,
+              subject: subject === "human_language" ? "language" : subject,
+              queries,
+              care: risk === "care",
+            },
+          },
+          SCOPE_VERSION,
+        );
       }
       case "search": {
-        const { pages, answered } = await collect(p, job.query, s, 2);
+        const { pages, answered } = await collect(p, job.query, s);
         const searched = [...p.searched, job.query];
         const last = p.scope!.queries.every((q) => searched.includes(q));
         if (last && !answered && Object.keys(pages).length === 0)

@@ -14,7 +14,7 @@ const fetcher: PageFetcher = {
       contentType: "text/html",
       fetchedAt: "2026-01-01T00:00:00.000Z",
       body: url.includes("/w/api.php")
-        ? JSON.stringify({ query: { search: [{ title: "Voltage divider" }] } })
+        ? JSON.stringify({ query: { pages: [{ title: "Voltage divider", index: 1 }] } })
         : page,
     }),
 };

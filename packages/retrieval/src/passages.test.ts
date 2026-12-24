@@ -18,16 +18,32 @@ it("puts the passage about the question first, and no page decides alone", () =>
 it("finds words in scripts without spaces", () => {
   expect(wordsOf("電圧を測る").length).toBeGreaterThan(1);
 });
-it("never asks a server whose name comes from odd input", async () => {
+it("finds the same article in the learner's language", async () => {
   const asked: string[] = [];
+  const pages = [
+    { title: "Second", index: 2 },
+    {
+      title: "Voltage divider",
+      index: 1,
+      langlinks: [{ lang: "fr", title: "Diviseur de tension" }],
+    },
+    { title: "Divider (disambiguation)", index: 3 },
+  ];
   const [wikipedia] = openConnectors({
     fetchPage: (url) => {
-      asked.push(new URL(url).hostname);
-      return Promise.resolve({ url, contentType: "", fetchedAt: "", body: "{}" });
+      asked.push(url);
+      const body = JSON.stringify({ query: { pages } });
+      return Promise.resolve({ url, contentType: "", fetchedAt: "", body });
     },
   });
-  await wikipedia!.search("x", "fr-CA", 1);
-  expect(asked).toEqual(["fr.wikipedia.org"]);
+  const found = await wikipedia!.search("divider", "fr-CA", 2);
+  expect(asked[0]).toContain("lllang=fr");
+  expect(found.map((f) => f.url)).toEqual([
+    "https://en.wikipedia.org/wiki/Voltage_divider",
+    "https://en.wikipedia.org/wiki/Second",
+  ]);
+  expect(found[0]!.translation!.url).toBe("https://fr.wikipedia.org/wiki/Diviseur_de_tension");
+  // Odd input never becomes the name of a server.
   await expect(wikipedia!.search("x", "evil.example/", 1)).rejects.toThrow();
   expect(asked).toHaveLength(1);
 });

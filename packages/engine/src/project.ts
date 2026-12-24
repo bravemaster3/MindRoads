@@ -23,6 +23,8 @@ export interface Scope {
   title: string;
   summary: string;
   subject: Subject;
+  /** One or two words that tell this field from others, for searching. */
+  field: string;
   care: boolean;
   outcomes: string[];
   assumedKnowledge: string[];

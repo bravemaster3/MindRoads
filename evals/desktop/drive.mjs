@@ -5,7 +5,10 @@
  *   node evals/desktop/drive.mjs <app.exe> screens [screenshot folder]
  *   node evals/desktop/drive.mjs <app.exe> learn
  *   node evals/desktop/drive.mjs <app.exe> writer <model.gguf>
+ *   node evals/desktop/drive.mjs <app.exe> make <model name without .gguf>
  *   node evals/desktop/drive.mjs <app.exe> job <minutes>
+ *
+ * "make" plans a real roadmap, kills the app while it writes, opens it again and goes on.
  *
  * Set MINDROADS_RUNTIME_DIR to a folder with llama/ and models/ for the writer.
  */
@@ -24,23 +27,31 @@ const port = await new Promise((resolve) => {
   });
 });
 const launched = performance.now();
-const app = spawn(exe, {
-  stdio: "ignore",
-  env: {
-    ...process.env,
-    WEBVIEW2_USER_DATA_FOLDER: mkdtempSync(join(tmpdir(), "mindroads-view-")),
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
-  },
-});
+const folder = () => mkdtempSync(join(tmpdir(), "mindroads-"));
+// Its own database, so that a learner's roadmaps are never touched.
+const env = {
+  ...process.env,
+  MINDROADS_DATA_DIR: folder(),
+  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+};
+// A web view that was just killed may still hold its folder, so each start gets a new one.
+const start = () =>
+  spawn(exe, { stdio: "ignore", env: { ...env, WEBVIEW2_USER_DATA_FOLDER: folder() } });
+const connect = async () => {
+  const from = performance.now();
+  for (;;) {
+    if (performance.now() - from > 60_000) throw new Error("the app did not open in a minute");
+    try {
+      return await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 3000 });
+    } catch {
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+};
+let app = start();
 const report = { mode };
 try {
-  let browser;
-  while (!browser) {
-    if (performance.now() - launched > 60_000) throw new Error("the app did not open in a minute");
-    browser = await chromium
-      .connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 3000 })
-      .catch(() => new Promise((r) => setTimeout(r, 100)));
-  }
+  let browser = await connect();
   const page =
     browser.contexts()[0].pages()[0] ?? (await browser.contexts()[0].waitForEvent("page"));
   await page.getByRole("heading", { level: 1 }).waitFor();
@@ -124,6 +135,40 @@ try {
     const record = page.getByTestId("writer-record");
     if (await record.count()) report.record = JSON.parse(await record.textContent());
     await page.getByRole("button", { name: "Stop the model" }).click();
+  } else if (mode === "make") {
+    const seconds = () => Math.round((performance.now() - launched) / 1000);
+    const slow = { timeout: 15 * 60_000 };
+    await page.goto(`${base}/?lang=en#/new/${encodeURIComponent("Sensors and electronics")}`);
+    await page.getByRole("radio", { name: /^A first look/ }).check();
+    await page.getByLabel("Model that writes it").selectOption(`${argument}.gguf`);
+    await page.getByRole("button", { name: "Plan my roadmap" }).click();
+    const approve = page.getByRole("button", { name: /^Write these/ });
+    await approve.or(page.getByRole("alert")).first().waitFor(slow);
+    report.planned = { seconds: seconds(), title: await page.locator("h1").textContent() };
+    report.plan = await page.locator(".mr-skill-step strong").allTextContents();
+    await approve.click();
+    await page.getByText(/^Writing: /).waitFor(slow);
+    await new Promise((r) => setTimeout(r, 10_000));
+    app.kill();
+    await browser.close().catch(() => {});
+    await new Promise((r) => setTimeout(r, 3000));
+    app = start();
+    browser = await connect();
+    const again = browser.contexts()[0].pages()[0];
+    await again.goto(`${base}/?lang=en#/`);
+    await again.locator(".mr-card h3 a").first().click();
+    await again.getByText("Paused. Everything so far is saved.").waitFor();
+    const kept = await again.locator(".mr-skill-step strong").allTextContents();
+    report.planKept = kept.join() === report.plan.join();
+    await again.getByRole("button", { name: "Go on" }).click();
+    await again.getByRole("link", { name: /^Start: / }).waitFor(slow);
+    report.firstStepReady = seconds();
+    await again.getByRole("link", { name: /^Start: / }).click();
+    await again.locator(".mr-block").first().waitFor();
+    report.firstStep = await again.locator("h1").textContent();
+    await again.goBack();
+    await again.getByRole("button", { name: "Pause" }).click();
+    await again.getByText("Paused. Everything so far is saved.").waitFor();
   } else if (mode === "job") {
     const minutes = Number(argument);
     await open("job", `&minutes=${minutes}`);
@@ -142,7 +187,7 @@ try {
     const after = browser.contexts()[0].pages()[0];
     report.job = JSON.parse(await after.getByTestId("job").getAttribute("data-run"));
     report.finished = report.job.done === minutes * 60;
-  } else throw new Error("mode must be screens, learn, writer or job");
+  } else throw new Error("mode must be screens, learn, writer, make or job");
   report.problems = problems;
 } catch (error) {
   report.failed = String(error);

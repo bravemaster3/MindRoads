@@ -2,6 +2,7 @@
 export const scope = {
   risk: "none",
   subject: "maths_science",
+  field: "voltage",
   title: "Measure the world",
   summary: "Build circuits that notice light and heat.",
   outcomes: ["Read a sensor", "Choose a resistor", "Find a fault"],
