@@ -37,3 +37,11 @@ One lesson each on four topics (geospatial, vaccines, Rust, bicycle repair in Fr
 - Some lessons named no fact at all, so nothing in them was marked as without a source. Such a lesson goes back once.
 - They read English sources and then wrote in English, also for a French topic. The language now stands at the end of every question, and code counts the most common English words in plans and lessons. Too many, and the text goes back.
 - Gemma 4 E2B thought unseen, although we ask every model not to. A budget of zero for thinking stops it. One look at the questions took 4 seconds instead of 18.
+
+## Proof and formulas
+
+The first run over all 18 topics (Gemma 4 12B, one step each) showed three ways to lose a good source. A quote of more than 25 words was thrown away. The judge read only the first 1200 characters of a paragraph, even when the quote stood further on. And the writer, who sees five passages and has a lesson to think of, often gave no quote at all.
+
+- A long quote is now cut to the 25 words that say most of the fact. The judge reads the part of the page around the quote.
+- Every fact without full support gets one more search. Code picks passages for that fact out of all pages, the model points at a sentence, and the same two checks follow: code must find the words, and the judge must agree. In the same 18 lessons this lifted supported facts from 26 to 29 of 35.
+- The drawing kind "formula" was used for sentences, SQL and arrows between words, and one such answer ran on for almost three minutes. Code now refuses these, a formula has at most 200 characters, and after three refusals the step gets a concept map instead.

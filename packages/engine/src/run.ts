@@ -367,6 +367,29 @@ const insertDrawing = (step: Step, block: Block, after: Id | undefined): Step =>
   return { ...step, blocks: [...step.blocks.slice(0, at), block, ...step.blocks.slice(at)] };
 };
 
+/** Models that have no formula to show write sentences, code or arrows in LaTeX instead. */
+export const formulaProblems = (tex: string): string[] => {
+  const count = (part: RegExp) => tex.match(part)?.length ?? 0;
+  const spoken = [...tex.matchAll(/\\(?:text|mathrm|textbf|textit)\s*\{([^{}]*)\}/g)];
+  const words = spoken.flatMap((m) => wordsOf(m[1]!)).length;
+  const symbols = tex
+    .replace(/\\(?:text|mathrm|textbf|textit|operatorname|begin|end)\s*\{[^{}]*\}/g, " ")
+    .replace(/\\[a-z]+/gi, " ");
+  return [
+    // Without \text the letters of a word are drawn as a product of slanted letters.
+    ...(/\p{L}{4,}/u.test(symbols)
+      ? ["tex has bare words. Use one letter for each quantity, or \\text{word} for a short name"]
+      : []),
+    ...(words > 6 || (words > 0 && /\\(?:long)?(?:left|right)arrow|\\to\b/i.test(tex))
+      ? ["tex has too many words. Write only the formula, and put the words in the caption"]
+      : []),
+    ...(count(/\\begin\{/g) !== count(/\\end\{/g) || count(/(?<!\\)\{/g) !== count(/(?<!\\)\}/g)
+      ? ["tex opens something that it does not close, or the other way round"]
+      : []),
+  ];
+};
+const MAX_TEX = 200;
+
 export const drawingSchema = (type: Drawable) => {
   const schema = jsonSchemaOf(
     z.strictObject({
@@ -376,11 +399,17 @@ export const drawingSchema = (type: Drawable) => {
     }),
   );
   // The format allows a node without details. A model has to write them.
-  const nodes = (
+  const { nodes, tex } = (
     schema as unknown as {
-      properties: { visual: { properties: { nodes?: { items: { required: string[] } } } } };
+      properties: {
+        visual: {
+          properties: { nodes?: { items: { required: string[] } }; tex?: { maxLength: number } };
+        };
+      };
     }
-  ).properties.visual.properties.nodes;
+  ).properties.visual.properties;
+  // A model that has lost its way would go on for minutes.
+  if (tex) tex.maxLength = MAX_TEX;
   if (nodes) nodes.items.required = [...new Set([...nodes.items.required, "detail"])];
   return schema;
 };
@@ -501,7 +530,9 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const snippets = built.step.blocks.some((b) => b.type === "visual");
   const noCode = snippets || (!coding && !textOf(built.step).includes("`"));
   const [drawing = null, ...later] = built.drawings.map((d): Drawing =>
-    d.type === "code" && noCode ? { ...d, type: "concept_map" } : d,
+    (d.type === "code" && noCode) || (d.type === "formula" && coding)
+      ? { ...d, type: "concept_map" }
+      : d,
   );
   const written: Written = {
     step: old ? withResourcesOf(old, built.step) : built.step,
@@ -742,6 +773,7 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
     2500,
     reading(Answer, ({ visual }) => {
       if (visual.type !== type) return [`the drawing must have the type ${type}`];
+      if (visual.type === "formula") return formulaProblems(visual.tex);
       if (visual.type === "music" && !/^X:.*\n(?:[A-Z]:.*\n)*K:.+\n.*[A-Ga-g]/.test(visual.abc))
         return ["abc must begin with the lines X:, M:, L:, Q: and K:, and then the notes"];
       // Models that cannot draw like to write a program that would.
@@ -752,7 +784,15 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
         ? ["show the code that the step teaches, not code about a picture"]
         : [];
     }),
-  );
+  ).catch((error: unknown) => {
+    if (type === "formula" && error instanceof GaveUp) return null;
+    throw error;
+  });
+  // There was no formula in it, but there is still something to show.
+  if (!block) {
+    const instead: Drawing = { ...drawing!, type: "concept_map" };
+    return drawIt(withWritten(p, id, { ...written, drawing: instead }), id, s);
+  }
   return used(
     withWritten(p, id, {
       ...written,

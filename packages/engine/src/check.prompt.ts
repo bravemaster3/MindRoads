@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Drawable } from "@mindroads/format";
 
 export const JUDGE_VERSION = "judge/3";
-export const DRAW_VERSION = "draw/3";
+export const DRAW_VERSION = "draw/4";
 
 /**
  * One field for each thing that is asked: n1, n2 and so on. Models that may number their answers
@@ -204,7 +204,8 @@ const RULES: Record<Drawable, string> = {
   compare_table:
     "2 to 4 columns and 3 to 8 rows. The first column names what is compared. Every row has one cell per column. Cells are short. For a language: the phrase, its meaning, and when to use it.",
   code: "The code that the learner has to understand or write in this step. One complete, short example that runs as it is, at most 25 lines, with at most 3 comments. Never code that draws a diagram. language: the lower case name, such as python, javascript, rust, cpp or sql.",
-  formula: "One formula as LaTeX, without dollar signs.",
+  formula:
+    "ONE formula as LaTeX, without dollar signs, at most 200 characters: symbols, numbers and an equals sign. Never sentences, code, or arrows between words. What the symbols mean belongs in the caption.",
   keyboard:
     "Piano keys from one note to another, such as C4 to C6, at most 2 octaves. from is lower than to. pressed: the keys of ONE chord or hand position, or of one scale, all inside the range. Write black keys with #, for example F#4. finger: 1 is the thumb, 5 the little finger, only when the fingering is standard.",
   fretboard:

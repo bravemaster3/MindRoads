@@ -20,7 +20,7 @@ Updated: 2026-12-24. **Phase 2 is under way: the app makes roadmaps with a local
 
 The rest of Phase 2:
 
-- Full evaluation: five models were compared on six topics ([record](decisions/0009-choosing-a-model.md)). All 18 topics are left. Six more hidden topics and the 150 labelled claims need the owner.
+- Full evaluation: five models were compared on six topics ([record](decisions/0009-choosing-a-model.md)), and Gemma 4 12B made one step for all 18: every plan and step was usable, and 49 of 50 drawings. Six more hidden topics and the 150 labelled claims need the owner.
 - Other sources: arXiv, Crossref, Wikidata, Open Library, and more manuals, above all in languages other than English. Papers from Europe PMC and manuals for history, baking, gardening, philosophy and more programming languages are in.
 - Other ways to run a model: local servers, and own API keys in the keychain of the system.
 - One readable document about risky topics. Today the rule is only in the first prompt.
@@ -42,7 +42,7 @@ The rest of Phase 2:
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
 - The smallest model (Gemma 4 E2B) makes a lesson in about a minute and a half, in the language of the learner, but it is weak. In five lessons in French, Swedish, Spanish and German, none of 16 facts was fully supported by a source. Some lessons end with only one or two questions that code can mark.
 - If the model program breaks off, the app starts it again and repeats that one job. If it breaks a second time, it says so.
-- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The middle models are between: 14 of 22 in six lessons, two for each model. The goal is 80%, on all topics.
+- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The middle models are between: 14 of 22 in six lessons, two for each model. On all 18 topics Gemma 4 12B reached 26 of 35 (74%). A second search for the proof of each fact makes that 29 of 35 (83%) in the same lessons. The goal is 80%.
 - Topics without a manual in the list still rest mostly on Wikipedia and its sister projects.
 - Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. It now names the address of this repository.
 - Snippets in lessons are looked at twice by the model, but never run. One of the 12 in the long lessons did not work. All 7 in the short ones did.

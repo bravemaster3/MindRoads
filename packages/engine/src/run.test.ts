@@ -26,6 +26,7 @@ import {
   type Services,
   around,
   drawingSchema,
+  formulaProblems,
   fits,
 } from "./run.ts";
 
@@ -516,6 +517,36 @@ it("looks up the topic itself when the names of the model lead nowhere", async (
   expect(Object.keys(p.pages)).toHaveLength(1);
 });
 
+it("takes a formula for a formula, and not sentences or code", () => {
+  for (const tex of [
+    "V_2 = V \\frac{R_2}{R_1 + R_2}",
+    "\\text{Assets} = \\text{Liabilities} + \\text{Equity}",
+    "\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix} \\mathbf{x} = \\mathbf{b}",
+    "\\left\\{ x \\to 0 \\right\\}",
+  ])
+    expect(formulaProblems(tex)).toEqual([]);
+  for (const tex of [
+    "\\text{SELECT column1, column2, column3 FROM one_table WHERE it}",
+    "SELECT name FROM employees",
+    "V \\rightarrow \\text{Battery} \\quad \\text{Pushing Force}",
+    "\\begin{pmatrix} 1 \\end{pmatrix} \\end{tex}",
+    "\\frac{1}{2",
+  ])
+    expect(formulaProblems(tex)).toHaveLength(1);
+});
+it("draws a concept map where the model has no formula to show", async () => {
+  const types: string[] = [];
+  const { services } = model({
+    drawing: { ...drawing, visual: { type: "formula", tex: "\\text{cell} \\to \\text{wall}" } },
+  });
+  const ask: Services["ask"] = (question) => {
+    const shape = JSON.stringify(question.schema);
+    if (shape.includes('"altText"')) types.push(/"const":"(\w+)"/.exec(shape)![1]!);
+    return services.ask(question);
+  };
+  await finish(start(), { ...services, ask });
+  expect(types.slice(0, 4)).toEqual(["formula", "formula", "formula", "concept_map"]);
+});
 it("describes every drawing in words that the model program understands", () => {
   for (const type of Object.keys(drawable) as (keyof typeof drawable)[]) {
     const schema = JSON.stringify(drawingSchema(type));
