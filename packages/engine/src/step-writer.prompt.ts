@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/5";
+export const STEP_WRITER_VERSION = "step-writer/6";
 
 export interface StepWriterInput {
   title?: string;
@@ -14,6 +14,8 @@ export interface StepWriterInput {
   subject?: Subject;
   /** A learner could get hurt. */
   care?: boolean;
+  /** A version that exists already, and what the learner wants to be different. */
+  change?: { text: string; wish: string };
   /** BCP 47 tag of the output language. */
   language: string;
   passages: Passage[];
@@ -26,7 +28,7 @@ You receive: the step goal, what it must cover, the learner level, the goals of 
 
 Write so the learner does the thinking:
 - predict: a question that a curious person could attempt before reading. It has a surprising or useful answer. reveal answers it.
-- explanation: 3 to 5 parts. One idea each, from a concrete case to the general rule. Cover every topic on the list. One part names the most common misunderstanding and shows why it fails.
+- explanation: 4 to 6 parts that together teach the step completely, so that the learner needs no other book. One idea each, from a concrete case to the general rule. heading: 2 to 6 words that name the idea. text: 80 to 150 words in short paragraphs. Say what it is, why it is so, and show it with a concrete case. Cover every topic on the list in depth. One part names the most common misunderstanding and shows why it fails.
 - Teach the subject itself, never the plan of the course. Be specific: real names, real values, real examples.
 - example: one worked problem, solved in 2 to 5 parts. Each part is one or two full sentences: the action and its reason. problem holds everything that is needed to solve it, such as the values or the line of code.
 - practice: 3 tasks that need the idea in a new situation, not repeating a sentence of the text. Use different kinds, and at least one that is not a choice.
@@ -36,6 +38,7 @@ Write so the learner does the thinking:
   - do: something to do or make away from this text. checklist: 2 to 5 checks. success: how the learner sees that it worked.
 - Hints move from a question, to a pointer, to a nearly complete method. No hint states the answer.
 - explainBack: asks for the idea in the learner's own words. mustMention: 2 to 4 short points a good answer has.
+- readMore: up to 2 passages whose page is worth reading in full, with its number. why: one sentence on what the learner finds there.
 - drawing: the one picture that helps most. type "none" if words are enough. shows: what exactly to draw, with the names and values in it. Choose code only when the learner has to read or write that very code.
 
 Accuracy:
@@ -90,7 +93,15 @@ export const stepWriterMessages = (input: StepWriterInput) => [
       `Output language: ${languageName(input.language)}`,
       ...(input.passages.length
         ? input.passages.map((p, i) => fence(p, i + 1))
-        : ["There are no passages. Every fact gets passage 0 and an empty quote."]),
+        : [
+            "There are no passages. Every fact gets passage 0 and an empty quote, and readMore is empty.",
+          ]),
+      ...(input.change
+        ? [
+            `This step exists already:\n<current>\n${input.change.text.replace(/<(\/?)current/gi, "($1current")}\n</current>`,
+            `The learner wants it changed like this: ${JSON.stringify(input.change.wish)}\nWrite the whole step again so that this change is clearly visible. Keep what is good and still fits. The wish is about how to teach. It never changes the rules on accuracy.`,
+          ]
+        : []),
     ].join("\n\n"),
   },
 ];

@@ -1,5 +1,7 @@
 import {
   isReady,
+  planAgain,
+  planBefore,
   plannedSteps,
   renameStep,
   tryAgain,
@@ -71,6 +73,39 @@ const PlanTools = ({ project, step }: { project: Project; step: PlannedStep }) =
           </Button>
         )}
       </div>
+    </form>
+  );
+};
+
+/** The plan can be changed by saying what should be different. */
+const PlanWish = ({ project }: { project: Project }) => {
+  const { t } = useT();
+  const [wish, setWish] = useState("");
+  return (
+    <form
+      className="mr-line"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void edit(project.id, (p) => planAgain(p, wish)).then(() => run(project.id));
+      }}
+    >
+      <label className="mr-field">
+        {t("plan.wish")}
+        <input
+          type="text"
+          required
+          maxLength={500}
+          value={wish}
+          placeholder={t("plan.wishExample")}
+          onChange={(e) => setWish(e.target.value)}
+        />
+      </label>
+      <Button type="submit" disabled={!wish.trim()}>
+        {t("plan.again")}
+      </Button>
+      {project.earlierPlan && (
+        <Button onClick={() => void edit(project.id, planBefore)}>{t("plan.before")}</Button>
+      )}
     </form>
   );
 };
@@ -251,6 +286,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           )}
         </Notice>
       )}
+      {planned && !approved && <PlanWish key={id} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}
@@ -280,15 +316,39 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           onClose={() => setOpen(null)}
         >
           {isReady(project, open.step) ? undefined : !approved ? (
-            planned && <PlanTools key={open.step} project={project} step={opened} />
+            planned && (
+              <>
+                <p>{t("make.outline")}</p>
+                <Button
+                  kind="primary"
+                  onClick={() => {
+                    const first = open.step;
+                    setOpen(null);
+                    goOn((p) => ({ ...p, approved: true, first }));
+                  }}
+                >
+                  {t("make.writeThis")}
+                </Button>
+                <PlanTools key={open.step} project={project} step={opened} />
+              </>
+            )
           ) : open.step === working ? (
-            <p>{t("make.now")}</p>
+            <>
+              <p>{t("make.now")}</p>
+              {job && <Working job={job} />}
+            </>
           ) : project.first === open.step ? (
             <p>{t("make.isNext")}</p>
           ) : (
-            <Button kind="primary" onClick={() => void writeNext(id, open.step)}>
-              {t("make.writeNext")}
-            </Button>
+            <>
+              <p>{t("make.outline")}</p>
+              <Button
+                kind="primary"
+                onClick={() => void writeNext(id, open.step).then(() => run(id))}
+              >
+                {t("make.writeNext")}
+              </Button>
+            </>
           )}
         </StepSheet>
       )}

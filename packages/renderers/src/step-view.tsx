@@ -1,3 +1,4 @@
+import { VideoCard, videoIdOf } from "./video.tsx";
 import type { Block, Claim, Exercise, Id, Source, Step } from "@mindroads/format";
 import "./renderers.css";
 import { Button, Notice } from "@mindroads/ui";
@@ -338,7 +339,10 @@ export const BlockView = ({
           <Items items={b.checklist} />
         </>
       );
-    case "resource":
+    case "resource": {
+      const source = sources[b.sourceId];
+      const video = source && videoIdOf(source.url);
+      if (video) return <VideoCard key={video} id={video} source={source} say={say} />;
       return (
         <>
           <h2>{say("block.resource")}</h2>
@@ -348,6 +352,7 @@ export const BlockView = ({
           <RichText text={b.why} />
         </>
       );
+    }
     case "warning":
       return (
         <>

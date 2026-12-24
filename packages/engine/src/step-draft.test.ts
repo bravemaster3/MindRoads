@@ -20,8 +20,16 @@ const draft = (facts: Fact[]): StepDraft => ({
     reveal: "It does not. It falls all the time.",
   },
   explanation: [
-    { text: "The station keeps falling, all the time, around us.", facts: facts.slice(0, 2) },
-    { text: "Yes, the station really keeps falling, day and night.", facts: facts.slice(2, 4) },
+    {
+      heading: "Falling",
+      text: "The station keeps falling, all the time, around us.",
+      facts: facts.slice(0, 2),
+    },
+    {
+      heading: "Really",
+      text: "Yes, the station really keeps falling, day and night.",
+      facts: facts.slice(2, 4),
+    },
   ],
   example: { problem: "How long is one round?", parts: ["Take the length.", "Divide by speed."] },
   practice: [
@@ -35,6 +43,7 @@ const draft = (facts: Fact[]): StepDraft => ({
     },
   ],
   explainBack: { prompt: "Explain an orbit to a friend.", mustMention: ["gravity", "speed"] },
+  readMore: [],
   drawing: { type: "none", shows: "" },
 });
 const build = (input: unknown) => buildStep(input, "Explain an orbit", 15, passages);
@@ -73,7 +82,7 @@ describe("buildStep", () => {
     const base = draft([]);
     const text = (words: string) => ({
       ...base,
-      explanation: [{ text: words, facts: [] }, base.explanation[1]],
+      explanation: [{ heading: "Words", text: words, facts: [] }, base.explanation[1]],
     });
     expect(build(base).ok).toBe(true);
     expect(build(text("<img src=x onerror=alert(1)>".repeat(2))).ok).toBe(false);

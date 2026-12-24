@@ -80,9 +80,11 @@ export const StepDraft = z.strictObject({
   warning: z.string().max(400),
   predict: z.strictObject({ question: text(10, 400), reveal: text(10, 500) }),
   explanation: z
-    .array(z.strictObject({ text: text(40, 900), facts: z.array(Fact).max(2) }))
+    .array(
+      z.strictObject({ heading: text(3, 70), text: text(40, 1800), facts: z.array(Fact).max(2) }),
+    )
     .min(2)
-    .max(5),
+    .max(6),
   example: z.strictObject({
     problem: text(10, 400),
     parts: z.array(text(5, 300)).min(2).max(5),
@@ -92,6 +94,7 @@ export const StepDraft = z.strictObject({
     prompt: text(10, 300),
     mustMention: z.array(text(2, 120)).min(2).max(4),
   }),
+  readMore: z.array(z.strictObject({ passage: z.int().min(1).max(20), why: text(5, 200) })).max(2),
   drawing: z.strictObject({ type: z.enum(DRAWINGS), shows: z.string().max(400) }),
 });
 export type StepDraft = z.infer<typeof StepDraft>;
@@ -291,7 +294,11 @@ export const buildStep = (
       const own = part.facts.filter((f) => saidIn(f.text, part.text)).map(claimOf);
       claims.push(...own);
       const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
-      return { id: newId(), type: "text", body: marks ? `${part.text} ${marks}` : part.text };
+      return {
+        id: newId(),
+        type: "text",
+        body: `**${part.heading.replaceAll("*", "")}**\n\n${part.text}${marks && ` ${marks}`}`,
+      };
     }),
     {
       id: newId(),
@@ -300,6 +307,11 @@ export const buildStep = (
       // The learner finishes it (SPEC 6, fading).
       parts: parts.map((x, i) => ({ text: x, hidden: i > 0 && i === parts.length - 1 })),
     },
+    ...draft.readMore.flatMap((r, i, all): Block[] => {
+      const id = passages[r.passage - 1]?.sourceId;
+      const first = all.findIndex((x) => passages[x.passage - 1]?.sourceId === id) === i;
+      return id && first ? [{ id: newId(), type: "resource", sourceId: id, why: r.why }] : [];
+    }),
     ...exercises.map((exercise): Block => ({ id: newId(), type: "practice", exercise })),
     { id: newId(), type: "explain_back", ...draft.explainBack },
   ];

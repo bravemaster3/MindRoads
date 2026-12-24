@@ -1,6 +1,17 @@
 import { contentProblems } from "@mindroads/format";
 import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
+import {
+  addResource,
+  draftReady,
+  dropWish,
+  goBackTo,
+  keepDraft,
+  planAgain,
+  planBefore,
+  rebase,
+  wishFor,
+} from "./improve.ts";
 import { newProject, plannedSteps, withoutStep, type Project } from "./project.ts";
 import { drawing, plan, scope, stages, step } from "./samples.ts";
 import { contentOf, isFinished, nextJob, runJob, tryAgain, type Services } from "./run.ts";
@@ -87,6 +98,72 @@ const finish = async (from: Project, services: Services) => {
   throw new Error("the chain does not end");
 };
 const blocksOf = (p: Project) => Object.values(p.written)[0]!.step.blocks.map((b) => b.type);
+
+describe("improving", () => {
+  const ready = async () => {
+    const p = await finish(start(), model().services);
+    return { p, id: plannedSteps(p)[1]!.id };
+  };
+  it("makes a new version, and the old one stays until the learner chooses", async () => {
+    const { p, id } = await ready();
+    const video = {
+      url: "https://example.org/v",
+      title: "V",
+      kind: "other" as const,
+      accessed: p.created,
+    };
+    const asked = wishFor(addResource(p, id, video), id, "Simpler, please");
+    expect(isFinished(asked)).toBe(true);
+    const text = {
+      ...step,
+      explanation: step.explanation.map((x) => ({ ...x, heading: "Simple" })),
+    };
+    const done = await finish(asked, model({ step: text }).services);
+    expect(JSON.stringify(done.written[id])).not.toContain("Simple");
+    const next = draftReady(done, id)!;
+    expect(JSON.stringify(next)).toContain("Simple");
+    // What the learner added is still there.
+    expect(next.blocks.filter((b) => b.type === "resource")).toHaveLength(2);
+
+    const kept = keepDraft(done, id);
+    expect(kept.written[id]!.step).toBe(next);
+    expect(kept.wishes).toEqual({});
+    const back = goBackTo(kept, id, 0);
+    expect(back.written[id]!.step).toEqual(asked.written[id]!.step);
+    expect(back.earlier[id]).toEqual([next]);
+    expect(dropWish(done, id).written[id]).toEqual(asked.written[id]);
+    expect(await contentOf(kept, "test")).not.toBeNull();
+  });
+  it("says why a change did not work, and keeps the step", async () => {
+    const { p, id } = await ready();
+    const done = await finish(wishFor(p, id, "Shorter"), model({ step: { title: "no" } }).services);
+    expect(done.wishes[id]!.failed).toBeTruthy();
+    expect(done.written[id]).toEqual(p.written[id]);
+  });
+  it("plans again with the wish, and can take the old plan back", async () => {
+    const { services } = model();
+    let p = start();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    const old = p.stages;
+    let again = planAgain(p, "Add soldering");
+    expect(nextJob(again)).toEqual({ kind: "stages" });
+    for (let job = nextJob(again); job; job = nextJob(again))
+      again = await runJob(again, job, services);
+    expect(again.stages).not.toEqual(old);
+    expect(planBefore(again).stages).toBe(old);
+  });
+  it("keeps what the learner did while a job was running", async () => {
+    const { p, id } = await ready();
+    const other = plannedSteps(p)[0]!.id;
+    const result = { ...p, searched: ["x"], failed: { [other]: "no" } };
+    const latest = { ...wishFor(p, id, "More examples"), first: id };
+    expect(rebase(p, latest, result)).toEqual({
+      ...latest,
+      searched: ["x"],
+      failed: { [other]: "no" },
+    });
+  });
+});
 
 describe("the chain of jobs", () => {
   it("makes a valid roadmap, even when the app closes after every job", async () => {

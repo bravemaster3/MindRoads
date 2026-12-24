@@ -18,6 +18,7 @@ pub fn run() {
             model::model_stop,
             jobs::job_ticks,
             fetch::fetch_page,
+            fetch::open_link,
             store::store_list,
             store::store_put,
             store::store_remove,

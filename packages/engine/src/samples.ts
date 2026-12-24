@@ -35,6 +35,7 @@ export const step = {
   predict: { question: "What happens to the voltage?", reveal: "It is shared by the two." },
   explanation: [
     {
+      heading: "What it does",
       text: "A divider lowers the voltage, in proportion to its two resistors.",
       facts: [
         {
@@ -44,7 +45,11 @@ export const step = {
         },
       ],
     },
-    { text: "People often forget what is connected behind the divider.", facts: [] },
+    {
+      heading: "A common mistake",
+      text: "People often forget what is connected behind the divider.",
+      facts: [],
+    },
   ],
   example: { problem: "Halve 10 V.", parts: ["Take two equal resistors.", "Measure 5 V."] },
   practice: [
@@ -58,6 +63,7 @@ export const step = {
     },
   ],
   explainBack: { prompt: "Explain a divider.", mustMention: ["ratio", "resistors"] },
+  readMore: [{ passage: 1, why: "It has more examples." }],
   drawing: { type: "formula", shows: "The divider formula" },
 };
 export const drawing = {

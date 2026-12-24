@@ -1,4 +1,5 @@
 import type { Content, Step } from "@mindroads/format";
+import { draftReady, type Project } from "@mindroads/engine";
 import { StepView } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -6,6 +7,7 @@ import { useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { finishStep, nextStep, openBlocks, useProgress } from "./progress.ts";
+import { StepTools, VersionBar } from "./StepTools.tsx";
 
 /** `?all` opens every block, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
@@ -46,12 +48,15 @@ export const StepPage = ({
   step,
   dark,
   more,
+  project,
 }: {
   content: Content;
   step: Step;
   dark: boolean;
   /** Other steps are still to be written. */
   more: boolean;
+  /** Only for roadmaps that were made here. */
+  project?: Project | undefined;
 }) => {
   const { t, locale } = useT();
   const progress = useProgress();
@@ -72,6 +77,15 @@ export const StepPage = ({
     window.scrollTo(0, 0);
   }, []);
 
+  const [showNew, setShowNew] = useState(true);
+  const draft = project && showNew ? draftReady(project, step.id) : null;
+  const sources = useMemo(
+    () =>
+      draft && project
+        ? Object.fromEntries(Object.entries(project.pages).map(([key, x]) => [key, x.source]))
+        : content.sources,
+    [draft, project, content],
+  );
   const goOn = () => {
     openBlocks(id, step.id, shown + 1);
     requestAnimationFrame(() => {
@@ -97,6 +111,18 @@ export const StepPage = ({
         >
           <span style={{ transform: `scaleX(${shown / total})` }} />
         </div>
+        {project && (
+          <Button
+            kind="quiet"
+            onClick={() => {
+              const tools = document.getElementById("change");
+              tools?.scrollIntoView({ block: "start" });
+              tools?.focus({ preventScroll: true });
+            }}
+          >
+            {t("change.open")}
+          </Button>
+        )}
       </div>
       <main
         ref={root}
@@ -104,8 +130,11 @@ export const StepPage = ({
         data-drawn={Object.values(drawn).filter((e) => e === null).length}
         data-failed={JSON.stringify(Object.values(drawn).filter((e) => e !== null))}
       >
-        <StepView step={step} sources={content.sources} look={look} shown={shown}>
-          {shown < total ? (
+        {project && (
+          <VersionBar project={project} step={step} showNew={showNew} onShow={setShowNew} />
+        )}
+        <StepView step={draft ?? step} sources={sources} look={look} {...(draft ? {} : { shown })}>
+          {draft ? null : shown < total ? (
             <Button kind="primary" className="mr-button mr-wide" onClick={goOn}>
               {t("step.goOn")}
             </Button>
@@ -122,6 +151,7 @@ export const StepPage = ({
             </Button>
           )}
         </StepView>
+        {project && <StepTools project={project} step={step} />}
       </main>
     </>
   );

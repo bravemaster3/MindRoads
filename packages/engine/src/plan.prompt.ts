@@ -3,8 +3,8 @@ import type { Depth, Project, Request, Subject } from "./project.ts";
 
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
 export const SCOPE_VERSION = "scope/4";
-export const STAGES_VERSION = "stages/2";
-export const STEPS_VERSION = "steps/2";
+export const STAGES_VERSION = "stages/3";
+export const STEPS_VERSION = "steps/3";
 
 /** "language" alone made a model put Rust beside French. */
 const SUBJECTS = [
@@ -61,6 +61,11 @@ const asked = (r: Request) =>
   [
     `Topic: ${JSON.stringify(r.topic)}`,
     ...(r.purpose ? [`What the learner wants it for: ${JSON.stringify(r.purpose)}`] : []),
+    ...(r.wishes?.length
+      ? [
+          `The learner saw an earlier plan and asked for this change: ${r.wishes.map((w) => JSON.stringify(w)).join(", then ")}. Follow it.`,
+        ]
+      : []),
     `Learner level: ${r.level}`,
     `Output language: ${languageName(r.language)}`,
   ].join("\n");

@@ -4,6 +4,8 @@ import {
   newProject,
   nextJob,
   plannedSteps,
+  readProject,
+  rebase,
   runJob,
   type Job,
   type Project,
@@ -78,28 +80,28 @@ export const usePulse = () =>
   );
 
 const find = (id: Id) => state.projects.find((p) => p.id === id);
+let saving: Promise<unknown> = Promise.resolve();
 const keep = async (project: Project) => {
-  await documents.put(KIND, project.id, JSON.stringify(project));
-  const content = await contentOf(project, VERSION);
-  const { [project.id]: _, ...others } = state.contents;
+  // At once, so that the next change starts from this one.
   change({
     projects: find(project.id)
       ? state.projects.map((p) => (p.id === project.id ? project : p))
       : [project, ...state.projects],
-    contents: content ? { ...others, [project.id]: content } : others,
   });
+  // One after the other, so that an older version never overwrites a newer one.
+  const saved = saving.then(() => documents.put(KIND, project.id, JSON.stringify(project)));
+  saving = saved.catch(() => undefined);
+  const content = await contentOf(project, VERSION);
+  if (find(project.id) === project) {
+    const { [project.id]: _, ...others } = state.contents;
+    change({ contents: content ? { ...others, [project.id]: content } : others });
+  }
+  await saved;
 };
 
 const load = async () => {
   const projects = (await documents.list(KIND))
-    .flatMap((text) => {
-      try {
-        const project = JSON.parse(text) as Project;
-        return project.version === 1 ? [project] : [];
-      } catch {
-        return [];
-      }
-    })
+    .flatMap((text) => readProject(text) ?? [])
     // Ids begin with the time.
     .sort((a, b) => (a.id < b.id ? 1 : -1));
   const contents: Record<Id, Content> = {};
@@ -162,8 +164,8 @@ export const run = async (id: Id) => {
       if (job.kind === "write") started = performance.now();
       const result = await runJob(project, job, services);
       if (mine !== turn) return;
-      // The learner may have chosen another step meanwhile.
-      await keep({ ...result, first: find(id)?.first ?? null });
+      // The learner may have changed something meanwhile.
+      await keep(rebase(project, find(id) ?? project, result));
       if (mine !== turn) return;
       if ("step" in job && started && isReady(result, job.step)) {
         change({ paces: [...state.paces, performance.now() - started].slice(-6) });
@@ -186,13 +188,13 @@ export const create = async (request: Request, modelName: string): Promise<Id> =
   void run(project.id);
   return project.id;
 };
-/** Changes a project that no job is working on. */
 export const edit = async (id: Id, act: (p: Project) => Project) => {
   const project = find(id);
   if (project) await keep(act(project));
 };
 export const removeProject = async (id: Id) => {
   if (state.running === id) await pause();
+  await saving;
   await documents.remove(KIND, id);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });

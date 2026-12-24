@@ -225,3 +225,4 @@ export const VisualView = (props: VisualProps) => {
     </Guard>
   );
 };
+export { videoIdOf } from "./video.tsx";

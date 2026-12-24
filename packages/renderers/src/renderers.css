@@ -651,3 +651,36 @@
     grid-area: 1 / 1;
   }
 }
+
+.mr-video {
+  margin: 0;
+}
+.mr-video > :is(button, iframe) {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 20px;
+}
+.mr-video > button {
+  display: grid;
+  align-content: center;
+  padding: var(--mr-space-4);
+  background: var(--mr-sunken);
+  color: var(--mr-ink);
+  cursor: pointer;
+  font: inherit;
+  gap: var(--mr-space-2);
+  justify-items: center;
+  text-align: center;
+}
+.mr-video > button:disabled {
+  cursor: default;
+}
+.mr-video strong {
+  font-size: 1.1rem;
+}
+.mr-video figcaption {
+  margin-block-start: var(--mr-space-2);
+  color: var(--mr-ink-soft);
+}

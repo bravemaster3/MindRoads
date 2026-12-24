@@ -3,6 +3,7 @@ import {
   drawable,
   newId,
   seal,
+  sourcesUsedBy,
   type Block,
   type Claim,
   type Content,
@@ -34,6 +35,7 @@ import {
   solveMessages,
   type Verdict,
 } from "./check.prompt.ts";
+import { stepAsText, withResourcesOf } from "./improve.ts";
 import {
   SCOPE_VERSION,
   STAGES_VERSION,
@@ -90,7 +92,10 @@ export type Job =
   | { kind: "search"; query: string; done: number; total: number }
   | { kind: "stages" }
   | { kind: "steps"; stage: number; total: number }
-  | { kind: "write" | "draw" | "check"; step: Id };
+  | { kind: "write" | "draw" | "check" | "improve"; step: Id };
+
+/** What is being worked on: a new version if there is one, otherwise the step itself. */
+const slotOf = (p: Project, id: Id): Written | undefined => p.drafts[id] ?? p.written[id];
 
 export const nextJob = (p: Project): Job | null => {
   if (p.trouble) return null;
@@ -107,10 +112,13 @@ export const nextJob = (p: Project): Job | null => {
   if (!p.approved) return null;
   const steps = plannedSteps(p);
   for (const { id } of steps) {
-    const w = p.written[id];
+    const w = slotOf(p, id);
     if (w && !w.judged) return { kind: "check", step: id };
     if (w?.drawing) return { kind: "draw", step: id };
   }
+  // The learner waits for this one, so it goes before new steps.
+  const wish = steps.find(({ id }) => p.wishes[id] && !p.wishes[id].failed && !p.drafts[id]);
+  if (wish) return { kind: "improve", step: wish.id };
   const waiting = steps.filter((s) => !p.written[s.id] && !p.failed[s.id]);
   const next = waiting.find((s) => s.id === p.first) ?? waiting[0];
   return next ? { kind: "write", step: next.id } : null;
@@ -118,7 +126,7 @@ export const nextJob = (p: Project): Job | null => {
 
 export const isFinished = (p: Project) => {
   const steps = plannedSteps(p);
-  return p.approved && steps.length > 0 && steps.every((s) => p.written[s.id]) && !nextJob(p);
+  return p.approved && steps.length > 0 && steps.every((s) => isReady(p, s.id));
 };
 
 class GaveUp extends Error {}
@@ -186,7 +194,8 @@ const fits = (query: string, title: string, text: string) => {
 const collect = async (p: Project, query: string, s: Services) => {
   const pages = { ...p.pages };
   const have = new Set(Object.values(pages).map((x) => x.source.url));
-  const { field } = p.scope!;
+  // Projects from before the field existed do without.
+  const field = p.scope?.field ?? "";
   let answered = false;
   const read = async (found: Found, wanted: string | null): Promise<boolean> => {
     if (have.has(found.url)) return true;
@@ -239,10 +248,10 @@ const passagesFor = (p: Project, step: PlannedStep) => {
   return rank(query, pages.flatMap(chunksOf), 5);
 };
 
-const withWritten = (p: Project, id: Id, written: Written): Project => ({
-  ...p,
-  written: { ...p.written, [id]: written },
-});
+const withWritten = (p: Project, id: Id, written: Written): Project =>
+  p.drafts[id]
+    ? { ...p, drafts: { ...p.drafts, [id]: written } }
+    : { ...p, written: { ...p.written, [id]: written } };
 
 /** After the first text blocks: the reader has met the idea, and has not practised yet. */
 const insertDrawing = (step: Step, block: Block): Step => {
@@ -335,6 +344,8 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
     project = { ...p, pages, searched: [...p.searched, plan.search] };
   }
   const passages = passagesFor(project, plan);
+  const old = p.written[id]?.step;
+  const wish = p.wishes[id]?.text;
   const built = await insist(
     s,
     stepWriterMessages({
@@ -348,9 +359,10 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
       care: p.scope!.care,
       language: p.request.language,
       passages,
+      ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
     }),
     jsonSchemaOf(StepDraft),
-    5000,
+    7000,
     (answer) => {
       const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
         id,
@@ -368,12 +380,15 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
     !textOf(built.step).includes("`")
   )
     drawing = { ...drawing, type: "concept_map" };
+  const written: Written = {
+    step: old ? withResourcesOf(old, built.step) : built.step,
+    drawing,
+    judged: false,
+  };
   return used(
-    withWritten(project, id, {
-      step: built.step,
-      drawing,
-      judged: false,
-    }),
+    old
+      ? { ...project, drafts: { ...project.drafts, [id]: written } }
+      : withWritten(project, id, written),
     STEP_WRITER_VERSION,
   );
 };
@@ -447,7 +462,7 @@ const solve = async (step: Step, s: Services): Promise<Step> => {
 };
 
 const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
-  const written = p.written[id]!;
+  const written = slotOf(p, id)!;
   const judged = await judge(p, written.step, s).catch((error: unknown) => {
     // Unread, a fact keeps its careful label.
     if (error instanceof GaveUp) return written.step;
@@ -458,7 +473,7 @@ const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
 };
 
 const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
-  const written = p.written[id]!;
+  const written = slotOf(p, id)!;
   const { step, drawing } = written;
   const { type, shows } = drawing!;
   const Answer = z.strictObject({
@@ -551,6 +566,7 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
       case "steps":
         return await planSteps(p, job.stage, s);
       case "write":
+      case "improve":
         return await write(p, job.step, s);
       case "check":
         return await check(p, job.step, s);
@@ -561,15 +577,20 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
     if (!(error instanceof GaveUp)) throw error;
     // A step without a drawing is still a step, and an unread claim keeps its careful label.
     if (job.kind === "draw")
-      return withWritten(p, job.step, { ...p.written[job.step]!, drawing: null });
+      return withWritten(p, job.step, { ...slotOf(p, job.step)!, drawing: null });
     if (job.kind === "check") {
-      const w = p.written[job.step]!;
+      const w = slotOf(p, job.step)!;
       // Nobody could check the questions, so none is shown.
       const blocks = w.step.blocks.filter(
         (b) => b.type !== "practice" || !["choice", "order"].includes(b.exercise.kind),
       );
       return withWritten(p, job.step, { ...w, step: { ...w.step, blocks }, judged: true });
     }
+    if (job.kind === "improve")
+      return {
+        ...p,
+        wishes: { ...p.wishes, [job.step]: { ...p.wishes[job.step]!, failed: error.message } },
+      };
     if (job.kind === "write") return { ...p, failed: { ...p.failed, [job.step]: error.message } };
     return noteProblem(p, "failed", error.message);
   }
@@ -586,11 +607,7 @@ export const contentOf = async (p: Project, appVersion: string): Promise<Content
   const steps = plannedSteps(p).filter((s) => isReady(p, s.id));
   if (!p.scope || steps.length === 0) return null;
   const objects = Object.fromEntries(steps.map((s) => [s.id, p.written[s.id]!.step]));
-  const cited = new Set(
-    Object.values(objects).flatMap((s) =>
-      s.claims.flatMap((c) => c.evidence.map((e) => e.sourceId)),
-    ),
-  );
+  const cited = new Set(Object.values(objects).flatMap((s) => [...sourcesUsedBy(s)]));
   const { title, summary, outcomes, assumedKnowledge, subject } = p.scope;
   return seal(
     {

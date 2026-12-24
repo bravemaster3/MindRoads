@@ -180,6 +180,14 @@ pub async fn fetch_page(url: String) -> Result<PageAnswer, String> {
     Err("the page redirects too many times".into())
 }
 
+/// Opens a page in the browser of the learner. The app itself never leaves its own pages.
+#[tauri::command(async)]
+pub fn open_link(url: String) -> Result<(), String> {
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    check(&url)?;
+    tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
+}
+
 fn innermost(error: &dyn std::error::Error) -> String {
     let mut current = error;
     while let Some(source) = current.source() {
@@ -232,6 +240,7 @@ mod tests {
             "http://user:pass@example.org/",
         ] {
             assert!(fetch_page(url.into()).await.is_err(), "{url}");
+            assert!(open_link(url.into()).is_err(), "{url}");
         }
     }
 

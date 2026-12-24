@@ -410,6 +410,82 @@ button.mr-go {
     animation: none !important;
   }
 }
+.mr-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mr-space-3);
+}
+.mr-line .mr-field {
+  flex: 1 1 260px;
+}
+.mr-line .mr-button {
+  min-height: 48px;
+}
+.mr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mr-space-2);
+  margin-block-end: var(--mr-space-4);
+}
+.mr-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mr-list li {
+  padding-block: var(--mr-space-2);
+}
+.mr-tools {
+  display: grid;
+  margin-block-start: 64px;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  gap: var(--mr-space-8);
+  scroll-margin-block-start: 80px;
+}
+.mr-tools h2 {
+  margin: 0 0 var(--mr-space-2);
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+.mr-tools p {
+  margin-block: 0 var(--mr-space-3);
+}
+.mr-choose {
+  display: grid;
+  margin-block-end: var(--mr-space-8);
+  padding: var(--mr-space-6);
+  border: 3px solid var(--mr-sun);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  gap: var(--mr-space-4);
+  justify-items: start;
+}
+.mr-choose p {
+  margin: 0;
+}
+.mr-choose [role="group"] {
+  display: flex;
+  overflow: hidden;
+  border: 2px solid var(--mr-rule);
+  border-radius: 14px;
+}
+.mr-choose [role="group"] button {
+  min-height: 44px;
+  padding-inline: var(--mr-space-4);
+  border: 0;
+  background: transparent;
+  color: var(--mr-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+}
+.mr-choose [role="group"] button[aria-pressed="true"] {
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+}
 .mr-meter {
   display: block;
   overflow: hidden;

@@ -48,10 +48,12 @@ const save = async (quote: string) => {
       warning: "",
       explanation: [
         {
+          heading: "Falling",
           text: "The station falls all the time, and never comes down.",
           facts: [{ text: "It falls all the time", passage: 1, quote }],
         },
         {
+          heading: "Size",
           text: "It is a large station, and it needs no engine for this.",
           facts: [{ text: "It is a large station", passage: 0, quote: "" }],
         },
@@ -68,6 +70,7 @@ const save = async (quote: string) => {
         },
       ],
       explainBack: { prompt: "Explain an orbit.", mustMention: ["gravity", "speed"] },
+      readMore: [],
       drawing: { type: "none", shows: "" },
     },
   });

@@ -40,6 +40,12 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
       case "fetch_page": {
         const url = args["url"]!;
         if (settings.offline) throw new Error("no connection");
+        if (url.includes("/oembed"))
+          return {
+            url,
+            contentType: "application/json",
+            body: JSON.stringify({ title: "Dividers, seen slowly", author_name: "A teacher" }),
+          };
         const text = "A divider lowers the voltage in proportion to its two resistors.";
         return url.includes("/w/api.php")
           ? {
@@ -50,7 +56,7 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
           : {
               url,
               contentType: "text/html",
-              body: `<article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article>`,
+              body: `<html><head><title>Divider</title></head><body><article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article></body></html>`,
             };
       }
       case "model_chat": {
@@ -197,6 +203,61 @@ test("pausing in the middle of a step keeps the plan and starts it again", async
   await expect(page.getByText("0 of 4 steps written.")).toBeVisible();
   await page.getByRole("button", { name: "Go on" }).click();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+});
+
+test("changing the plan and a step with words, and adding a video", async ({ page }) => {
+  const fake = await core(page);
+  await page.route("https://www.youtube-nocookie.com/**", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<p>player</p>" }),
+  );
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByLabel("Should the plan be different? Say how").fill("Add soldering");
+  await page.getByRole("button", { name: "Plan again" }).click();
+  await page.getByRole("button", { name: "Bring back the other plan" }).click();
+  await expect(page.locator(".mr-skill-step")).toHaveCount(4);
+
+  // One lesson, straight from the outline.
+  await page.getByRole("button", { name: /^Step number 3/ }).click();
+  await expect(page.getByText("This is only the outline.")).toBeVisible();
+  await page.getByRole("button", { name: "Write this lesson now" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await page.getByRole("button", { name: /^Step number 3/ }).click();
+  await page.getByRole("link", { name: "Start this step" }).click();
+
+  await page.goto(page.url().replace("?lang=en", "?lang=en&all"));
+  await expect(page.getByRole("heading", { name: "Read more" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /supported by a source/ })).toBeVisible();
+
+  fake.settings.hold = /explanation/;
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByLabel("What should be different?").fill("Use a water tank");
+  await page.getByRole("button", { name: "Rewrite" }).click();
+  await expect(page.locator(".mr-working [aria-current=step]")).toHaveText("Write");
+  await check(page, "rewriting");
+  fake.letGo();
+  await expect(page.getByRole("region", { name: "A new version is ready." })).toBeVisible();
+  await check(page, "compare");
+  await page.getByRole("button", { name: "Now", exact: true }).click();
+  await page.getByRole("button", { name: "Use the new version" }).click();
+  await page.getByText("1 earlier version").click();
+  await page.getByRole("button", { name: "Go back to version 1" }).click();
+  await expect(page.getByText("1 earlier version")).toBeVisible();
+
+  const link = page.getByLabel("Paste the link of a video to watch it here");
+  await link.fill("https://example.org/watch?v=aircAruvnKk");
+  await page.getByRole("button", { name: "Add video" }).click();
+  await expect(page.getByRole("alert")).toContainText("not the link of a YouTube video");
+  await link.fill("https://youtu.be/aircAruvnKk");
+  await page.getByRole("button", { name: "Add video" }).click();
+  await expect(page.getByRole("button", { name: "Take out Dividers, seen slowly" })).toBeVisible();
+  const play = page.getByRole("button", { name: /^Dividers, seen slowly/ });
+  await expect(play).toBeVisible();
+  await check(page, "video");
+  await expect(page.locator("iframe")).toHaveCount(0);
+  await play.click();
+  await expect(page.locator("iframe")).toHaveAttribute("src", /embed\/aircAruvnKk/);
+  await expect(page.getByRole("link", { name: "Open in your browser" })).toBeVisible();
 });
 
 test("without internet it says so, and goes on only when told", async ({ page }) => {

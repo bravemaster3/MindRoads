@@ -17,6 +17,8 @@ export interface Request {
   language: string;
   /** What the learner wants to do with it, in their own words. */
   purpose?: string;
+  /** What the learner asked to change in the plan, oldest first. */
+  wishes?: string[];
 }
 
 export interface Scope {
@@ -81,6 +83,13 @@ export interface Project {
   /** Written before all others. */
   first: Id | null;
   written: Record<Id, Written>;
+  /** What the learner wants changed in a step. "failed" says why it did not work. */
+  wishes: Record<Id, { text: string; failed?: string }>;
+  /** New versions of steps that wait for the learner to choose. */
+  drafts: Record<Id, Written>;
+  /** Versions from before, oldest first. */
+  earlier: Record<Id, Step[]>;
+  earlierPlan: PlannedStage[] | null;
   /** Steps that failed, with the reason. They are skipped until somebody tries again. */
   failed: Record<Id, string>;
   trouble: Trouble | null;
@@ -107,10 +116,25 @@ export const newProject = (
   approved: false,
   first: null,
   written: {},
+  wishes: {},
+  drafts: {},
+  earlier: {},
+  earlierPlan: null,
   failed: {},
   trouble: null,
   prompts: [],
 });
+
+/** Reads what was saved, also by a version of the app that knew less. */
+export const readProject = (text: string): Project | null => {
+  try {
+    const saved = JSON.parse(text) as Project;
+    if (saved.version !== 1) return null;
+    return { ...newProject(saved.id, saved.request, saved.model, saved.created), ...saved };
+  } catch {
+    return null;
+  }
+};
 
 export const plannedSteps = (p: Project): PlannedStep[] =>
   (p.stages ?? []).flatMap((s) => s.steps ?? []);

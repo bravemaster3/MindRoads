@@ -6,6 +6,7 @@
  *   node evals/desktop/drive.mjs <app.exe> learn
  *   node evals/desktop/drive.mjs <app.exe> writer <model.gguf>
  *   node evals/desktop/drive.mjs <app.exe> make <model name without .gguf>
+ *   node evals/desktop/drive.mjs <app.exe> video <YouTube id>
  *   node evals/desktop/drive.mjs <app.exe> job <minutes>
  *
  * "make" plans a real roadmap, kills the app while it writes, opens it again and goes on.
@@ -170,6 +171,32 @@ try {
     await again.goBack();
     await again.getByRole("button", { name: "Pause" }).click();
     await again.getByText("Paused. Everything so far is saved.").waitFor();
+  } else if (mode === "video") {
+    // The same frame as VideoCard makes, under the rules of the real app. The player says itself
+    // whether it plays: state 1 is playing, and an error has a number.
+    report.player = await page.evaluate(async (id) => {
+      const host = "https://www.youtube-nocookie.com";
+      const heard = [];
+      const frame = document.createElement("iframe");
+      frame.src = `${host}/embed/${id}?autoplay=1&mute=1&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
+      frame.allow = "autoplay; encrypted-media";
+      frame.referrerPolicy = "strict-origin-when-cross-origin";
+      window.addEventListener("message", (e) => {
+        if (e.origin !== host) return;
+        const { event, info } = JSON.parse(e.data);
+        const state = event === "onError" ? `error ${info}` : info?.playerState;
+        if (state !== undefined && heard.at(-1) !== state) heard.push(state);
+      });
+      frame.onload = () =>
+        frame.contentWindow.postMessage(
+          JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+          host,
+        );
+      document.body.prepend(frame);
+      await new Promise((r) => setTimeout(r, 12_000));
+      return { origin: location.origin, heard };
+    }, argument);
+    if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
   } else if (mode === "job") {
     const minutes = Number(argument);
     await open("job", `&minutes=${minutes}`);
@@ -188,7 +215,7 @@ try {
     const after = browser.contexts()[0].pages()[0];
     report.job = JSON.parse(await after.getByTestId("job").getAttribute("data-run"));
     report.finished = report.job.done === minutes * 60;
-  } else throw new Error("mode must be screens, learn, writer, make or job");
+  } else throw new Error("mode must be screens, learn, writer, make, video or job");
   report.problems = problems;
 } catch (error) {
   report.failed = String(error);

@@ -8,7 +8,7 @@ Updated: 2026-12-24. **Phase 2 is under way: the app makes roadmaps with a local
 - `format`: the whole roadmap, versions, canonical JSON and hashes, comparing, combining, `.mindroad` files, JSON Schema.
 - `renderers`: every block type, and every visual type except `simulation`.
 - App: home, roadmap and step screens with four example roadmaps (piano, orbits, bread, electronics). The map, its topics and the boxes in drawings open for details. Progress, opened files and the place in a step are remembered.
-- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in Wikipedia and Wikibooks, guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map, pause and go on.
+- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in Wikipedia and Wikibooks, guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map with signs of life, pause and go on. Steps and plans change by saying what should be different, with old and new side by side ([record](decisions/0008-changing-steps-and-videos.md)). Videos play inside a step.
 - Setup guide for a new computer: [SETUP.md](SETUP.md), tried on a second Windows computer.
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
 
@@ -22,6 +22,7 @@ The rest of Phase 2:
 
 - Evaluation report for two models: `pnpm eval:generate --golden --model gemma`, then `qwen`. It takes hours on a processor. Six more hidden topics and the 150 labelled claims need the owner.
 - Other sources: Wikiversity, Wikidata, arXiv, Crossref, Europe PMC, Open Library, and official documentation for programming.
+- Videos found by the app itself. That needs a free key from Google.
 - Other ways to run a model: local servers, and own API keys in the keychain of the system.
 - One readable document about risky topics. Today the rule is only in the first prompt.
 

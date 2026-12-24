@@ -19,7 +19,8 @@ export const Working = ({ job }: { job: Job }) => {
     return () => clearInterval(timer);
   }, []);
   const phases = PLANNING.some((p) => p === job.kind) ? PLANNING : WRITING;
-  const at = phases.findIndex((p) => p === job.kind);
+  const kind = job.kind === "improve" ? "write" : job.kind;
+  const at = phases.findIndex((p) => p === kind);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (

@@ -1,0 +1,151 @@
+import {
+  newId,
+  sourcesUsedBy,
+  type Block,
+  type Id,
+  type Source,
+  type Step,
+} from "@mindroads/format";
+import type { Project, Written } from "./project.ts";
+
+/** How a learner changes what was made: a wish becomes a new version, and the learner chooses. */
+const KEEP = 10;
+
+const without = <T>(record: Record<Id, T>, id: Id): Record<Id, T> => {
+  const { [id]: _, ...rest } = record;
+  return rest;
+};
+
+export const wishFor = (p: Project, id: Id, text: string): Project => ({
+  ...p,
+  drafts: without(p.drafts, id),
+  wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, 500) } },
+});
+export const dropWish = (p: Project, id: Id): Project => ({
+  ...p,
+  drafts: without(p.drafts, id),
+  wishes: without(p.wishes, id),
+});
+export const draftReady = (p: Project, id: Id): Step | null => {
+  const draft = p.drafts[id];
+  return draft?.judged && draft.drawing === null ? draft.step : null;
+};
+
+const replace = (p: Project, id: Id, next: Written): Project => {
+  const old = p.written[id];
+  return {
+    ...p,
+    written: { ...p.written, [id]: next },
+    earlier: old
+      ? { ...p.earlier, [id]: [...(p.earlier[id] ?? []), old.step].slice(-KEEP) }
+      : p.earlier,
+  };
+};
+export const keepDraft = (p: Project, id: Id): Project =>
+  draftReady(p, id) ? dropWish(replace(p, id, p.drafts[id]!), id) : p;
+
+/** The version from before comes back, and the one of now becomes an earlier one. */
+export const goBackTo = (p: Project, id: Id, index: number): Project => {
+  const step = p.earlier[id]?.[index];
+  if (!step) return p;
+  const rest = { ...p, earlier: { ...p.earlier, [id]: p.earlier[id]!.toSpliced(index, 1) } };
+  return replace(rest, id, { step, drawing: null, judged: true });
+};
+
+/** The plan is made again from the start, with the wish of the learner in it. */
+export const planAgain = (p: Project, wish: string): Project => ({
+  ...p,
+  request: { ...p.request, wishes: [...(p.request.wishes ?? []), wish.trim().slice(0, 500)] },
+  stages: null,
+  earlierPlan: p.stages,
+});
+export const planBefore = (p: Project): Project =>
+  p.earlierPlan ? { ...p, stages: p.earlierPlan, earlierPlan: p.stages } : p;
+
+/** Adds a page or a video that the learner found, before the questions. */
+export const addResource = (p: Project, id: Id, source: Omit<Source, "id">, why = ""): Project => {
+  const written = p.written[id];
+  if (!written) return p;
+  const known = Object.values(p.pages).find((x) => x.source.url === source.url)?.source.id;
+  const sourceId = known ?? newId();
+  if (written.step.blocks.some((b) => b.type === "resource" && b.sourceId === sourceId)) return p;
+  const block: Block = { id: newId(), type: "resource", sourceId, why };
+  return {
+    ...p,
+    pages: known
+      ? p.pages
+      : { ...p.pages, [sourceId]: { source: { ...source, id: sourceId }, text: "" } },
+    written: {
+      ...p.written,
+      [id]: {
+        ...written,
+        step: { ...written.step, blocks: insertResource(written.step.blocks, block) },
+      },
+    },
+  };
+};
+export const removeBlock = (p: Project, id: Id, block: Id): Project => {
+  const written = p.written[id];
+  if (!written || written.step.blocks.length <= 1) return p;
+  const blocks = written.step.blocks.filter((b) => b.id !== block);
+  return {
+    ...p,
+    written: { ...p.written, [id]: { ...written, step: { ...written.step, blocks } } },
+  };
+};
+
+const insertResource = (blocks: readonly Block[], block: Block): Block[] => {
+  const at = blocks.findIndex((b) => b.type === "practice" || b.type === "explain_back");
+  return at < 0 ? [...blocks, block] : blocks.toSpliced(at, 0, block);
+};
+/** What the learner added stays when the text around it is written again. */
+export const withResourcesOf = (old: Step, next: Step): Step => {
+  const has = sourcesUsedBy(next);
+  const blocks = old.blocks
+    .filter((b) => b.type === "resource" && !has.has(b.sourceId))
+    .reduce<Block[]>(insertResource, next.blocks);
+  return { ...next, blocks };
+};
+
+/** The words of a step, for a model that has to change it. */
+export const stepAsText = (step: Step): string =>
+  step.blocks
+    .map((b): string => {
+      switch (b.type) {
+        case "text":
+        case "warning":
+          return b.body.replace(/\s*\[\[claim:\w+\]\]/g, "");
+        case "predict":
+          return `Question before reading: ${b.question}\nAnswer: ${b.reveal}`;
+        case "worked_example":
+          return `Example: ${b.problem}\n${b.parts.map((x) => `- ${x.text}`).join("\n")}`;
+        case "practice":
+          return `Task: ${b.exercise.prompt}`;
+        case "explain_back":
+          return `To explain: ${b.prompt}`;
+        case "visual":
+          return `Drawing: ${b.caption}`;
+        default:
+          return "";
+      }
+    })
+    .filter(Boolean)
+    .join("\n\n");
+
+type Tree = Record<string, unknown>;
+const isTree = (x: unknown): x is Tree => typeof x === "object" && x !== null && !Array.isArray(x);
+/**
+ * A job works on the project as it was when it began. Meanwhile the learner may have changed other
+ * parts. Both stay. If both changed the same thing, the learner wins.
+ */
+export const rebase = <T>(base: T, latest: T, result: T): T => {
+  if (latest === base) return result;
+  if (result === base) return latest;
+  if (!isTree(base) || !isTree(latest) || !isTree(result)) return latest;
+  const merged: Tree = {};
+  for (const key of new Set([...Object.keys(latest), ...Object.keys(result)])) {
+    const value = rebase(base[key], latest[key], result[key]);
+    if (value !== undefined) merged[key] = value;
+  }
+  return merged as T;
+};

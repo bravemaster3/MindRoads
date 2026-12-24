@@ -45,6 +45,17 @@ export const documents: DocumentStore = {
   remove: (kind, id) => invoke("store_remove", { kind, id }),
 };
 
+/** A link to the outside opens in the browser of the learner, never in the app itself. */
+export const openLinksOutside = () => {
+  if (!inDesktopApp) return;
+  document.addEventListener("click", (e) => {
+    const link = e.target instanceof Element ? e.target.closest("a[target=_blank]") : null;
+    if (!(link instanceof HTMLAnchorElement)) return;
+    e.preventDefault();
+    void invoke("open_link", { url: link.href });
+  });
+};
+
 export const pageFetcher: PageFetcher = {
   fetchPage: async (url) => ({
     ...(await invoke<PageAnswer>("fetch_page", { url })),
