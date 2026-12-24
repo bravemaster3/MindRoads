@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+SPEC.md
+**/target
+**/gen
+**/dist
+evals/**/results
+**/generated

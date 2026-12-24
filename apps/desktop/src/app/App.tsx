@@ -1,0 +1,113 @@
+import { isFinished } from "@mindroads/engine";
+import { APP_NAME } from "@mindroads/i18n";
+import { useEffect, useState } from "react";
+import { inDesktopApp } from "../host.ts";
+import { useT } from "../i18n.tsx";
+import { Lab, isLabPage } from "../lab/Lab.tsx";
+import { useDark } from "../theme.ts";
+import "./app.css";
+import { Home } from "./Home.tsx";
+import { useLibrary, type Entry } from "./library.ts";
+import { useMaker } from "./maker.ts";
+import { ModelsPage } from "./ModelsPage.tsx";
+import { NewPage } from "./NewPage.tsx";
+import { ProjectPage } from "./ProjectPage.tsx";
+import { RoadmapPage } from "./RoadmapPage.tsx";
+import { StepPage } from "./StepPage.tsx";
+
+const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark: boolean }) => {
+  const { projects } = useMaker();
+  const [, roadId, stepId] = /^#\/road\/(\w+)(?:\/(\w+))?$/.exec(hash) ?? [];
+  const project = projects.find((p) => p.id === roadId);
+  const more = project !== undefined && !isFinished(project);
+  const content = entries.find((e) => e.content.roadmap.id === roadId)?.content;
+  const step = content && stepId ? content.steps[stepId] : undefined;
+  if (content && step)
+    return (
+      <StepPage
+        key={step.id}
+        content={content}
+        step={step}
+        dark={dark}
+        more={more}
+        project={project}
+      />
+    );
+  if (project && more) return <ProjectPage key={project.id} project={project} />;
+  if (content) return <RoadmapPage content={content} project={project} />;
+  if (inDesktopApp && hash.startsWith("#/new"))
+    return <NewPage topic={decode(hash.slice("#/new/".length))} />;
+  if (inDesktopApp && hash === "#/models") return <ModelsPage />;
+  return <Home entries={entries} />;
+};
+
+const decode = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return "";
+  }
+};
+
+const Shell = ({ hash }: { hash: string }) => {
+  const { t } = useT();
+  const dark = useDark();
+  const maker = useMaker();
+  // Read again after a file was opened.
+  const files = useLibrary(hash);
+  const made = Object.values(maker.contents).map((content) => ({ content, own: true }));
+  // The project knows more than a file that was saved from it.
+  const entries =
+    files && maker.loaded
+      ? [...made, ...files.filter((f) => !maker.contents[f.content.roadmap.id])]
+      : null;
+  return (
+    <>
+      <header className="mr-top">
+        <a href="#/" className="mr-brand">
+          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+            <path
+              d="M4 23V11l7-5 8 12 7-5v10"
+              fill="none"
+              stroke="var(--mr-accent)"
+              strokeWidth="5"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+            <circle
+              cx="19"
+              cy="18"
+              r="4"
+              fill="var(--mr-sun)"
+              stroke="var(--mr-ink)"
+              strokeWidth="2"
+            />
+          </svg>
+          {APP_NAME}
+        </a>
+        {inDesktopApp && (
+          <a href="#/models" className="mr-plain">
+            {t("models.title")}
+          </a>
+        )}
+        <a href="#map" className="mr-plain">
+          {t("app.checks")}
+        </a>
+      </header>
+      {entries && <Screen entries={entries} hash={hash} dark={dark} />}
+    </>
+  );
+};
+
+export const App = () => {
+  const [hash, setHash] = useState(location.hash);
+  useEffect(() => {
+    const change = () => {
+      setHash(location.hash);
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", change);
+    return () => window.removeEventListener("hashchange", change);
+  }, []);
+  return isLabPage(hash) ? <Lab /> : <Shell hash={hash} />;
+};

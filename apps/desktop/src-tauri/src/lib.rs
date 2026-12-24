@@ -1,0 +1,49 @@
+//! Thin desktop core (SPEC 4.4). It knows about files, processes and time, never about roadmaps.
+mod computer;
+mod fetch;
+mod install;
+mod jobs;
+mod model;
+mod store;
+#[cfg(windows)]
+mod together;
+
+use tauri::{Manager, RunEvent};
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(model::ModelState::default())
+        .manage(install::InstallState::default())
+        .invoke_handler(tauri::generate_handler![
+            model::model_list,
+            model::model_start,
+            model::model_chat,
+            model::model_stop,
+            computer::computer_scan,
+            install::model_install,
+            install::model_install_stop,
+            install::model_remove,
+            jobs::job_ticks,
+            fetch::fetch_page,
+            fetch::open_link,
+            store::store_list,
+            store::store_put,
+            store::store_remove,
+        ])
+        .setup(|app| {
+            // The second place is for tests, so that they never touch a learner's roadmaps.
+            let folder = match std::env::var_os("MINDROADS_DATA_DIR") {
+                Some(folder) => folder.into(),
+                None => app.path().app_local_data_dir()?,
+            };
+            app.manage(store::Store::open(&folder)?);
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("the window could not be created")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                app.state::<model::ModelState>().kill_now();
+            }
+        });
+}

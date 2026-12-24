@@ -1,0 +1,649 @@
+[
+  {
+    "name": "The Rust Programming Language",
+    "about": ["rust"],
+    "kind": "official",
+    "licence": "MIT or Apache-2.0",
+    "contents": ["https://doc.rust-lang.org/book/toc.html"]
+  },
+  {
+    "name": "Rust by Example",
+    "about": ["rust"],
+    "kind": "official",
+    "licence": "MIT or Apache-2.0",
+    "contents": ["https://doc.rust-lang.org/rust-by-example/toc.html"]
+  },
+  {
+    "name": "Python documentation",
+    "about": ["python"],
+    "kind": "official",
+    "licence": "PSF-2.0",
+    "contents": [
+      "https://docs.python.org/3/tutorial/index.html",
+      "https://docs.python.org/3/howto/index.html"
+    ]
+  },
+  {
+    "name": "PostgreSQL documentation",
+    "about": ["sql", "postgresql", "postgres", "database"],
+    "kind": "official",
+    "licence": "PostgreSQL",
+    "contents": [
+      "https://www.postgresql.org/docs/current/tutorial.html",
+      "https://www.postgresql.org/docs/current/sql.html"
+    ]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["javascript"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["css"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Web/CSS/Guides"]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["html", "web", "website", "frontend"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Learn_web_development"]
+  },
+  {
+    "name": "Eloquent JavaScript",
+    "about": ["javascript"],
+    "kind": "textbook",
+    "licence": "CC BY-NC 3.0",
+    "contents": ["https://eloquentjavascript.net/"]
+  },
+  {
+    "name": "TypeScript Handbook",
+    "about": ["typescript"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://www.typescriptlang.org/docs/handbook/intro.html"]
+  },
+  {
+    "name": "React documentation",
+    "about": ["react"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://react.dev/learn"]
+  },
+  {
+    "name": "Pro Git",
+    "about": ["git"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-SA 3.0",
+    "contents": ["https://git-scm.com/book/en/v2"]
+  },
+  {
+    "name": "Kubernetes documentation",
+    "about": ["kubernetes"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://kubernetes.io/docs/concepts/"]
+  },
+  {
+    "name": "Julia documentation",
+    "about": ["julia"],
+    "kind": "official",
+    "licence": "MIT",
+    "contents": ["https://docs.julialang.org/en/v1/"]
+  },
+  {
+    "name": "R for Data Science",
+    "about": ["tidyverse", "ggplot2", "ggplot", "rstats"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-ND 3.0",
+    "contents": ["https://r4ds.hadley.nz/"]
+  },
+  {
+    "name": "NumPy user guide",
+    "about": ["numpy"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://numpy.org/doc/stable/user/index.html"]
+  },
+  {
+    "name": "pandas user guide",
+    "about": ["pandas"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://pandas.pydata.org/docs/user_guide/index.html"]
+  },
+  {
+    "name": "scikit-learn user guide",
+    "about": ["machine learning", "scikit"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://scikit-learn.org/stable/user_guide.html"]
+  },
+  {
+    "name": "PyTorch tutorials",
+    "about": ["pytorch", "deep learning", "neural network"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://pytorch.org/tutorials/"]
+  },
+  {
+    "name": "Lessons in Electric Circuits",
+    "about": ["electronic", "electronics", "electrical", "circuit", "electricity"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": [
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/index.html"
+    ]
+  },
+  {
+    "name": "NASA, Basics of Space Flight",
+    "about": ["orbital", "orbit", "spaceflight", "astronautic", "astrodynamic"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://science.nasa.gov/learn/basics-of-space-flight/"]
+  },
+  {
+    "name": "MedlinePlus",
+    "about": [
+      "medicine",
+      "health",
+      "immunology",
+      "vaccine",
+      "disease",
+      "nutrition",
+      "anatomy",
+      "medical"
+    ],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://medlineplus.gov/all_healthtopics.html"]
+  },
+  {
+    "name": "Bayes Rules!",
+    "about": ["bayesian", "bayes"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://www.bayesrulesbook.com/"]
+  },
+  {
+    "name": "Learning Statistics with R",
+    "about": ["statistic", "statistics"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://learningstatisticswithr.com/"]
+  },
+  {
+    "name": "Understanding Linear Algebra",
+    "about": ["linear algebra", "matrix", "matrices"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": ["https://understandinglinearalgebra.org/ula.html"]
+  },
+  {
+    "name": "Discrete Mathematics, an Open Introduction",
+    "about": ["discrete mathematics", "combinatoric", "graph theory"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://discrete.openmathbooks.org/dmoi3/dmoi.html"]
+  },
+  {
+    "name": "Open Music Theory",
+    "about": ["music", "harmony", "piano", "chord", "jazz", "melody"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://openmusictheory.github.io/contents.html"]
+  },
+  {
+    "name": "Tex's French Grammar",
+    "about": ["french", "français"],
+    "kind": "textbook",
+    "licence": "CC BY 3.0",
+    "contents": ["https://www.laits.utexas.edu/tex/gr/index.html"]
+  },
+  {
+    "name": "GeoPandas user guide",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "geopandas"
+    ],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://geopandas.org/en/stable/docs/user_guide.html"]
+  },
+  {
+    "name": "Introduction to PostGIS",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "postgis"
+    ],
+    "kind": "official",
+    "licence": "CC BY-SA 3.0",
+    "contents": ["https://postgis.net/workshops/postgis-intro/"]
+  },
+  {
+    "name": "QGIS documentation",
+    "about": ["geospatial", "gis", "geographic information", "spatial data", "cartography", "qgis"],
+    "kind": "official",
+    "licence": "GFDL",
+    "contents": [
+      "https://docs.qgis.org/latest/en/docs/gentle_gis_introduction/index.html",
+      "https://docs.qgis.org/latest/en/docs/pyqgis_developer_cookbook/index.html"
+    ]
+  },
+  {
+    "name": "Rasterio documentation",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "rasterio",
+      "raster"
+    ],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://rasterio.readthedocs.io/en/stable/topics/index.html"]
+  },
+  {
+    "name": "Leaflet tutorials",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "leaflet",
+      "web map"
+    ],
+    "kind": "official",
+    "licence": "BSD-2-Clause",
+    "contents": ["https://leafletjs.com/examples.html"]
+  },
+  {
+    "name": "CDC, Epidemiology of Vaccine-Preventable Diseases",
+    "about": ["vaccine", "vaccin", "vacuna", "vaccination", "immunology", "immunization"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://www.cdc.gov/pinkbook/hcp/table-of-contents/index.html"]
+  },
+  {
+    "name": "Sheldon Brown's Bicycle Technical Info",
+    "about": ["bicycle", "bike", "cycling", "vélo", "cyclisme", "bicicleta", "fahrrad"],
+    "kind": "other",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "title": "How to fix a flat tire: puncture repair, inner tube, tire levers",
+        "url": "https://www.sheldonbrown.com/flats.html"
+      },
+      {
+        "title": "Bicycle tires and tubes: pressure, width, tread, valves",
+        "url": "https://www.sheldonbrown.com/tires.html"
+      },
+      {
+        "title": "Tire sizing systems",
+        "url": "https://www.sheldonbrown.com/tire-sizing.html"
+      },
+      {
+        "title": "Chain maintenance: cleaning and lubrication",
+        "url": "https://www.sheldonbrown.com/chains.html"
+      },
+      {
+        "title": "Chain and sprocket wear, chain life",
+        "url": "https://www.sheldonbrown.com/chain-life.html"
+      },
+      {
+        "title": "Derailer adjustment: derailleur, shifting, indexing",
+        "url": "https://www.sheldonbrown.com/derailer-adjustment.html"
+      },
+      {
+        "title": "Rim brakes",
+        "url": "https://www.sheldonbrown.com/rim-brakes.html"
+      },
+      {
+        "title": "Adjusting V-brakes: brake pads and cable tension",
+        "url": "https://www.sheldonbrown.com/canti-direct.html"
+      },
+      {
+        "title": "Disc brakes",
+        "url": "https://www.sheldonbrown.com/disc-brakes.html"
+      },
+      {
+        "title": "Brake and gear cables, housing",
+        "url": "https://www.sheldonbrown.com/cables.html"
+      },
+      {
+        "title": "Truing wheels: spokes",
+        "url": "https://www.sheldonbrown.com/tooltips/truing.html"
+      },
+      {
+        "title": "Wheelbuilding",
+        "url": "https://www.sheldonbrown.com/wheelbuild.html"
+      },
+      {
+        "title": "Hub cone adjustment, bearings",
+        "url": "https://www.sheldonbrown.com/cone-adjustment.html"
+      },
+      {
+        "title": "Servicing headsets",
+        "url": "https://www.sheldonbrown.com/headsets.html"
+      },
+      {
+        "title": "Cassettes and freehubs",
+        "url": "https://www.sheldonbrown.com/k7.html"
+      },
+      {
+        "title": "How to shift gears",
+        "url": "https://www.sheldonbrown.com/gears.html"
+      },
+      {
+        "title": "Saddle comfort and position",
+        "url": "https://www.sheldonbrown.com/saddles.html"
+      }
+    ]
+  },
+  {
+    "name": "Go documentation",
+    "about": ["go language", "golang", "go programming"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://go.dev/doc/"]
+  },
+  {
+    "name": "Learn Java",
+    "about": ["java"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://dev.java/learn/"]
+  },
+  {
+    "name": "Beej's Guide to C Programming",
+    "about": ["c programming", "c language", "programming in c"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://beej.us/guide/bgc/html/split/"]
+  },
+  {
+    "name": "PHP Manual",
+    "about": ["php"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://www.php.net/manual/en/langref.php"]
+  },
+  {
+    "name": "Django documentation",
+    "about": ["django"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://docs.djangoproject.com/en/stable/"]
+  },
+  {
+    "name": "Flask documentation",
+    "about": ["flask"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://flask.palletsprojects.com/en/stable/"]
+  },
+  {
+    "name": "Godot documentation",
+    "about": ["godot", "game development", "game programming"],
+    "kind": "official",
+    "licence": "CC BY 3.0",
+    "contents": ["https://docs.godotengine.org/en/stable/index.html"]
+  },
+  {
+    "name": "Blender manual",
+    "about": ["blender", "3d modelling", "3d modeling"],
+    "kind": "official",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://docs.blender.org/manual/en/latest/index.html"]
+  },
+  {
+    "name": "Dive into Deep Learning",
+    "about": ["deep learning", "neural network", "machine learning"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://d2l.ai/"]
+  },
+  {
+    "name": "Learning the Shell",
+    "about": ["linux", "shell", "command line", "bash"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://linuxcommand.org/lc3_learning_the_shell.php"]
+  },
+  {
+    "name": "The American Yawp",
+    "about": [
+      "american history",
+      "history of the united states",
+      "us history",
+      "american civil war"
+    ],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://www.americanyawp.com/"]
+  },
+  {
+    "name": "US Office of the Historian",
+    "about": ["diplomacy", "foreign relation", "cold war", "american history", "us history"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://history.state.gov/milestones/all"]
+  },
+  {
+    "name": "World Civilization, SUNY",
+    "about": [
+      "world history",
+      "ancient history",
+      "ancient",
+      "medieval",
+      "civilization",
+      "antiquity"
+    ],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://courses.lumenlearning.com/suny-hccc-worldcivilization/"]
+  },
+  {
+    "name": "Liberty, Equality, Fraternity",
+    "about": ["french revolution", "révolution française"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://revolution.chnm.org/exhibits/show/liberty--equality--fraternity/"]
+  },
+  {
+    "name": "Stanford Encyclopedia of Philosophy",
+    "about": ["philosophy", "ethics", "epistemology", "metaphysics", "stoicism", "philosophie"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://plato.stanford.edu/contents.html"]
+  },
+  {
+    "name": "Français interactif",
+    "about": ["french", "français"],
+    "kind": "textbook",
+    "licence": "CC BY 3.0",
+    "contents": ["https://www.laits.utexas.edu/fi/"]
+  },
+  {
+    "name": "Tae Kim's Guide to Japanese Grammar",
+    "about": ["japanese"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-SA 3.0",
+    "contents": ["https://guidetojapanese.org/learn/grammar"]
+  },
+  {
+    "name": "Understanding Ingredients for the Canadian Baker",
+    "about": ["baking", "bread", "sourdough", "pastry", "boulangerie", "pain"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": ["https://opentextbc.ca/ingredients/"]
+  },
+  {
+    "name": "National Center for Home Food Preservation",
+    "about": ["canning", "pickling", "food preservation", "fermenting", "jam"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://nchfp.uga.edu/how"]
+  },
+  {
+    "name": "NC State Extension Gardener Handbook",
+    "about": ["gardening", "garden", "vegetable", "horticulture", "jardinage", "potager"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "url": "https://content.ces.ncsu.edu/extension-gardener-handbook/1-soils-and-plant-nutrients",
+        "title": "Soils and Plant Nutrients, fertilizer"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/2-composting",
+        "title": "Composting"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/3-botany",
+        "title": "Botany, how plants grow"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/4-insects",
+        "title": "Insects"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/5-diseases-and-disorders",
+        "title": "Diseases and Disorders"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/6-weeds",
+        "title": "Weeds"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/8-integrated-pest-management-ipm",
+        "title": "Integrated Pest Management"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/9-lawns",
+        "title": "Lawns"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/13-propagation",
+        "title": "Propagation, seeds and cuttings"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/14-small-fruits",
+        "title": "Small Fruits, berries"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/15-tree-fruit-and-nuts",
+        "title": "Tree Fruit and Nuts"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/extension-gardener-handbook/16-vegetable-gardening",
+        "title": "Vegetable Gardening, planting and harvest"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/17-organic-gardening",
+        "title": "Organic Gardening"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/18-plants-grown-in-containers",
+        "title": "Plants Grown in Containers, pots and balcony"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/19-landscape-design",
+        "title": "Landscape Design"
+      }
+    ]
+  },
+  {
+    "name": "Photography Life",
+    "about": ["photography", "photographie", "fotografía", "fotografie"],
+    "kind": "other",
+    "licence": "",
+    "contents": ["https://photographylife.com/photography-basics"]
+  },
+  {
+    "name": "NASA Science",
+    "about": ["solar system", "astronomy", "planet", "astronomie"],
+    "kind": "official",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "url": "https://science.nasa.gov/solar-system/solar-system-facts/",
+        "title": "Solar System"
+      },
+      {
+        "url": "https://science.nasa.gov/sun/facts/",
+        "title": "Sun"
+      },
+      {
+        "url": "https://science.nasa.gov/moon/facts/",
+        "title": "Moon"
+      },
+      {
+        "url": "https://science.nasa.gov/mercury/facts/",
+        "title": "Mercury"
+      },
+      {
+        "url": "https://science.nasa.gov/venus/venus-facts/",
+        "title": "Venus"
+      },
+      {
+        "url": "https://science.nasa.gov/earth/facts/",
+        "title": "Earth"
+      },
+      {
+        "url": "https://science.nasa.gov/mars/facts/",
+        "title": "Mars"
+      },
+      {
+        "url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+        "title": "Jupiter"
+      },
+      {
+        "url": "https://science.nasa.gov/saturn/facts/",
+        "title": "Saturn"
+      },
+      {
+        "url": "https://science.nasa.gov/uranus/facts/",
+        "title": "Uranus"
+      },
+      {
+        "url": "https://science.nasa.gov/neptune/neptune-facts/",
+        "title": "Neptune"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/stars/",
+        "title": "Stars"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/galaxies/",
+        "title": "Galaxies"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/black-holes/",
+        "title": "Black Holes"
+      }
+    ]
+  }
+]

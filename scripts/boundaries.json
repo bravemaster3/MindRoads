@@ -1,0 +1,12 @@
+{
+  "packages/format": [],
+  "packages/i18n": [],
+  "packages/host": [],
+  "packages/ui": [],
+  "packages/providers": ["host"],
+  "packages/retrieval": ["host"],
+  "packages/engine": ["format", "host", "retrieval"],
+  "packages/mcp-tools": ["format", "engine", "host", "retrieval"],
+  "packages/renderers": ["format", "ui"],
+  "apps/desktop": ["format", "engine", "host", "i18n", "providers", "renderers", "retrieval", "ui"]
+}

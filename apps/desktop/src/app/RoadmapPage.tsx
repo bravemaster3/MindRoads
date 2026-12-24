@@ -1,0 +1,95 @@
+import type { Project } from "@mindroads/engine";
+import type { Content, Id } from "@mindroads/format";
+import { SkillMap, type SkillStage } from "@mindroads/renderers";
+import { Button } from "@mindroads/ui";
+import { useMemo, useState, type CSSProperties } from "react";
+import { useT } from "../i18n.tsx";
+import { coverColour } from "./Cover.tsx";
+import { stepHref } from "./Home.tsx";
+import { saveFile } from "./library.ts";
+import { doneCount, nextStep, useProgress } from "./progress.ts";
+import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
+import { StepSheet } from "./StepSheet.tsx";
+
+export const RoadmapPage = ({
+  content,
+  project,
+}: {
+  content: Content;
+  /** Only for roadmaps that were made here. */
+  project?: Project | undefined;
+}) => {
+  const { t } = useT();
+  const progress = useProgress();
+  const { roadmap, steps } = content;
+  const next = nextStep(content, progress);
+  const [open, setOpen] = useState<{ step: Id; topic?: Id | undefined } | null>(null);
+  const stages = useMemo((): SkillStage[] => {
+    const done = new Set(progress.done[roadmap.id]);
+    return roadmap.stages.map((stage) => ({
+      id: stage.id,
+      title: stage.title,
+      steps: stage.stepIds.map((id) => {
+        const step = steps[id]!;
+        const state = done.has(id) ? "done" : id === next?.step.id ? "next" : "todo";
+        return {
+          id,
+          title: step.title,
+          note: t("step.minutes", { count: step.minutes }),
+          state,
+          stateLabel: t(`lab.map.${state}`),
+          topics: step.topics ?? [],
+        };
+      }),
+    }));
+  }, [roadmap, steps, progress, next, t]);
+  const [done, total] = [doneCount(content, progress), Object.keys(steps).length];
+  return (
+    <main className="mr-page">
+      <a className="mr-back" href="#/">
+        {t("road.back")}
+      </a>
+      <header
+        className="mr-roadhead"
+        style={{ "--cover": coverColour(roadmap.id) } as CSSProperties}
+      >
+        <h1 className="mr-display">{roadmap.title}</h1>
+        <p>{roadmap.summary}</p>
+        {next ? (
+          <a className="mr-go" href={stepHref(content, next.step.id)}>
+            {t(done > 0 ? "road.continue" : "road.start", { title: next.step.title })}
+          </a>
+        ) : (
+          <p className="mr-finished">{t("home.finished")}</p>
+        )}
+        {done > 0 && next && <p className="mr-finished">{t("home.progress", { done, total })}</p>}
+      </header>
+      {project && <Shorten project={project} />}
+      <SkillMap
+        stages={stages}
+        links={roadmap.links}
+        label={t("road.map")}
+        onOpen={(step, topic) => setOpen({ step, topic })}
+      />
+      <aside className="mr-outcomes">
+        <h2>{t("road.outcomes")}</h2>
+        <ul>
+          {roadmap.outcomes.map((o) => (
+            <li key={o}>{o}</li>
+          ))}
+        </ul>
+        <Button onClick={() => void saveFile(content)}>{t("road.save")}</Button>
+      </aside>
+      {project && <RemoveRoadmap id={roadmap.id} />}
+      {open && (
+        <StepSheet
+          road={{ id: roadmap.id, links: roadmap.links, steps }}
+          stepId={open.step}
+          topicId={open.topic}
+          onStep={(step) => setOpen({ step })}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </main>
+  );
+};

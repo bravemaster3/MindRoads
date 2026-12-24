@@ -1,0 +1,36 @@
+[package]
+name = "mindroads"
+version = "0.0.0"
+edition = "2024"
+license = "Apache-2.0"
+
+[lib]
+name = "mindroads_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4"
+encoding_rs = "0.8"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2.13", features = [] }
+tauri-plugin-opener = "2"
+tokio = { version = "1", features = ["macros", "net", "process", "sync", "time"] }
+ts-rs = "12"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "gpu"] }
+sha2 = { version = "0.11.3", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Performance"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -1,0 +1,483 @@
+import { contentProblems } from "@mindroads/format";
+import type { PageFetcher } from "@mindroads/host";
+import { describe, expect, it } from "vitest";
+import {
+  addResource,
+  draftReady,
+  dropWish,
+  goBackTo,
+  keepDraft,
+  planAgain,
+  planBefore,
+  rebase,
+  shortenAll,
+  wishFor,
+} from "./improve.ts";
+import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
+import { drawing, plan, scope, stages, step } from "./samples.ts";
+import {
+  contentOf,
+  isFinished,
+  nextInLine,
+  nextJob,
+  runJob,
+  tryAgain,
+  type Job,
+  type Services,
+  fits,
+} from "./run.ts";
+
+const sentence = "A divider lowers the voltage in proportion to its two resistors.";
+const page = `<html><head><title>Divider</title></head><body><article><p>${sentence} ${"More words about the voltage divider and resistors here. ".repeat(30)}</p></article></body></html>`;
+const fetcher: PageFetcher = {
+  fetchPage: (url) =>
+    Promise.resolve({
+      url,
+      contentType: "text/html",
+      fetchedAt: "2026-01-01T00:00:00.000Z",
+      body: url.includes("/w/api.php")
+        ? JSON.stringify({ query: { pages: [{ title: "Voltage divider", index: 1 }] } })
+        : page,
+    }),
+};
+
+type Answers = Partial<
+  Record<"scope" | "step" | "verdict" | "numbers" | "words" | "missing" | "drawing", unknown>
+>;
+/** Recognises each request by the shape it asks for. */
+const model = (answers: Answers = {}) => {
+  let planned = 1;
+  const asked: string[] = [];
+  const services: Services = {
+    fetcher,
+    ask: ({ schema }) => {
+      const keys = Object.keys((schema as { properties: object }).properties);
+      const say = (name: string, value: unknown) => {
+        asked.push(name);
+        return Promise.resolve(value);
+      };
+      if (keys.includes("risk")) return say("scope", answers.scope ?? scope);
+      if (keys.includes("stages")) return say("stages", stages);
+      if (keys.includes("steps")) {
+        const value = plan(planned);
+        planned += 2;
+        return say("steps", value);
+      }
+      if (keys.includes("explanation")) return say("step", answers.step ?? step);
+      const inner = (schema as { properties: Record<string, { properties?: object }> }).properties;
+      const fields = Object.keys(inner["n1"]?.properties ?? {});
+      /** The same for every field, and for the first one something else. */
+      const all = (first: object, others = first) =>
+        Object.fromEntries(keys.map((key, i) => [key, i === 0 ? first : others]));
+      if (fields.includes("verdict"))
+        return say(
+          "verdicts",
+          all({ missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" }),
+        );
+      if (fields.includes("wrong"))
+        return say(
+          "review",
+          all(
+            { names: "print", wrong: "It must say 2.", code: "```python\nprint(2)\n```" },
+            { names: "print", wrong: "", code: "print(3)" },
+          ),
+        );
+      if (fields.includes("reasoning"))
+        return say(
+          "answers",
+          all({
+            reasoning: "Equal ones.",
+            numbers: answers.numbers ?? (answers.words === undefined ? [1] : []),
+            words: answers.words ?? "",
+          }),
+        );
+      return say("drawing", answers.drawing ?? drawing);
+    },
+  };
+  return { services, asked };
+};
+
+const start = () =>
+  newProject(
+    "01JABCDEFGHJKMNPQRSTVWXYZ0",
+    { topic: "Sensors", level: "starter", depth: "quick", language: "en" },
+    "fake",
+    "2026-01-01T00:00:00.000Z",
+  );
+/** Saves and loads after every job, like closing the app each time. */
+const finish = async (from: Project, services: Services) => {
+  let p = from;
+  for (let i = 0; i < 60; i += 1) {
+    const job = nextJob(p);
+    if (!job) {
+      if (p.trouble || p.approved || !p.stages?.every((s) => s.steps)) return p;
+      p = { ...p, approved: true };
+      continue;
+    }
+    p = JSON.parse(JSON.stringify(await runJob(p, job, services))) as Project;
+  }
+  throw new Error("the chain does not end");
+};
+const blocksOf = (p: Project) => Object.values(p.written)[0]!.step.blocks.map((b) => b.type);
+
+describe("improving", () => {
+  const ready = async () => {
+    const p = await finish(start(), model().services);
+    return { p, id: plannedSteps(p)[1]!.id };
+  };
+  it("makes a new version, and the old one stays until the learner chooses", async () => {
+    const { p, id } = await ready();
+    const video = {
+      url: "https://example.org/v",
+      title: "V",
+      kind: "other" as const,
+      accessed: p.created,
+    };
+    const asked = wishFor(addResource(p, id, video), id, "Simpler, please");
+    expect(isFinished(asked)).toBe(true);
+    const text = {
+      ...step,
+      explanation: step.explanation.map((x) => ({ ...x, heading: "Simple" })),
+    };
+    const done = await finish(asked, model({ step: text }).services);
+    expect(JSON.stringify(done.written[id])).not.toContain("Simple");
+    const next = draftReady(done, id)!;
+    expect(JSON.stringify(next)).toContain("Simple");
+    // What the learner added is still there.
+    expect(next.blocks.filter((b) => b.type === "resource")).toHaveLength(2);
+
+    const kept = keepDraft(done, id);
+    expect(kept.written[id]!.step).toBe(next);
+    expect(kept.wishes).toEqual({});
+    const back = goBackTo(kept, id, 0);
+    expect(back.written[id]!.step).toEqual(asked.written[id]!.step);
+    expect(back.earlier[id]).toEqual([next]);
+    expect(dropWish(done, id).written[id]).toEqual(asked.written[id]);
+    expect(await contentOf(kept, "test")).not.toBeNull();
+  });
+  it("makes long lessons short by itself, and the long one stays an earlier version", async () => {
+    const { p, id } = await ready();
+    const long = p.written[id]!;
+    const text = { id: "01LONG", type: "text" as const, body: "Many words to read. ".repeat(40) };
+    const old = { ...long, step: { ...long.step, blocks: [text, ...long.step.blocks] } };
+    const asked = shortenAll({ ...p, written: { ...p.written, [id]: old } });
+    expect(Object.keys(asked.wishes)).toEqual([id]);
+    const done = await finish(asked, model().services);
+    expect(done.wishes).toEqual({});
+    expect(done.earlier[id]).toEqual([old.step]);
+    expect(JSON.stringify(done.written[id])).not.toContain("Many words");
+  });
+  it("says why a change did not work, and keeps the step", async () => {
+    const { p, id } = await ready();
+    const done = await finish(wishFor(p, id, "Shorter"), model({ step: { title: "no" } }).services);
+    expect(done.wishes[id]!.failed).toBeTruthy();
+    expect(done.written[id]).toEqual(p.written[id]);
+  });
+  it("plans again with the wish, and can take the old plan back", async () => {
+    const { services } = model();
+    let p = start();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    const old = p.stages;
+    let again = planAgain(p, "Add soldering");
+    expect(nextJob(again)).toEqual({ kind: "stages" });
+    for (let job = nextJob(again); job; job = nextJob(again))
+      again = await runJob(again, job, services);
+    expect(again.stages).not.toEqual(old);
+    expect(planBefore(again).stages).toBe(old);
+  });
+  it("keeps what the learner did while a job was running", async () => {
+    const { p, id } = await ready();
+    const other = plannedSteps(p)[0]!.id;
+    const result = { ...p, searched: ["x"], failed: { [other]: "no" } };
+    const latest = { ...wishFor(p, id, "More examples"), first: id };
+    expect(rebase(p, latest, result)).toEqual({
+      ...latest,
+      searched: ["x"],
+      failed: { [other]: "no" },
+    });
+  });
+});
+
+describe("questions of every kind", () => {
+  const common = {
+    explanation: "Because it is so.",
+    hints: ["Think of it.", "Look at the ratio."],
+  };
+  const kinds = {
+    match: {
+      task: {
+        kind: "match",
+        prompt: "What belongs together?",
+        pairs: [
+          { left: "volt", right: "voltage" },
+          { left: "ampere", right: "current" },
+          { left: "ohm", right: "resistance" },
+        ],
+        ...common,
+      },
+      // Shown as current, voltage, resistance.
+      right: { numbers: [2, 1, 3] },
+      wrong: { numbers: [1, 2, 3] },
+    },
+    fill: {
+      task: {
+        kind: "fill",
+        prompt: "Two equal ones give ____.",
+        accepted: ["Half", "50%"],
+        ...common,
+      },
+      right: { words: " half." },
+      wrong: { words: "double" },
+    },
+    several: {
+      task: { ...step.practice[0], correctOptions: [3, 1] },
+      right: { numbers: [1, 3] },
+      wrong: { numbers: [1] },
+    },
+  };
+  for (const [name, { task, right, wrong }] of Object.entries(kinds))
+    it(`${name}: stays when a second look agrees, and goes when it does not`, async () => {
+      const lesson = { ...step, practice: [task] };
+      expect(blocksOf(await finish(start(), model({ step: lesson, ...right }).services))).toContain(
+        "practice",
+      );
+      expect(
+        blocksOf(await finish(start(), model({ step: lesson, ...wrong }).services)),
+      ).not.toContain("practice");
+    });
+});
+
+describe("several roadmaps", () => {
+  const ready = async (id: string) => {
+    let p = { ...start(), id };
+    const { services } = model();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    return { ...p, approved: true };
+  };
+  const none = { running: null, ahead: null };
+  it("are written one after the other, and a new plan does not have to wait", async () => {
+    const [a, b] = [await ready("01A"), await ready("01B")];
+    expect(nextInLine([b, a], none)?.id).toBe("01A");
+    expect(nextInLine([b, a], { running: "01B", ahead: null })?.id).toBe("01B");
+    expect(nextInLine([b, a], { running: "01A", ahead: "01B" })?.id).toBe("01B");
+    expect(nextInLine([a, { ...start(), id: "01C" }], none)?.id).toBe("01C");
+    expect(nextInLine([{ ...a, paused: true }, b], none)?.id).toBe("01B");
+    expect(nextInLine([{ ...a, paused: true }], none)).toBeNull();
+    // A lesson that was begun is finished first.
+    const begun = await runJob(a, nextJob(a)!, model().services);
+    const now = { running: "01A", ahead: "01B" };
+    expect(nextInLine([begun, b], now)?.id).toBe("01A");
+  });
+  it("saved before pausing was known wait for the learner", () => {
+    const { paused: _, ...old } = start();
+    expect(readProject(JSON.stringify(old))?.paused).toBe(true);
+    expect(readProject(JSON.stringify(start()))?.paused).toBe(false);
+  });
+});
+
+describe("the chain of jobs", () => {
+  it("makes a valid roadmap, even when the app closes after every job", async () => {
+    const { services, asked } = model();
+    const p = await finish(start(), services);
+    expect(isFinished(p)).toBe(true);
+    const steps = plannedSteps(p);
+    expect(steps).toHaveLength(4);
+    expect(steps[1]!.needs).toEqual([steps[0]!.id]);
+    expect(blocksOf(p)).toContain("visual");
+    expect(blocksOf(p)).toContain("practice");
+    // Nothing was asked twice.
+    expect(asked.filter((a) => a === "step")).toHaveLength(4);
+    const content = await contentOf(p, "test");
+    expect(content && (await contentProblems(content))).toEqual([]);
+    expect(Object.values(p.written)[0]!.step.claims[0]!.status).toBe("supported");
+  });
+  it("waits for the learner before it writes", async () => {
+    const { services, asked } = model();
+    let p = start();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    expect(plannedSteps(p)).toHaveLength(4);
+    expect(asked).not.toContain("step");
+  });
+  it("writes the chosen step first", async () => {
+    const { services } = model();
+    let p = start();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    const third = plannedSteps(p)[2]!.id;
+    expect(nextJob({ ...p, approved: true, first: third })).toEqual({ kind: "write", step: third });
+  });
+  it("takes back a fact whose source does not support it", async () => {
+    const p = await finish(start(), model({ verdict: "does_not_support" }).services);
+    expect(Object.values(p.written)[0]!.step.claims[0]).toMatchObject({
+      status: "unsourced",
+      evidence: [],
+    });
+  });
+  it("removes a question when a second look finds another answer", async () => {
+    const p = await finish(start(), model({ numbers: [2] }).services);
+    expect(blocksOf(p)).not.toContain("practice");
+  });
+  it("removes a wrong order, and keeps a right one", async () => {
+    const order = {
+      kind: "order",
+      prompt: "What comes first?",
+      explanation: "Measure, then round, then store.",
+      items: ["Measure", "Round", "Store"],
+      hints: ["What do you need first?", "Rounding needs a value."],
+    };
+    const answers = { step: { ...step, practice: [order] } };
+    // The items are shown as Round, Measure, Store.
+    const right = await finish(start(), model({ ...answers, numbers: [2, 1, 3] }).services);
+    expect(blocksOf(right)).toContain("practice");
+    const wrong = await finish(start(), model({ ...answers, numbers: [1, 2, 3] }).services);
+    expect(blocksOf(wrong)).not.toContain("practice");
+  });
+  it("does not call a fact supported while something is missing", async () => {
+    const p = await finish(start(), model({ missing: "the size of the change" }).services);
+    expect(Object.values(p.written)[0]!.step.claims[0]!.status).toBe("partly_supported");
+  });
+  it("refuses a program that would draw the picture", async () => {
+    const code = { type: "code", language: "python", source: "import matplotlib.pyplot as plt" };
+    const p = await finish(
+      start(),
+      model({
+        step: { ...step, pictures: [{ card: 0, type: "code", shows: "The divider" }] },
+        drawing: { ...drawing, visual: code },
+      }).services,
+    );
+    expect(blocksOf(p)).not.toContain("visual");
+  });
+  it("draws music that can be played, and refuses notes without a key", async () => {
+    const withMusic = (abc: string) =>
+      model({
+        step: { ...step, pictures: [{ card: 0, type: "music", shows: "The scale" }] },
+        drawing: { ...drawing, visual: { type: "music", abc } },
+      }).services;
+    const good = await finish(start(), withMusic("X:1\nM:4/4\nL:1/4\nQ:1/4=90\nK:C\nC D E F |]"));
+    expect(blocksOf(good)).toContain("visual");
+    expect(blocksOf(await finish(start(), withMusic("C D E F")))).not.toContain("visual");
+  });
+  it("puts each picture behind its own words", async () => {
+    const pictures = [2, 0, 1].map((card) => ({ card, type: "formula", shows: "The ratio" }));
+    const p = await finish(start(), model({ step: { ...step, pictures } }).services);
+    expect(blocksOf(p).slice(0, 6)).toEqual(["text", "visual", "text", "visual", "text", "visual"]);
+  });
+  it("keeps the step when the drawing fails", async () => {
+    const p = await finish(start(), model({ drawing: { visual: { type: "plot" } } }).services);
+    expect(isFinished(p)).toBe(true);
+    expect(blocksOf(p)).not.toContain("visual");
+  });
+  it("sets a step aside after three bad answers, and can try again", async () => {
+    const { services, asked } = model({ step: { title: "no" } });
+    const p = await finish(start(), services);
+    expect(Object.keys(p.failed)).toHaveLength(4);
+    expect(asked.filter((a) => a === "step")).toHaveLength(12);
+    expect(nextJob(p)).toBeNull();
+    expect(await contentOf(p, "test")).toBeNull();
+    expect((await finish(tryAgain(p), model().services)).failed).toEqual({});
+  });
+  it("loses nothing when the model goes away in the middle", async () => {
+    const { services } = model();
+    const p = { ...(await finish(start(), services)), written: {} };
+    const gone = { ...services, ask: () => Promise.reject(new Error("connection closed")) };
+    await expect(runJob(p, nextJob(p)!, gone)).rejects.toThrow("connection closed");
+    expect(p.failed).toEqual({});
+  });
+  it("stops at a topic it must refuse", async () => {
+    const p = await finish(start(), model({ scope: { ...scope, risk: "refuse" } }).services);
+    expect(p.trouble?.kind).toBe("refused");
+    expect(p.scope).toBeNull();
+  });
+  it("says so when nothing can be looked up, and goes on only when told", async () => {
+    const { services } = model();
+    const offline = { ...services, fetcher: { fetchPage: () => Promise.reject(new Error("no")) } };
+    const p = await finish(start(), offline);
+    expect(p.trouble?.kind).toBe("offline");
+    expect(p.stages).toBeNull();
+    const without = await finish({ ...tryAgain(p), withoutSources: true }, offline);
+    expect(isFinished(without)).toBe(true);
+    const claims = Object.values(without.written).flatMap((w) => w.step.claims);
+    expect(claims.every((c) => c.status === "unsourced")).toBe(true);
+  });
+});
+
+it("a lesson about programming keeps each snippet next to its words", async () => {
+  const snippet = { language: "python", code: "print(1)", shows: "One line." };
+  const { services } = model({
+    scope: { ...scope, subject: "writing_code" },
+    step: {
+      ...step,
+      explanation: step.explanation.map((x) => ({ ...x, snippet })),
+      pictures: [{ card: 0, type: "code", shows: "The program" }],
+    },
+  });
+  const p = await finish(start(), services);
+  const { blocks } = Object.values(p.written)[0]!.step;
+  const code = blocks.filter((b) => b.type === "visual" && b.visual.type === "code");
+  expect(code).toHaveLength(step.explanation.length);
+  // The second look mends what is wrong and leaves the rest alone.
+  expect(
+    code.map((b) => b.type === "visual" && b.visual.type === "code" && b.visual.source),
+  ).toEqual(["print(2)", "print(1)"]);
+  for (const b of code) expect(blocks[blocks.indexOf(b) - 1]!.type).toBe("text");
+});
+
+it("a removed step hands its needs to the next one", async () => {
+  const { services } = model();
+  let p = start();
+  for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+  const [a, b, c] = plannedSteps(p);
+  const less = withoutStep(p, b!.id);
+  expect(plannedSteps(less).map((s) => s.id)).not.toContain(b!.id);
+  expect(plannedSteps(less).find((s) => s.id === c!.id)!.needs).toEqual([a!.id]);
+});
+
+it("wants the words of a question close together on a page", () => {
+  const filler = "Many other things are explained here at length, one after the other. ".repeat(30);
+  const near = `${filler}\nDuring bulk fermentation the dough rises, long before the baking begins. ${filler}`;
+  const apart = `Bulk goods are sold by weight. ${filler}\nCheese needs fermentation. ${filler}\nBaking powder.`;
+  expect(fits("Bulk fermentation baking", "Bread", near)).toBe(true);
+  expect(fits("Bulk fermentation baking", "Every word, print version", apart)).toBe(false);
+});
+
+it("sends a plan back that is in English when the learner reads French", async () => {
+  const french = (p: Project) => ({ ...p, request: { ...p.request, language: "fr" } });
+  const { services, asked } = model();
+  const p = await runJob(french(start()), { kind: "scope" }, services);
+  expect(p.trouble?.message).toContain("again in French");
+  expect(asked).toEqual(["scope", "scope", "scope"]);
+  // Somebody who learns English in French meets a lot of it.
+  const english = model({ scope: { ...scope, subject: "speaking_a_foreign_language" } });
+  expect((await runJob(french(start()), { kind: "scope" }, english.services)).trouble).toBeNull();
+});
+
+it("looks up the topic itself when the names of the model lead nowhere", async () => {
+  const asked: string[] = [];
+  const connector = {
+    id: "wikipedia" as const,
+    search: (query: string) => {
+      asked.push(query);
+      const found = { title: "Voltage divider", url: "https://en.wikipedia.org/wiki/Divider" };
+      return Promise.resolve(
+        query === "Voltage dividers"
+          ? [
+              {
+                ...found,
+                publisher: "Wikipedia",
+                licence: "CC BY-SA 4.0",
+                kind: "encyclopedia" as const,
+              },
+            ]
+          : [],
+      );
+    },
+  };
+  const services = { ...model().services, connectors: [connector] };
+  let p = start();
+  p = { ...p, request: { ...p.request, topic: "Voltage dividers" } };
+  p = await runJob(p, { kind: "scope" }, services);
+  for (const query of p.scope!.queries)
+    p = await runJob(p, { kind: "search", query } as Job, services);
+  expect(asked).toHaveLength(p.scope!.queries.length + 1);
+  expect(asked.at(-1)).toBe("Voltage dividers");
+  expect(Object.keys(p.pages)).toHaveLength(1);
+});

@@ -1,0 +1,20 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+minimumReleaseAgeExclude:
+  - "@shikijs/core@4.8.2"
+  - "@shikijs/engine-javascript@4.8.2"
+  - "@shikijs/engine-oniguruma@4.8.2"
+  - "@shikijs/langs@4.8.2"
+  - "@shikijs/primitive@4.8.2"
+  - "@shikijs/themes@4.8.2"
+  - "@shikijs/types@4.8.2"
+  - "@vitejs/plugin-react@6.4.0"
+  - shiki@4.8.2
+# Keeps package files in the pnpm store and only links here. Matters when the folder is synced.
+enableGlobalVirtualStore: true
+allowBuilds:
+  esbuild: true
+overrides:
+  # GHSA-pvqx-4ghw-x6gp and related. Remove when linkedom brings 4.1 or newer itself.
+  domutils: ^4.1.0

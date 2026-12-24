@@ -1,0 +1,569 @@
+import { z } from "zod";
+import {
+  Step,
+  evaluate,
+  newId,
+  parseExpression,
+  wordCount,
+  MAX_QUOTE_WORDS,
+  type Block,
+  type Claim,
+  type Drawable,
+  type Exercise,
+  type Id,
+  type Topic,
+} from "@mindroads/format";
+import { slidIntoEnglish } from "./own-language.ts";
+import { wordsOf } from "@mindroads/retrieval/passages";
+import { indexPage, matchQuote } from "@mindroads/retrieval/quote";
+
+/**
+ * What a model is asked to return for one step. It is flatter than Step: models never invent
+ * ids, sources or claim states, and never do sums. Code adds those.
+ */
+const text = (min: number, max: number) => z.string().min(min).max(max);
+const Fact = z.strictObject({
+  text: text(10, 240),
+  passage: z.int().min(0).max(20),
+  quote: z.string().max(260),
+});
+const prompt = text(10, 300);
+const hints = z.array(text(5, 200)).length(2);
+/** Comes before the answer in every kind: a model writes in this order, so it thinks first. */
+const explanation = text(10, 300);
+const Practice = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("choice"),
+    prompt,
+    options: z.array(text(1, 160)).min(2).max(5),
+    explanation,
+    correctOptions: z.array(z.int().min(1).max(5)).min(1).max(4),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("match"),
+    prompt,
+    explanation,
+    pairs: z
+      .array(z.strictObject({ left: text(1, 80), right: text(1, 120) }))
+      .min(3)
+      .max(5),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("fill"),
+    prompt,
+    explanation,
+    accepted: z.array(text(1, 60)).min(1).max(4),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("numeric"),
+    prompt,
+    explanation,
+    calculation: text(1, 120),
+    unit: z.string().max(20),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("order"),
+    prompt,
+    explanation,
+    items: z.array(text(1, 120)).min(3).max(6),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("do"),
+    prompt,
+    checklist: z.array(text(3, 160)).min(2).max(5),
+    success: text(5, 240),
+    explanation,
+    hints,
+  }),
+]);
+export const DRAWINGS = [
+  "concept_map",
+  "flow",
+  "mindmap",
+  "sequence",
+  "timeline",
+  "compare_table",
+  "code",
+  "formula",
+  "plot",
+  "keyboard",
+  "fretboard",
+  "music",
+] as const;
+
+/** More pictures cost the learner's time and the computer's. */
+const MAX_DRAWINGS = 3;
+/** What to draw. Card 0 is the picture of the whole step. */
+const Picture = z.strictObject({
+  card: z.int().min(0).max(6),
+  type: z.enum(DRAWINGS),
+  shows: text(5, 300),
+});
+
+/** Code that belongs to one idea. The language is text for a tree of folders and files. */
+const Snippet = z.strictObject({
+  language: text(1, 20),
+  code: z.string().max(2400),
+  shows: z.string().max(240),
+});
+
+export const StepDraft = z.strictObject({
+  title: text(3, 120),
+  warning: z.string().max(300),
+  inShort: z.array(text(5, 200)).min(2).max(4),
+  explanation: z
+    .array(
+      z.strictObject({
+        heading: text(3, 70),
+        text: text(20, 700),
+        snippet: Snippet.optional(),
+        facts: z.array(Fact).max(2),
+      }),
+    )
+    .min(2)
+    .max(6),
+  pictures: z.array(Picture).max(MAX_DRAWINGS),
+  example: z.strictObject({
+    problem: text(10, 300),
+    parts: z.array(text(5, 240)).min(2).max(5),
+  }),
+  practice: z.array(Practice).min(1).max(7),
+  explainBack: z.strictObject({
+    prompt: text(10, 300),
+    mustMention: z.array(text(2, 120)).min(2).max(4),
+  }),
+  readMore: z.array(z.strictObject({ passage: z.int().min(1).max(20), why: text(5, 200) })).max(2),
+});
+export type StepDraft = z.infer<typeof StepDraft>;
+
+export const jsonSchemaOf = (schema: z.ZodType) => {
+  const { $schema: _, ...rest } = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  return rest;
+};
+/** Lessons about programming show a snippet on every card, and the others get more pictures. */
+export const stepDraftJsonSchema = (withCode = false) => {
+  const part = StepDraft.shape.explanation.element;
+  const parts = (
+    withCode ? part.required({ snippet: true }) : part.omit({ snippet: true })
+  ).array();
+  return jsonSchemaOf(
+    StepDraft.extend({
+      explanation: parts.min(3).max(6),
+      pictures: withCode
+        ? StepDraft.shape.pictures.length(1)
+        : StepDraft.shape.pictures.length(MAX_DRAWINGS),
+      practice: StepDraft.shape.practice.min(5),
+    }),
+  );
+};
+
+/** A comment that says what code would do teaches nobody to write it. */
+const onlyRemarks = ({ language, code }: z.infer<typeof Snippet>) =>
+  language !== "text" &&
+  withoutFence(code)
+    .split("\n")
+    .every((x) => /^\s*(?:$|#(?!include|\[|!)|\/\/|--|\/?\*|<!--)/.test(x));
+/** One or two of them are left out later. If most are like that, the writer has to try again. */
+const fewLines = (draft: StepDraft) => {
+  const given = draft.explanation.flatMap((x) => (x.snippet?.code.trim() ? [x.snippet] : []));
+  return given.filter(onlyRemarks).length * 2 > given.length
+    ? ["most snippets have only comments. Write the real lines that do it"]
+    : [];
+};
+
+/** A learner wants to see the idea at once. Longer texts go back to the writer. */
+export const MAX_WORDS = 75;
+const tooLong = (draft: StepDraft) =>
+  draft.explanation.flatMap(({ text }, i) => {
+    const words = wordCount(text);
+    return words > MAX_WORDS
+      ? [`explanation.${i}.text has ${words} words. Write at most 50, and leave the rest out`]
+      : [];
+  });
+
+export interface Passage {
+  sourceId: Id;
+  title: string;
+  text: string;
+}
+
+export interface QuoteReport {
+  claim: string;
+  passage: number;
+  quote: string;
+  result: "exact" | "close" | "not_found" | "too_long" | "no_such_passage" | "none_given";
+}
+
+export type BuildResult =
+  | {
+      ok: true;
+      step: Step;
+      quotes: QuoteReport[];
+      /** Tasks that could not be used, with the reason. */
+      dropped: string[];
+      /** What to draw, the picture of the whole step first. */
+      drawings: { type: Drawable; shows: string; after: Id }[];
+    }
+  | { ok: false; errors: string[] };
+
+export const describeIssues = (error: z.ZodError) =>
+  error.issues.map((i) => `${i.path.join(".") || "answer"}: ${i.message}`);
+
+/**
+ * Models write \theta with one backslash, and then JSON reads \t as a tab. Inside a formula such
+ * a character can only be the start of a command.
+ */
+const withFormulas = (key: string, value: unknown): unknown => {
+  // A tab in code is a tab, and a dollar sign is no formula.
+  if (typeof value !== "string" || key === "code") return value;
+  const mend = (formula: string) =>
+    formula
+      .replace(/\t(?=[a-z])/g, "\\t")
+      .replace(/\f(?=[a-z])/g, "\\f")
+      .replace(/[\b](?=[a-z])/g, "\\b")
+      .replace(/\r(?=[a-z])/g, "\\r")
+      .replace(/\n(?=(?:u|eq|abla|otin)(?![a-z]))/g, "\\n");
+  return key === "tex" ? mend(value) : value.replace(/\$[^$]+\$/g, mend);
+};
+
+/** Models love long dashes and the interface does not (hard rule 11). Ranges keep a hyphen. */
+export const withoutLongDashes = (value: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(value, withFormulas)
+      .replace(/(?<=\d)\s?[\u2013\u2014]\s?(?=\d)/g, "-")
+      .replace(/\s*[\u2013\u2014]\s*/g, ", "),
+  );
+
+/** Small models sometimes get stuck and write the same words until the space is full. */
+export const stuckText = (value: unknown, key = ""): string | null => {
+  // Code is full of indents, lines and long names. Only the same words again and again count.
+  if (typeof value === "string" && key === "code")
+    return /(.{12,80}?)\1{4,}/su.test(value.replace(/[^\p{L}\p{N}]+/gu, " ")) ? value : null;
+  if (typeof value === "string") {
+    if (
+      /[^\s/.:]{45,}/u.test(
+        value.replace(
+          /\p{Script=Han}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Thai}/gu,
+          " ",
+        ),
+      )
+    )
+      return value;
+    return /(.{8,80}?)\1{3,}/su.test(value) ? value : null;
+  }
+  if (typeof value !== "object" || value === null) return null;
+  for (const [name, inner] of Object.entries(value)) {
+    const found = stuckText(inner, name);
+    if (found !== null) return found;
+  }
+  return null;
+};
+
+/** The learner never sees the passages, so a remark about them means nothing to anybody. */
+const withoutNotes = (text: string) =>
+  text.replace(/\s*[([]\s*passages?\s+\d+[^()[\]]*(?:\([^()]*\)[^()[\]]*)*[)\]]/gi, "").trim();
+
+/** The fact must be something the part itself says. Otherwise its source proves nothing here. */
+const saidIn = (fact: string, part: string) => {
+  const words = wordsOf(fact).filter((w) => w.length > 3 || /\P{Script=Latin}/u.test(w));
+  const said = new Set(wordsOf(part));
+  return words.filter((w) => said.has(w)).length >= words.length * 0.5;
+};
+
+const roundTo = (value: number, digits: number) => Number(value.toPrecision(digits));
+/** Models miscount. A picture stands behind the card that speaks about what it shows. */
+const cardFor = (draft: StepDraft, { card, shows }: z.infer<typeof Picture>): number => {
+  if (card === 0) return 0;
+  const drawn = new Set(wordsOf(shows).filter((w) => w.length > 3));
+  // The heading says best what a card is about.
+  const score = ({ heading, text }: StepDraft["explanation"][number]) =>
+    [...drawn].filter((w) => wordsOf(text).includes(w)).length +
+    3 * wordsOf(heading).filter((w) => drawn.has(w)).length;
+  const scores = draft.explanation.map(score);
+  const best = Math.max(...scores);
+  return best === 0 || scores[card - 1] === best ? card : scores.indexOf(best) + 1;
+};
+
+/** Same input, same order, and never the order it came in. */
+const mixed = (count: number): number[] => {
+  const order = Array.from({ length: count }, (_, i) => (i * 2 + 1) % (count | 1));
+  const valid = order.map((x) => x % count);
+  return new Set(valid).size === count && valid.some((x, i) => x !== i)
+    ? valid
+    : Array.from({ length: count }, (_, i) => count - 1 - i);
+};
+
+/** "A) ..., B) ...": the interface already numbers the options. Only when every one has its label. */
+const withoutLabels = (options: string[]): string[] => {
+  const label = (i: number) => new RegExp(`^\\(?(?:${"abcde"[i]}|${i + 1})[).:]\\s+(?=\\S)`, "i");
+  return options.every((o, i) => label(i).test(o))
+    ? options.map((o, i) => o.replace(label(i), ""))
+    : options;
+};
+
+/** Models like to say behind an option why it is right. That gives the answer away. */
+const withoutReasons = (options: string[]): string[] => {
+  const short = options.map((o) => o.replace(/\s*\([^()]{20,}\)\s*$/, "").trim());
+  return new Set(short).size === options.length && short.every(Boolean) ? short : options;
+};
+
+/** Models like to wrap code in a fence. */
+export const withoutFence = (code: string) =>
+  code
+    .replace(/^\s*```[^\n]*\n/, "")
+    .replace(/\n?```\s*$/, "")
+    .trimEnd();
+
+const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
+  const source = withoutFence(s?.code ?? "");
+  if (!s || !source.trim() || onlyRemarks(s)) return [];
+  const language = s.language.toLowerCase().trim();
+  const visual = {
+    type: "code" as const,
+    language: /^[a-z0-9+#-]{1,20}$/.test(language) ? language : "text",
+    source,
+  };
+  const caption = s.shows.trim();
+  return [{ id: newId(), type: "visual", visual, caption, altText: caption || visual.language }];
+};
+
+const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
+  const common = {
+    prompt: p.prompt,
+    hints: p.hints,
+    explanation: p.explanation,
+  };
+  switch (p.kind) {
+    case "choice":
+      if (p.correctOptions.some((n) => n > p.options.length))
+        throw new Error("a correct option does not exist");
+      if (new Set(p.correctOptions).size === p.options.length)
+        throw new Error("every option is right");
+      return {
+        ...common,
+        kind: "choice",
+        data: { options: withoutReasons(withoutLabels(p.options)) },
+        answer: { correct: [...new Set(p.correctOptions)].sort((a, b) => a - b).map((n) => n - 1) },
+      };
+    case "match": {
+      const lefts = p.pairs.map((x) => x.left.trim());
+      const rights = p.pairs.map((x) => x.right.trim());
+      if (new Set(lefts).size < lefts.length || new Set(rights).size < rights.length)
+        throw new Error("two pairs share a side, so more than one answer is right");
+      const order = mixed(rights.length);
+      return {
+        ...common,
+        kind: "match",
+        data: { left: lefts, right: order.map((from) => rights[from]!) },
+        answer: { pairs: lefts.map((_, i) => [i, order.indexOf(i)]) },
+      };
+    }
+    case "fill": {
+      if (!/_{3,}/.test(p.prompt)) throw new Error("there is no gap to fill");
+      const longest = Math.max(...p.accepted.map((a) => wordCount(a)));
+      if (longest > 5) throw new Error("the answer is too long to compare");
+      return {
+        ...common,
+        kind: "short_answer",
+        data: { maxWords: Math.max(1, longest) },
+        answer: { accepted: p.accepted },
+      };
+    }
+    case "numeric": {
+      // What models write when the answer is not a number at all.
+      if (/^\s*0?\s*$/.test(p.calculation)) throw new Error("the answer is not a number");
+      // Compute, do not trust (SPEC 7.4 step 5).
+      const value = evaluate(parseExpression(p.calculation), {});
+      if (!Number.isFinite(value)) throw new Error("the calculation has no result");
+      const answer = roundTo(value, 4);
+      return {
+        ...common,
+        // The model may have written a wrong result in its explanation. Ours comes first.
+        explanation: `$${answer}$${p.unit ? ` ${p.unit}` : ""}. ${p.explanation}`,
+        kind: "numeric",
+        data: { unit: p.unit },
+        answer: { value: answer, tolerance: Math.abs(roundTo(value * 0.02, 2)) },
+      };
+    }
+    case "order": {
+      const order = mixed(p.items.length);
+      const items = order.map((from) => p.items[from]!);
+      return {
+        ...common,
+        kind: "order",
+        data: { items },
+        answer: { order: p.items.map((_, i) => order.indexOf(i)) },
+      };
+    }
+    case "do":
+      return {
+        ...common,
+        kind: "do_it_offline",
+        data: { checklist: p.checklist },
+        answer: { successLooksLike: p.success },
+      };
+  }
+};
+
+export interface StepFrame {
+  id?: Id;
+  title?: string;
+  topics?: Topic[];
+  /** For languages, where models count coffees when they are asked for a number. */
+  noNumbers?: boolean;
+  /** BCP 47 tag. Left out where the lesson may be full of English, because it teaches it. */
+  language?: string;
+  /** Sends a lesson back that names nothing to check, although there is something to check it with. */
+  wantsFacts?: boolean;
+}
+
+/**
+ * Turns an untrusted draft into a Step. A quote that is not in the passage is dropped and its
+ * claim becomes "unsourced". A found quote only proves that the words exist, not that they
+ * support the claim, so the claim stays at "partly_supported" until the judge has read both.
+ */
+export const buildStep = (
+  input: unknown,
+  goal: string,
+  minutes: number,
+  passages: Passage[],
+  frame: StepFrame = {},
+): BuildResult => {
+  const parsed = StepDraft.safeParse(withoutLongDashes(input));
+  if (!parsed.success) return { ok: false, errors: describeIssues(parsed.error) };
+  const draft = parsed.data;
+  const stuck = stuckText(draft);
+  if (stuck !== null)
+    return { ok: false, errors: [`this text repeats itself: ${stuck.slice(0, 60)}`] };
+  const poor = [
+    ...slidIntoEnglish(frame.language ?? "en", [
+      ...draft.inShort,
+      ...draft.explanation.map((x) => x.text),
+    ]),
+    ...(frame.wantsFacts && passages.length && !draft.explanation.some((x) => x.facts.length)
+      ? ["there are no facts. Give 1 or 2 for every card that states something a passage proves"]
+      : []),
+    ...tooLong(draft),
+    ...fewLines(draft),
+  ];
+  if (poor.length) return { ok: false, errors: poor };
+
+  const quotes: QuoteReport[] = [];
+  const indexes = passages.map((p) => indexPage(p.text));
+  const claims: Claim[] = [];
+  const claimOf = (c: z.infer<typeof Fact>): Claim => {
+    const report = (result: QuoteReport["result"]) =>
+      quotes.push({ claim: c.text, passage: c.passage, quote: c.quote, result });
+    const passage = passages[c.passage - 1];
+    const index = indexes[c.passage - 1];
+    if (c.passage === 0 || c.quote.trim() === "") report("none_given");
+    else if (!passage || !index) report("no_such_passage");
+    else if (wordCount(c.quote) > MAX_QUOTE_WORDS) report("too_long");
+    else {
+      const match = matchQuote(c.quote, index);
+      report(match?.matched ?? "not_found");
+      if (match)
+        return {
+          id: newId(),
+          text: c.text,
+          status: "partly_supported",
+          // The page's own words, not the model's.
+          evidence: [{ sourceId: passage.sourceId, quote: match.found, matched: match.matched }],
+        };
+    }
+    return { id: newId(), text: c.text, status: "unsourced", evidence: [] };
+  };
+
+  // One task that cannot be used must not cost a whole lesson.
+  const dropped: string[] = [];
+  const exercises = draft.practice.flatMap((p, i) => {
+    try {
+      if (p.kind === "numeric" && frame.noNumbers)
+        throw new Error("a number says nothing about this subject");
+      return [exerciseOf(p)];
+    } catch (error) {
+      dropped.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
+  });
+  const summary = newId();
+  const cards = draft.explanation.map(() => newId());
+  // First what there is to learn, then what tests it.
+  const blocks: Block[] = [
+    ...(draft.warning.trim()
+      ? [{ id: newId(), type: "warning" as const, body: draft.warning }]
+      : []),
+    {
+      id: summary,
+      type: "text",
+      // A list and nothing else: the reader shows it as the summary.
+      body: draft.inShort.map((x) => `- ${withoutNotes(x).replace(/^[-*\s]+/, "")}`).join("\n"),
+    },
+    ...draft.explanation.flatMap((part, i): Block[] => {
+      const own = part.facts
+        // "Mistake: mixing up two types" names a mistake. There is nothing in it to prove.
+        .filter((f) => !/^\s*\p{L}+\s*:/u.test(f.text) && saidIn(f.text, part.text))
+        .map(claimOf);
+      claims.push(...own);
+      const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
+      return [
+        {
+          id: cards[i]!,
+          type: "text",
+          body: `**${part.heading.replaceAll("*", "")}**\n\n${withoutNotes(part.text)}${marks && ` ${marks}`}`,
+        },
+        ...snippetOf(part.snippet),
+      ];
+    }),
+    {
+      id: newId(),
+      type: "worked_example",
+      problem: draft.example.problem,
+      parts: draft.example.parts.map((x) => ({ text: x, hidden: false })),
+    },
+    ...draft.readMore.flatMap((r, i, all): Block[] => {
+      const id = passages[r.passage - 1]?.sourceId;
+      const first = all.findIndex((x) => passages[x.passage - 1]?.sourceId === id) === i;
+      return id && first
+        ? [
+            {
+              id: newId(),
+              type: "resource",
+              sourceId: id,
+              why: r.why.replace(/^This passage\b/, "This page"),
+            },
+          ]
+        : [];
+    }),
+    ...exercises.map((exercise): Block => ({ id: newId(), type: "practice", exercise })),
+    { id: newId(), type: "explain_back", ...draft.explainBack },
+  ];
+  const step = Step.safeParse({
+    id: frame.id ?? newId(),
+    title: frame.title ?? draft.title,
+    goal,
+    minutes,
+    ...(frame.topics?.length ? { topics: frame.topics } : {}),
+    blocks,
+    claims,
+  });
+  return step.success
+    ? {
+        ok: true,
+        step: step.data,
+        quotes,
+        dropped,
+        // From top to bottom, and never two behind the same card.
+        drawings: draft.pictures
+          .map((x) => ({ ...x, card: cardFor(draft, x) }))
+          .filter((x, i, all) => all.findIndex((y) => y.card === x.card) === i)
+          .sort((x, y) => x.card - y.card)
+          .map(({ card, type, shows }) => ({ type, shows, after: cards[card - 1] ?? summary })),
+      }
+    : { ok: false, errors: describeIssues(step.error) };
+};

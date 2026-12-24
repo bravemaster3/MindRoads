@@ -1,0 +1,80 @@
+import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
+import type {
+  DocumentStore,
+  JobClock,
+  ModelLibrary,
+  ModelProcess,
+  PageFetcher,
+} from "@mindroads/host";
+import type { Computer } from "./generated/Computer.ts";
+import type { InstallProgress } from "./generated/InstallProgress.ts";
+import type { JobTick } from "./generated/JobTick.ts";
+import type { ModelReady } from "./generated/ModelReady.ts";
+import type { PageAnswer } from "./generated/PageAnswer.ts";
+
+/** The only file that talks to Tauri. */
+export const inDesktopApp = isTauri();
+
+const channel = <T>(onMessage: (message: T) => void) => {
+  const c = new Channel<T>();
+  c.onmessage = onMessage;
+  return c;
+};
+
+export const model: ModelProcess = {
+  list: () => invoke<string[]>("model_list"),
+  start: ({ model: name, contextTokens }) =>
+    invoke<ModelReady>("model_start", { model: name, contextTokens }),
+  chat: async (body, onEvent) => {
+    let failure: Error | undefined;
+    await invoke("model_chat", {
+      body,
+      onEvent: channel<string>((event) => {
+        try {
+          onEvent(event);
+        } catch (error) {
+          failure ??= error instanceof Error ? error : new Error(String(error));
+        }
+      }),
+    });
+    if (failure) throw failure;
+  },
+  stop: () => invoke("model_stop"),
+};
+
+export const modelLibrary: ModelLibrary = {
+  scan: () => invoke<Computer>("computer_scan"),
+  install: (id, onProgress) =>
+    invoke("model_install", { id, onProgress: channel<InstallProgress>(onProgress) }),
+  stopInstall: () => invoke("model_install_stop"),
+  remove: (id) => invoke("model_remove", { id }),
+};
+
+export const jobClock: JobClock = {
+  run: ({ everyMs, ticks }, onTick) =>
+    invoke("job_ticks", { everyMs, ticks, onTick: channel<JobTick>(onTick) }),
+};
+
+export const documents: DocumentStore = {
+  list: (kind) => invoke<string[]>("store_list", { kind }),
+  put: (kind, id, value) => invoke("store_put", { kind, id, value }),
+  remove: (kind, id) => invoke("store_remove", { kind, id }),
+};
+
+/** A link to the outside opens in the browser of the learner, never in the app itself. */
+export const openLinksOutside = () => {
+  if (!inDesktopApp) return;
+  document.addEventListener("click", (e) => {
+    const link = e.target instanceof Element ? e.target.closest("a[target=_blank]") : null;
+    if (!(link instanceof HTMLAnchorElement)) return;
+    e.preventDefault();
+    void invoke("open_link", { url: link.href });
+  });
+};
+
+export const pageFetcher: PageFetcher = {
+  fetchPage: async (url) => ({
+    ...(await invoke<PageAnswer>("fetch_page", { url })),
+    fetchedAt: new Date().toISOString(),
+  }),
+};
