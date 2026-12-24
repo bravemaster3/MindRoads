@@ -34,7 +34,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
       />
     );
   if (project && more) return <ProjectPage key={project.id} project={project} />;
-  if (content) return <RoadmapPage content={content} own={project !== undefined} />;
+  if (content) return <RoadmapPage content={content} project={project} />;
   if (inDesktopApp && hash.startsWith("#/new"))
     return <NewPage topic={decode(hash.slice("#/new/".length))} />;
   if (inDesktopApp && hash === "#/models") return <ModelsPage />;

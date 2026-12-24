@@ -1,8 +1,24 @@
 import { VideoCard, videoIdOf } from "./video.tsx";
-import type { Block, Claim, Exercise, Id, Source, Step } from "@mindroads/format";
+import {
+  isAccepted,
+  type Block,
+  type Claim,
+  type Exercise,
+  type Id,
+  type Source,
+  type Step,
+} from "@mindroads/format";
 import "./renderers.css";
 import { Button, Notice } from "@mindroads/ui";
-import { useCallback, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { VisualView } from "./index.tsx";
 import { Claims, RichText, InlineText } from "./inline.tsx";
 import type { Say } from "./labels.ts";
@@ -69,77 +85,285 @@ const Items = ({ items, ordered = false }: { items: readonly string[]; ordered?:
   );
 };
 
-/** Marks a choice or a number. The other kinds are compared by the learner. */
-export const isRight = (e: Exercise, given: readonly number[]): boolean =>
-  e.kind === "choice"
-    ? given.length === new Set(e.answer.correct).size &&
-      given.every((i) => e.answer.correct.includes(i))
-    : e.kind === "numeric" &&
-      given.length === 1 &&
-      // A little room for rounding, so 0.1 + 0.2 counts as 0.3.
-      Math.abs(given[0]! - e.answer.value) <= e.answer.tolerance + 1e-9 * Math.abs(e.answer.value);
+/** Labels are offered in the order of the alphabet, which gives nothing away. */
+const labelsOf = (e: Extract<Exercise, { kind: "label_visual" }>) =>
+  [...e.answer.labels].sort((a, b) => a.localeCompare(b));
 
-const Attempt = ({
-  exercise: e,
+/**
+ * Marks an answer. "given" holds the chosen options, the items in their order, the partner of
+ * every item on the left, or the number.
+ */
+export const isRight = (e: Exercise, given: readonly number[], words = ""): boolean => {
+  switch (e.kind) {
+    case "choice":
+      return (
+        given.length === new Set(e.answer.correct).size &&
+        given.every((i) => e.answer.correct.includes(i))
+      );
+    case "numeric":
+      return (
+        given.length === 1 &&
+        // A little room for rounding, so 0.1 + 0.2 counts as 0.3.
+        Math.abs(given[0]! - e.answer.value) <= e.answer.tolerance + 1e-9 * Math.abs(e.answer.value)
+      );
+    case "short_answer":
+      return isAccepted(e.answer.accepted, words);
+    case "order":
+      // Two items may have the same words.
+      return (
+        given.length === e.data.items.length &&
+        given.every((at, i) => e.data.items[at] === e.data.items[e.answer.order[i]!])
+      );
+    case "match":
+      return (
+        given.length === e.data.left.length &&
+        given.every((r, l) => e.answer.pairs.some(([x, y]) => x === l && y === r))
+      );
+    case "label_visual": {
+      const labels = labelsOf(e);
+      return (
+        given.length === e.data.slots.length &&
+        given.every((at, i) => labels[at] === e.answer.labels[i])
+      );
+    }
+    case "do_it_offline":
+      return false;
+  }
+};
+
+const LETTERS = "ABCDEFGHIJKL";
+
+/** Press the items one after the other. Pressing again takes one back. */
+const Ordering = ({
+  items,
+  picked,
+  onPick,
+}: {
+  items: readonly string[];
+  picked: readonly number[];
+  onPick: (picked: readonly number[]) => void;
+}) => (
+  <div className="mr-options">
+    {items.map((item, i) => {
+      const at = picked.indexOf(i);
+      return (
+        <button
+          key={i}
+          type="button"
+          aria-pressed={at >= 0}
+          onClick={() => onPick(at >= 0 ? picked.filter((x) => x !== i) : [...picked, i])}
+        >
+          <b className="mr-badge">{at >= 0 ? at + 1 : ""}</b>
+          <span>
+            <InlineText text={item} />
+          </span>
+        </button>
+      );
+    })}
+  </div>
+);
+
+/** Choose one on the left, then its partner. The next one on the left is then chosen by itself. */
+const Pairing = ({
+  left,
+  right,
+  picked,
+  onPick,
   say,
 }: {
-  exercise: Extract<Exercise, { kind: "choice" | "numeric" }>;
+  left: readonly string[];
+  right: readonly string[];
+  /** The partner of each item on the left, or -1. */
+  picked: readonly number[];
+  onPick: (picked: readonly number[]) => void;
   say: Say;
 }) => {
+  const [chosen, setChosen] = useState(0);
+  const all = left.map((_, i) => picked[i] ?? -1);
+  return (
+    <div className="mr-pairs">
+      <div className="mr-options" role="group" aria-label={say("block.left")}>
+        {left.map((item, i) => (
+          <button key={i} type="button" aria-pressed={i === chosen} onClick={() => setChosen(i)}>
+            <span>
+              <InlineText text={item} />
+            </span>
+            <b className="mr-badge">{all[i]! >= 0 ? LETTERS[all[i]!] : ""}</b>
+          </button>
+        ))}
+      </div>
+      <div className="mr-options" role="group" aria-label={say("block.partners")}>
+        {right.map((item, r) => (
+          <button
+            key={r}
+            type="button"
+            data-used={all.includes(r) || undefined}
+            onClick={() => {
+              const next = all.with(chosen, r);
+              onPick(next);
+              const open = next.indexOf(-1);
+              if (open >= 0) setChosen(open);
+            }}
+          >
+            <b className="mr-badge">{LETTERS[r]}</b>
+            <span>
+              <InlineText text={item} />
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const Written = ({
+  value,
+  unit,
+  say,
+  onChange,
+}: {
+  value: string;
+  /** Null when words are asked for and not a number. */
+  unit: string | null;
+  say: Say;
+  onChange: (value: string) => void;
+}) => (
+  <label className="mr-number">
+    <span>{say("block.yourAnswer")}</span>
+    <span>
+      <input
+        {...(unit === null ? { "data-words": true, spellCheck: false } : { inputMode: "decimal" })}
+        autoComplete="off"
+        autoCapitalize="off"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {unit}
+    </span>
+  </label>
+);
+
+type Marked = Exclude<Exercise, { kind: "do_it_offline" }>;
+const Attempt = ({
+  id,
+  exercise: e,
+  look,
+  onAnswer,
+}: {
+  id: Id;
+  exercise: Marked;
+  look: StepLook;
+  onAnswer?: OnAnswer | undefined;
+}) => {
+  const { say } = look;
   const name = useId();
   const [picked, setPicked] = useState<readonly number[]>([]);
   const [words, setWords] = useState("");
   const [result, setResult] = useState<boolean | null>(null);
+  const change = (next: readonly number[]) => {
+    setResult(null);
+    setPicked(next);
+  };
+  const write = (next: string) => {
+    setResult(null);
+    setWords(next);
+  };
   const one = e.kind === "choice" && e.answer.correct.length === 1;
   const number = Number(words.trim().replace(",", "."));
   const given =
-    e.kind === "choice" ? picked : words.trim() && !Number.isNaN(number) ? [number] : [];
+    e.kind !== "numeric" ? picked : words.trim() && !Number.isNaN(number) ? [number] : [];
+  const complete = (): boolean => {
+    switch (e.kind) {
+      case "short_answer":
+        return words.trim() !== "";
+      case "order":
+        return given.length === e.data.items.length;
+      case "match":
+      case "label_visual":
+        return given.length > 0 && !given.includes(-1);
+      default:
+        return given.length > 0;
+    }
+  };
+  const field = () => {
+    switch (e.kind) {
+      case "choice":
+        return (
+          <div className="mr-options" role={one ? "radiogroup" : "group"} aria-label={e.prompt}>
+            {e.data.options.map((option, i) => (
+              <label
+                key={i}
+                data-result={result !== null && picked.includes(i) ? result : undefined}
+              >
+                <input
+                  type={one ? "radio" : "checkbox"}
+                  name={name}
+                  checked={picked.includes(i)}
+                  onChange={() =>
+                    change(
+                      one
+                        ? [i]
+                        : picked.includes(i)
+                          ? picked.filter((x) => x !== i)
+                          : [...picked, i],
+                    )
+                  }
+                />
+                <span>
+                  <InlineText text={option} />
+                </span>
+              </label>
+            ))}
+          </div>
+        );
+      case "numeric":
+        return <Written value={words} unit={e.data.unit} say={say} onChange={write} />;
+      case "short_answer":
+        return (
+          <>
+            <p className="mr-kind">{say("block.maxWords", { count: e.data.maxWords })}</p>
+            <Written value={words} unit={null} say={say} onChange={write} />
+          </>
+        );
+      case "order":
+        return <Ordering items={e.data.items} picked={picked} onPick={change} />;
+      case "match":
+        return (
+          <Pairing
+            left={e.data.left}
+            right={e.data.right}
+            picked={picked}
+            onPick={change}
+            say={say}
+          />
+        );
+      case "label_visual":
+        return (
+          <>
+            <VisualFigure id={id} visual={e.data.visual} altText={e.prompt} look={look} />
+            <Pairing
+              left={e.data.slots}
+              right={labelsOf(e)}
+              picked={picked}
+              onPick={change}
+              say={say}
+            />
+          </>
+        );
+    }
+  };
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (given.length) setResult(isRight(e, given));
+        if (!complete()) return;
+        const right = isRight(e, given, words);
+        setResult(right);
+        onAnswer?.(right);
       }}
     >
-      {e.kind === "choice" ? (
-        <div className="mr-options" role={one ? "radiogroup" : "group"} aria-label={e.prompt}>
-          {e.data.options.map((option, i) => (
-            <label key={i} data-result={result !== null && picked.includes(i) ? result : undefined}>
-              <input
-                type={one ? "radio" : "checkbox"}
-                name={name}
-                checked={picked.includes(i)}
-                onChange={() => {
-                  setResult(null);
-                  setPicked((now) =>
-                    one ? [i] : now.includes(i) ? now.filter((x) => x !== i) : [...now, i],
-                  );
-                }}
-              />
-              <span>
-                <InlineText text={option} />
-              </span>
-            </label>
-          ))}
-        </div>
-      ) : (
-        <label className="mr-number">
-          <span>{say("block.yourAnswer")}</span>
-          <span>
-            <input
-              inputMode="decimal"
-              autoComplete="off"
-              value={words}
-              onChange={(event) => {
-                setResult(null);
-                setWords(event.currentTarget.value);
-              }}
-            />
-            {e.data.unit}
-          </span>
-        </label>
-      )}
-      <Button type="submit" kind="primary" disabled={given.length === 0}>
+      {field()}
+      <Button type="submit" kind="primary" disabled={!complete()}>
         {say("block.check")}
       </Button>
       <div aria-live="polite" className="mr-result">
@@ -154,33 +378,30 @@ const Attempt = ({
   );
 };
 
-const Question = ({ id, exercise: e, look }: { id: Id; exercise: Exercise; look: StepLook }) => {
-  const { say } = look;
-  switch (e.kind) {
-    case "choice":
-    case "numeric":
-      return <Attempt exercise={e} say={say} />;
-    case "short_answer":
-      return <p>{say("block.maxWords", { count: e.data.maxWords })}</p>;
-    case "order":
-      return <Items items={e.data.items} />;
-    case "match":
-      return (
-        <div className="mr-pairs">
-          <Items items={e.data.left} />
-          <Items items={e.data.right} />
-        </div>
-      );
-    case "label_visual":
-      return (
-        <>
-          <VisualFigure id={id} visual={e.data.visual} altText={e.prompt} look={look} />
-          <Items items={e.data.slots} />
-        </>
-      );
-    case "do_it_offline":
-      return <Items items={e.data.checklist} />;
-  }
+/** Called for every answer. The first one counts, but learners may correct their own mark. */
+type OnAnswer = (right: boolean, own?: boolean) => void;
+
+/** What a program cannot mark, the learner compares and marks. */
+const SelfMark = ({ say, onAnswer }: { say: Say; onAnswer?: OnAnswer | undefined }) => {
+  const [mark, setMark] = useState<boolean | null>(null);
+  if (!onAnswer) return null;
+  return (
+    <div className="mr-selfmark" role="group" aria-label={say("block.howWasIt")}>
+      <span>{say("block.howWasIt")}</span>
+      {[true, false].map((right) => (
+        <Button
+          key={String(right)}
+          aria-pressed={mark === right}
+          onClick={() => {
+            setMark(right);
+            onAnswer(right, true);
+          }}
+        >
+          {say(right ? "block.hadIt" : "block.hadNot")}
+        </Button>
+      ))}
+    </div>
+  );
 };
 
 const Answer = ({ exercise: e, look: { say, locale } }: { exercise: Exercise; look: StepLook }) => {
@@ -226,7 +447,17 @@ const Answer = ({ exercise: e, look: { say, locale } }: { exercise: Exercise; lo
   }
 };
 
-const Practice = ({ id, exercise, look }: { id: Id; exercise: Exercise; look: StepLook }) => {
+const Practice = ({
+  id,
+  exercise,
+  look,
+  onAnswer,
+}: {
+  id: Id;
+  exercise: Exercise;
+  look: StepLook;
+  onAnswer?: OnAnswer | undefined;
+}) => {
   const { say } = look;
   // Each hint sits inside the one before, so the strong ones cannot be opened first.
   const hints = exercise.hints.reduceRight<ReactNode>(
@@ -249,12 +480,17 @@ const Practice = ({ id, exercise, look }: { id: Id; exercise: Exercise; look: St
         )}
       </p>
       <RichText text={exercise.prompt} />
-      <Question id={id} exercise={exercise} look={look} />
+      {exercise.kind === "do_it_offline" ? (
+        <Items items={exercise.data.checklist} />
+      ) : (
+        <Attempt id={id} exercise={exercise} look={look} onAnswer={onAnswer} />
+      )}
       {hints}
       <Reveal label={say("block.showAnswer")}>
         <Answer exercise={exercise} look={look} />
         <RichText text={exercise.explanation} />
       </Reveal>
+      {exercise.kind === "do_it_offline" && <SelfMark say={say} onAnswer={onAnswer} />}
     </>
   );
 };
@@ -266,19 +502,57 @@ const SourceLink = ({ source }: { source: Source | undefined }) =>
     </a>
   );
 
+const QUESTIONS: readonly Block["type"][] = ["predict", "practice", "explain_back", "project"];
+/** What a learner does, and not what they learn from. It comes after the lesson. */
+export const isQuestion = (b: Block) => QUESTIONS.includes(b.type);
+/** A list and nothing else is the summary of the step. */
+const isSummary = (b: Block) => b.type === "text" && /^(?:[-*] [^\n]+(?:\n|$)){2,}$/.test(b.body);
+
+/** A first line in bold, alone in its paragraph, is the heading of the card. */
+const headed = (body: string): { heading: string; rest: string } => {
+  const [, heading = "", rest = body] = /^\*\*([^*\n]+)\*\*\n\n([\s\S]+)$/.exec(body) ?? [];
+  return { heading, rest };
+};
+
+/** A picture or a snippet stands next to the words before it. */
+const cardsOf = (blocks: readonly Block[]): Block[][] =>
+  blocks.reduce<Block[][]>((cards, b) => {
+    const last = cards.at(-1);
+    if (b.type === "visual" && last?.[0]?.type === "text") last.push(b);
+    else cards.push([b]);
+    return cards;
+  }, []);
+
 export const BlockView = ({
   block: b,
   sources,
   look,
+  onAnswer,
 }: {
   block: Block;
   sources: Readonly<Record<Id, Source>>;
   look: StepLook;
+  onAnswer?: OnAnswer | undefined;
 }) => {
   const { say } = look;
   switch (b.type) {
-    case "text":
-      return <RichText text={b.body} />;
+    case "text": {
+      const { heading, rest } = headed(b.body);
+      return (
+        <>
+          {isSummary(b) ? (
+            <h2>{say("block.short")}</h2>
+          ) : (
+            heading && (
+              <h2>
+                <InlineText text={heading} />
+              </h2>
+            )
+          )}
+          <RichText text={rest} />
+        </>
+      );
+    }
     case "predict":
       return (
         <>
@@ -287,6 +561,7 @@ export const BlockView = ({
           <Reveal label={say("block.showAnswer")}>
             <RichText text={b.reveal} />
           </Reveal>
+          <SelfMark say={say} onAnswer={onAnswer} />
         </>
       );
     case "worked_example":
@@ -297,13 +572,7 @@ export const BlockView = ({
           <ol>
             {b.parts.map((part, i) => (
               <li key={i}>
-                {part.hidden ? (
-                  <Reveal label={say("block.showPart")}>
-                    <RichText text={part.text} />
-                  </Reveal>
-                ) : (
-                  <RichText text={part.text} />
-                )}
+                <RichText text={part.text} />
               </li>
             ))}
           </ol>
@@ -320,7 +589,7 @@ export const BlockView = ({
         />
       );
     case "practice":
-      return <Practice id={b.id} exercise={b.exercise} look={look} />;
+      return <Practice id={b.id} exercise={b.exercise} look={look} onAnswer={onAnswer} />;
     case "explain_back":
       return (
         <>
@@ -329,6 +598,7 @@ export const BlockView = ({
           <Reveal label={say("block.mention")}>
             <Items items={b.mustMention} />
           </Reveal>
+          <SelfMark say={say} onAnswer={onAnswer} />
         </>
       );
     case "project":
@@ -337,6 +607,7 @@ export const BlockView = ({
           <h2>{say("block.project")}</h2>
           <RichText text={b.brief} />
           <Items items={b.checklist} />
+          <SelfMark say={say} onAnswer={onAnswer} />
         </>
       );
     case "resource": {
@@ -389,20 +660,33 @@ const ClaimList = ({
   </details>
 );
 
-/** One step. The full hint ladder, reviews and help styles belong to the learning package (Phase 3). */
+const Section = ({ block, children }: { block: Block; children: ReactNode }) => (
+  <section
+    className="mr-block"
+    data-block={block.type}
+    data-summary={isSummary(block) || undefined}
+    tabIndex={-1}
+  >
+    {children}
+  </section>
+);
+
+/**
+ * One step to learn from: short cards, each with its picture. The questions are a screen of their
+ * own (StepTest). Only "whole" shows them below, to look over a step.
+ */
 export const StepView = ({
   step,
   sources,
   look,
-  shown = step.blocks.length,
+  whole = false,
   children,
 }: {
   step: Step;
   sources: Readonly<Record<Id, Source>>;
   look: StepLook;
-  /** How many blocks are open so far. */
-  shown?: number;
-  /** Comes after the last open block, for example a button to go on. */
+  whole?: boolean;
+  /** Comes after the lesson, for example a button to the questions. */
   children?: ReactNode;
 }) => {
   const root = useRef<HTMLElement>(null);
@@ -420,6 +704,7 @@ export const StepView = ({
     }),
     [step, say],
   );
+  const questions = step.blocks.filter(isQuestion);
   return (
     <Claims value={context}>
       <article ref={root} className="mr-step" lang={look.locale}>
@@ -429,14 +714,155 @@ export const StepView = ({
             {step.goal}. {say("step.minutes", { count: step.minutes })}
           </p>
         </header>
-        {step.blocks.slice(0, shown).map((b) => (
-          <section key={b.id} className="mr-block" data-block={b.type} tabIndex={-1}>
-            <BlockView block={b} sources={sources} look={look} />
-          </section>
+        {cardsOf(step.blocks.filter((b) => !isQuestion(b))).map((card) => (
+          <div key={card[0]!.id} className="mr-lesson" data-shows={card.length > 1 || undefined}>
+            {card.map((b) => (
+              <Section key={b.id} block={b}>
+                <BlockView block={b} sources={sources} look={look} />
+              </Section>
+            ))}
+          </div>
         ))}
+        {whole &&
+          questions.map((b) => (
+            <Section key={b.id} block={b}>
+              <BlockView block={b} sources={sources} look={look} />
+            </Section>
+          ))}
         {children}
         {step.claims.length > 0 && <ClaimList claims={step.claims} sources={sources} say={say} />}
       </article>
     </Claims>
   );
 };
+
+export interface TestResult {
+  right: number;
+  total: number;
+}
+
+/** The questions of a step, one at a time. Nothing is lost by a wrong answer: it can be tried again. */
+export const StepTest = ({
+  step,
+  look,
+  onDone,
+  onBack,
+}: {
+  step: Step;
+  look: StepLook;
+  onDone: (result: TestResult) => void;
+  /** To look something up in the lesson. */
+  onBack: () => void;
+}) => {
+  const { say } = look;
+  const all = useMemo(() => step.blocks.filter(isQuestion), [step]);
+  /** The questions of this round. The second round has only those that were missed. */
+  const [round, setRound] = useState({ number: 1, blocks: all });
+  const [at, setAt] = useState(0);
+  const [first, setFirst] = useState<Readonly<Record<Id, boolean>>>({});
+  const [score, setScore] = useState<TestResult | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const context = useMemo(() => ({ claims: step.claims, say, open: () => undefined }), [step, say]);
+  const block = round.blocks[at];
+  const missed = round.blocks.filter((b) => !first[b.id]);
+  // Before the next key can be pressed, so that no key goes to a question that is gone.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    heading.current?.focus({ preventScroll: true });
+  }, [at, round]);
+  const next = () => {
+    setAt(at + 1);
+    if (at + 1 < round.blocks.length) return;
+    // The first round is the honest one.
+    setScore((s) => s ?? { right: all.length - missed.length, total: all.length });
+  };
+  if (!block)
+    return (
+      <Claims value={context}>
+        <article className="mr-step mr-test" lang={look.locale}>
+          <h1 ref={heading} tabIndex={-1}>
+            {say("test.result", {
+              right: round.blocks.length - missed.length,
+              total: round.blocks.length,
+            })}
+          </h1>
+          <p>{say(missed.length ? "test.missed" : "test.allRight")}</p>
+          <ul className="mr-marks">
+            {round.blocks.map((b) => (
+              <li key={b.id} data-right={first[b.id] ?? false}>
+                <span>
+                  <InlineText text={promptOf(b)} />
+                </span>{" "}
+                <small>{say(first[b.id] ? "test.right" : "test.notYet")}</small>
+              </li>
+            ))}
+          </ul>
+          <div className="mr-actions">
+            <Button
+              kind="primary"
+              className="mr-button mr-wide"
+              onClick={() => onDone(score ?? { right: 0, total: all.length })}
+            >
+              {say("test.finish")}
+            </Button>
+            {missed.length > 0 && (
+              <Button
+                onClick={() => {
+                  setRound({ number: round.number + 1, blocks: missed });
+                  setFirst({});
+                  setAt(0);
+                }}
+              >
+                {say("test.again", { count: missed.length })}
+              </Button>
+            )}
+            <Button onClick={onBack}>{say("test.back")}</Button>
+          </div>
+        </article>
+      </Claims>
+    );
+  const answered = Object.hasOwn(first, block.id);
+  return (
+    <Claims value={context}>
+      <article className="mr-step mr-test" lang={look.locale}>
+        <h1 ref={heading} tabIndex={-1}>
+          {say("test.question", { number: at + 1, total: round.blocks.length })}
+        </h1>
+        <Section key={`${round.number} ${block.id}`} block={block}>
+          <BlockView
+            block={block}
+            sources={{}}
+            look={look}
+            onAnswer={(right, own = false) =>
+              setFirst((f) =>
+                Object.hasOwn(f, block.id) && !own ? f : { ...f, [block.id]: right },
+              )
+            }
+          />
+        </Section>
+        <div className="mr-actions">
+          <Button kind={answered ? "primary" : "secondary"} onClick={next}>
+            {say(
+              !answered
+                ? "test.skip"
+                : at + 1 < round.blocks.length
+                  ? "test.next"
+                  : "test.toResult",
+            )}
+          </Button>
+          <Button onClick={onBack}>{say("test.back")}</Button>
+        </div>
+      </article>
+    </Claims>
+  );
+};
+const promptOf = (b: Block): string =>
+  b.type === "practice"
+    ? b.exercise.prompt
+    : b.type === "predict"
+      ? b.question
+      : b.type === "explain_back"
+        ? b.prompt
+        : b.type === "project"
+          ? b.brief
+          : "";

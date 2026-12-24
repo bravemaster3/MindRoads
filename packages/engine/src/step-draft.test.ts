@@ -16,10 +16,7 @@ const task = { hints: ["What pulls on it?", "Remove the sideways speed."] };
 const draft = (facts: Fact[]): StepDraft => ({
   title: "Falling sideways",
   warning: "",
-  predict: {
-    question: "Why does it stay up there?",
-    reveal: "It does not. It falls all the time.",
-  },
+  inShort: ["The station falls all the time.", "It moves so fast that it misses the Earth."],
   explanation: [
     {
       heading: "Falling",
@@ -39,13 +36,13 @@ const draft = (facts: Fact[]): StepDraft => ({
       prompt: "What happens if it stops?",
       options: ["It floats", "It drops", "It speeds up"],
       explanation: "Without sideways speed it falls straight down.",
-      correctOption: 2,
+      correctOptions: [2],
       ...task,
     },
   ],
   explainBack: { prompt: "Explain an orbit to a friend.", mustMention: ["gravity", "speed"] },
   readMore: [],
-  drawing: { type: "none", shows: "" },
+  pictures: [],
 });
 const build = (input: unknown) => buildStep(input, "Explain an orbit", 15, passages);
 
@@ -90,6 +87,51 @@ describe("buildStep", () => {
     expect(build(text("why_formula_used_here_".repeat(12))).ok).toBe(false);
     expect(build(text("and then again and ".repeat(9))).ok).toBe(false);
   });
+  it("begins with the summary, and every question comes after the lesson", () => {
+    const result = build(draft([]));
+    if (!result.ok) throw new Error(result.errors.join());
+    const types = result.step.blocks.map((b) => b.type);
+    expect(types).toEqual(["text", "text", "text", "worked_example", "practice", "explain_back"]);
+    expect(result.step.blocks[0]).toMatchObject({
+      body: "- The station falls all the time.\n- It moves so fast that it misses the Earth.",
+    });
+  });
+  it("puts a picture behind the card that speaks about it, even when the number is wrong", () => {
+    const base = draft([]);
+    const shows = "The station falling, day and night, really";
+    const place = (card: number, words: string) => {
+      const pictures = [{ card, type: "flow" as const, shows: words }];
+      const result = build({ ...base, pictures });
+      if (!result.ok) throw new Error(result.errors.join());
+      return result.step.blocks.findIndex((b) => b.id === result.drawings[0]!.after);
+    };
+    expect(place(1, shows)).toBe(2);
+    expect(place(0, shows)).toBe(0);
+    expect(place(1, "Something else altogether")).toBe(1);
+  });
+  it("sends long texts back to the writer", () => {
+    const base = draft([]);
+    const words = Array.from({ length: 90 }, (_, i) => `w${i}`).join(" ");
+    const result = build({
+      ...base,
+      explanation: [{ heading: "Long", text: words, facts: [] }, base.explanation[1]],
+    });
+    expect(!result.ok && result.errors[0]).toContain("90 words");
+  });
+  it("drops questions that nobody could mark", () => {
+    const base = draft([]);
+    const common = { prompt: "Which belongs together?", explanation: "It is like this.", ...task };
+    const pair = (left: string, right: string) => ({ left, right });
+    const result = build({
+      ...base,
+      practice: [
+        { kind: "match", ...common, pairs: [pair("a", "x"), pair("b", "x"), pair("c", "y")] },
+        { kind: "fill", ...common, accepted: ["gravity"] },
+        { ...base.practice[0], correctOptions: [1, 2, 3] },
+      ],
+    });
+    expect(result.ok && result.dropped).toHaveLength(3);
+  });
   it("does the sums itself and mixes what has to be ordered", () => {
     const base = draft([]);
     const common = {
@@ -131,7 +173,7 @@ describe("buildStep", () => {
     });
     const result = build({
       ...base,
-      practice: [good, sum("D + Major Third"), { ...good, correctOption: 4 }],
+      practice: [good, sum("D + Major Third"), { ...good, correctOptions: [4] }],
     });
     if (!result.ok) throw new Error(result.errors.join());
     expect(result.dropped).toHaveLength(2);
@@ -173,7 +215,7 @@ describe("buildStep", () => {
         base.explanation[1],
       ],
     });
-    const body = result.ok && result.step.blocks.find((b) => b.type === "text");
+    const body = result.ok && result.step.blocks.filter((b) => b.type === "text")[1];
     expect(body && body.body).toContain(
       "$P(\\theta)$ and $\\frac{1}{2} \\neq \\beta \\nu$ and $\\rho$",
     );
@@ -186,7 +228,7 @@ describe("buildStep", () => {
       ...base,
       explanation: [{ heading: "Root", text: words, facts: [] }, base.explanation[1]],
     });
-    const body = result.ok && result.step.blocks.find((b) => b.type === "text");
+    const body = result.ok && result.step.blocks.filter((b) => b.type === "text")[1];
     expect(body && body.body).toBe("**Root**\n\nA chord has a root. It sounds bright.");
   });
 });
@@ -228,6 +270,17 @@ describe("snippets", () => {
       caption: "A function.",
       visual: { type: "code", language: "python", source: code.trimEnd() },
     });
+  });
+  it("must do something, and not only say what they would do", () => {
+    const lazy = { language: "python", code: "# Load the data\n# Then draw it", shows: "Steps." };
+    expect(buildStep(withCode(lazy), "Goal", 10, []).ok).toBe(false);
+    const good = { language: "python", code: "print(1)  # One", shows: "One line." };
+    const some = withCode(good);
+    some.explanation[1] = { ...some.explanation[1]!, snippet: lazy };
+    const built = buildStep(some, "Goal", 10, []);
+    expect(built.ok && built.step.blocks.filter((b) => b.type === "visual")).toHaveLength(1);
+    const c = { language: "c", code: "#include <stdio.h>", shows: "One line." };
+    expect(buildStep(withCode(c), "Goal", 10, []).ok).toBe(true);
   });
   it("may be a tree of files, and may be left out", () => {
     const tree = "project/\n├── data/\n│   └── roads.gpkg\n└── main.py  # starts here";

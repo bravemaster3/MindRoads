@@ -14,7 +14,7 @@ import { nodePageFetcher } from "@mindroads/host/node";
 import { generateJson } from "@mindroads/providers";
 import { patient } from "@mindroads/retrieval";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { startLocalModel } from "./local-model.ts";
 
 const folder = ".cache/generate";
@@ -55,7 +55,12 @@ export const make = async (
       };
   const services: Parameters<typeof runJob>[2] = {
     fetcher: kept(patient(nodePageFetcher())),
-    ask: async (question) => (await generateJson(model, question)).value,
+    ask: async (question) => {
+      const { value } = await generateJson(model, question);
+      // The project keeps only what was good enough. For judging prompts the rest matters too.
+      appendFileSync(file.replace(/json$/, "answers.jsonl"), `${JSON.stringify(value)}\n`);
+      return value;
+    },
   };
   const { measured } = made;
   for (;;) {

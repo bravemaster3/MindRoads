@@ -44,7 +44,7 @@ const save = async (quote: string) => {
     sourceIds: [added.sourceId],
     step: {
       title: "Falling",
-      predict: { question: "Why does it stay up?", reveal: "It keeps falling." },
+      inShort: ["It falls all the time.", "It moves very fast."],
       warning: "",
       explanation: [
         {
@@ -65,13 +65,13 @@ const save = async (quote: string) => {
           prompt: "What if it stops?",
           options: ["Floats", "Drops", "Climbs"],
           explanation: "It falls straight down.",
-          correctOption: 2,
+          correctOptions: [2],
           hints: ["What pulls?", "No sideways speed."],
         },
       ],
       explainBack: { prompt: "Explain an orbit.", mustMention: ["gravity", "speed"] },
       readMore: [],
-      drawing: { type: "none", shows: "" },
+      pictures: [],
     },
   });
 };

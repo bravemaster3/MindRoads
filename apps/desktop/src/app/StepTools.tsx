@@ -14,10 +14,10 @@ import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
-import { edit, pause, run, useMaker } from "./maker.ts";
+import { edit, editNow, run, useMaker } from "./maker.ts";
 import { Working } from "./Working.tsx";
 
-const IDEAS = ["simpler", "deeper", "examples", "practice"] as const;
+const IDEAS = ["shorter", "simpler", "deeper", "examples", "practice"] as const;
 
 /** The old and the new version, one press apart. Nothing changes until the learner chooses. */
 export const VersionBar = ({
@@ -84,11 +84,11 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
     return (
       <div role="status">
         <p>
-          <strong>{t("change.working")}</strong> {wish.text}
+          <strong>{t("change.working")}</strong> {wish.text || t("change.shorter")}
         </p>
         {here?.step === step.id ? (
           <Working job={here} />
-        ) : maker.running === project.id ? (
+        ) : maker.running ? (
           <p>{t("change.waits")}</p>
         ) : (
           <Button kind="primary" onClick={() => void run(project.id)}>
@@ -97,11 +97,8 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
         )}
         <Button
           onClick={() => {
-            const again = here?.step !== step.id && maker.running === project.id;
-            const stop = here?.step === step.id ? pause() : Promise.resolve();
-            void stop
-              .then(() => edit(project.id, (p) => dropWish(p, step.id)))
-              .then(() => (again ? run(project.id) : undefined));
+            const change = here?.step === step.id ? editNow : edit;
+            void change(project.id, (p) => dropWish(p, step.id));
           }}
         >
           {t("change.cancel")}

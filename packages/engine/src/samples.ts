@@ -32,7 +32,8 @@ export const plan = (first: number) => ({
 export const step = {
   title: "Dividers",
   warning: "",
-  predict: { question: "What happens to the voltage?", reveal: "It is shared by the two." },
+  inShort: ["Two resistors share the voltage.", "The larger one gets the larger share."],
+  pictures: [{ card: 0, type: "formula", shows: "The divider formula" }],
   explanation: [
     {
       heading: "What it does",
@@ -58,13 +59,12 @@ export const step = {
       prompt: "Which pair halves the voltage?",
       options: ["1k and 1k", "1k and 3k", "1k and 9k"],
       explanation: "Equal resistors share equally.",
-      correctOption: 1,
+      correctOptions: [1],
       hints: ["What is the ratio?", "Compare the two."],
     },
   ],
   explainBack: { prompt: "Explain a divider.", mustMention: ["ratio", "resistors"] },
   readMore: [{ passage: 1, why: "It has more examples." }],
-  drawing: { type: "formula", shows: "The divider formula" },
 };
 export const drawing = {
   visual: { type: "formula", tex: "V_2 = V \\frac{R_2}{R_1 + R_2}" },

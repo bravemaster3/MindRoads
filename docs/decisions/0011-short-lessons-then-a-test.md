@@ -1,0 +1,31 @@
+# 0011 Short lessons first, then a test
+
+Date: 2026-12-24. Status: accepted. The owner asked for it, because long texts are tiring and questions in the middle of a lesson get in the way of learning.
+
+## What changed
+
+- A lesson has two halves on two screens. First the summary, a picture of the whole and 3 to 6 cards. Then the test, one question at a time.
+- A card has one idea in about 50 words. Code sends a lesson back to the writer when a card has more than 75.
+- Lessons about programming have a snippet on every card that needs one, and one picture of how things are arranged. Other lessons have three pictures: one of the whole step and two next to their cards.
+- The test has choice (one or several right), true or false, pairs, order, a gap, a number and something to do. All of them are marked by code, except what was done away from the screen and answers in own words. Those the learner marks.
+- The first try counts for the result. Missed questions can be tried again, and nothing is locked.
+- This replaces "attempt before answer" at the start of a step (SPEC 6). Old roadmaps still open: their questions move behind the lesson.
+- The format did not change. The summary is a text block with only a list.
+
+## Making old lessons short
+
+A roadmap with long lessons offers to write them again. The new version takes their place, and the old one stays an earlier version.
+
+## Checks
+
+- A second look solves every question that code can mark. If it finds another answer, the question is taken out.
+- The model used to number its own answers. It sometimes began with 2, and then good questions were thrown away. Now the shape of the answer has one field for each question, fact and snippet, so nothing can move.
+- A snippet with only comments is left out.
+
+## Several roadmaps
+
+One model fits in the memory, so there is one worker. Between two jobs it chooses again: a begun lesson first, then what the learner waits for (a plan, a change), then the roadmap that the learner put first, then the others in the order they were made. What was not finished goes on when the app opens. A roadmap that the learner paused waits for them.
+
+## What it gave
+
+One lesson each on four topics (geospatial, vaccines, Rust, bicycle repair in French) with Gemma 4 12B: 17 to 39 words per card, one picture and three or four snippets in programming, three pictures elsewhere, and 4 to 7 checked questions of at least four kinds. 9 of 10 facts have a supporting source, and all 7 snippets ran. A lesson took about 2 minutes on a graphics card with free memory. Four lessons are too few for a verdict, and smaller models were not tried.

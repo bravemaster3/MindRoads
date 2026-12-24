@@ -9,7 +9,7 @@ import { stepsInOrder } from "./library.ts";
 interface Progress {
   /** Roadmap to finished steps. */
   done: Record<Id, Id[]>;
-  /** Step to the number of open blocks. */
+  /** Steps that were opened. */
   open: Record<Id, number>;
   /** The roadmap used last. */
   last?: Id;
@@ -48,8 +48,8 @@ export const useProgress = () =>
     () => state,
   );
 
-export const openBlocks = (roadmap: Id, step: Id, count: number) =>
-  change({ ...state, last: roadmap, open: { ...state.open, [step]: count } });
+export const openStep = (roadmap: Id, step: Id) =>
+  change({ ...state, last: roadmap, open: { ...state.open, [step]: 1 } });
 export const finishStep = (roadmap: Id, step: Id) =>
   change({
     ...state,

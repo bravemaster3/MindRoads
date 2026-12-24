@@ -1,6 +1,7 @@
 import {
   Visual,
   drawable,
+  isAccepted,
   newId,
   seal,
   sourcesUsedBy,
@@ -8,6 +9,7 @@ import {
   type Claim,
   type Content,
   type Drawable,
+  type Exercise,
   type Id,
   type Step,
 } from "@mindroads/format";
@@ -30,17 +32,18 @@ import {
   DRAW_VERSION,
   JUDGE_VERSION,
   REVIEW_VERSION,
-  ReviewDraft,
+  reviewDraft,
   SOLVE_VERSION,
-  SolveDraft,
-  VerdictDraft,
+  solveDraft,
+  verdictDraft,
   drawMessages,
   judgeMessages,
   reviewMessages,
   solveMessages,
+  type Asked,
   type Verdict,
 } from "./check.prompt.ts";
-import { stepAsText, withResourcesOf } from "./improve.ts";
+import { draftReady, keepDraft, stepAsText, withResourcesOf } from "./improve.ts";
 import {
   SCOPE_VERSION,
   STAGES_VERSION,
@@ -56,6 +59,7 @@ import {
 import {
   isReady,
   plannedSteps,
+  type Drawing,
   type PlannedStep,
   type Project,
   type Trouble,
@@ -128,6 +132,36 @@ export const nextJob = (p: Project): Job | null => {
   const waiting = steps.filter((s) => !p.written[s.id] && !p.failed[s.id]);
   const next = waiting.find((s) => s.id === p.first) ?? waiting[0];
   return next ? { kind: "write", step: next.id } : null;
+};
+
+/** Something can be done, and nobody asked to wait. */
+export const canGoOn = (p: Project) => !p.paused && nextJob(p) !== null;
+
+/**
+ * Which roadmap gets the next job when several are waiting. What a learner sits and waits for goes
+ * first: a plan, or a change. Then the lesson that is half done, the chosen roadmap, and the
+ * others in the order in which they were asked for. Between two jobs nothing is lost, so nobody
+ * has to be stopped for this.
+ */
+export const nextInLine = (
+  projects: readonly Project[],
+  now: { running: Id | null; ahead: Id | null },
+): Project | null => {
+  const waiting = projects
+    .filter(canGoOn)
+    // Ids begin with the time.
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+  const rank = (p: Project) => {
+    const { kind } = nextJob(p)!;
+    if (kind === "check" || kind === "draw") return p.id === now.running ? 0 : 3;
+    if (kind === "improve") return p.wishes[(nextJob(p) as { step: Id }).step]?.auto ? 3 : 1;
+    if (kind !== "write") return 1;
+    return p.id === now.ahead ? 2 : 3;
+  };
+  const best = Math.min(...waiting.map(rank));
+  const first = waiting.filter((p) => rank(p) === best);
+  const by = (id: Id | null) => first.find((p) => p.id === id);
+  return by(now.ahead) ?? by(now.running) ?? first[0] ?? null;
 };
 
 export const isFinished = (p: Project) => {
@@ -300,10 +334,11 @@ const withWritten = (p: Project, id: Id, written: Written): Project =>
     ? { ...p, drafts: { ...p.drafts, [id]: written } }
     : { ...p, written: { ...p.written, [id]: written } };
 
-/** After the first text blocks: the reader has met the idea, and has not practised yet. */
-const insertDrawing = (step: Step, block: Block): Step => {
+/** Right behind the words it belongs to. */
+const insertDrawing = (step: Step, block: Block, after: Id | undefined): Step => {
   const texts = step.blocks.flatMap((b, i) => (b.type === "text" ? [i] : []));
-  let at = (texts[Math.min(1, texts.length - 1)] ?? 0) + 1;
+  const words = step.blocks.findIndex((b) => b.id === after);
+  let at = (words >= 0 ? words : (texts[Math.min(1, texts.length - 1)] ?? 0)) + 1;
   // Code stays with the words it belongs to.
   while (step.blocks[at]?.type === "visual") at += 1;
   return { ...step, blocks: [...step.blocks.slice(0, at), block, ...step.blocks.slice(at)] };
@@ -423,14 +458,16 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
       return result.ok ? { ok: true, value: result } : result;
     },
   );
-  let drawing = built.drawing as Written["drawing"];
   // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
   const snippets = built.step.blocks.some((b) => b.type === "visual");
-  if (drawing?.type === "code" && (snippets || (!coding && !textOf(built.step).includes("`"))))
-    drawing = { ...drawing, type: "concept_map" };
+  const noCode = snippets || (!coding && !textOf(built.step).includes("`"));
+  const [drawing = null, ...later] = built.drawings.map((d): Drawing =>
+    d.type === "code" && noCode ? { ...d, type: "concept_map" } : d,
+  );
   const written: Written = {
     step: old ? withResourcesOf(old, built.step) : built.step,
     drawing,
+    later,
     judged: false,
   };
   return used(
@@ -449,17 +486,12 @@ const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
     const match = matchQuote(e.quote, indexPage(p.pages[e.sourceId]!.text));
     return { claim: c.text, context: match?.context ?? e.quote };
   });
-  const { verdicts } = await insist(
-    s,
-    judgeMessages(pairs),
-    jsonSchemaOf(VerdictDraft),
-    800,
-    reading(VerdictDraft),
-  );
+  const shape = verdictDraft(pairs.length);
+  const verdicts = await insist(s, judgeMessages(pairs), jsonSchemaOf(shape), 800, reading(shape));
   const verdictOf = new Map(
-    verdicts.map((v) => {
-      const unsure = v.verdict === "supports" && v.missing.trim().length > 3;
-      return [open[v.number - 1]?.id, unsure ? "partly" : v.verdict];
+    open.map((c, i) => {
+      const { verdict, missing } = verdicts[`n${i + 1}`]!;
+      return [c.id, verdict === "supports" && missing.trim().length > 3 ? "partly" : verdict];
     }),
   );
   const claims = step.claims.map((c) =>
@@ -490,19 +522,20 @@ const review = async (p: Project, step: Step, s: Services): Promise<Step> => {
       : [],
   );
   const manuals = mixed(snippets.map((x) => x.source).join("\n"), taught, 5);
-  const answer = await insist(
+  const shape = reviewDraft(snippets.length);
+  const answers = await insist(
     s,
     reviewMessages(snippets, manuals),
-    jsonSchemaOf(ReviewDraft),
+    jsonSchemaOf(shape),
     5000,
-    reading(ReviewDraft),
+    reading(shape),
   );
   const mended = new Map(
-    answer.snippets.flatMap((x) => {
-      const old = snippets[x.number - 1];
-      const source = withoutFence(x.code);
+    snippets.flatMap((old, i) => {
+      const { wrong, code } = answers[`n${i + 1}`]!;
+      const source = withoutFence(code);
       // Something much shorter is a remark and not the snippet.
-      return old && x.wrong.trim() && source.length > old.source.length * 0.3
+      return wrong.trim() && source.length > old.source.length * 0.3
         ? [[old.id, source] as const]
         : [];
     }),
@@ -518,38 +551,56 @@ const review = async (p: Project, step: Step, s: Services): Promise<Step> => {
   };
 };
 
+const askedOf = ({ prompt, ...e }: Exercise): Asked | null => {
+  switch (e.kind) {
+    case "choice":
+      return { kind: "options", prompt, options: e.data.options };
+    case "order":
+      return { kind: "order", prompt, options: e.data.items };
+    case "match":
+      return { kind: "pairs", prompt, left: e.data.left, options: e.data.right };
+    case "short_answer":
+      return { kind: "gap", prompt };
+    default:
+      return null;
+  }
+};
+const isCheckable = (b: Block) => b.type === "practice" && askedOf(b.exercise) !== null;
+const agrees = (e: Exercise, answer: { numbers: number[]; words: string }): boolean => {
+  const picks = answer.numbers.map((n) => n - 1);
+  switch (e.kind) {
+    case "choice":
+      return [...new Set(picks)].sort((a, b) => a - b).join() === e.answer.correct.join();
+    case "order":
+      return picks.join() === e.answer.order.join();
+    case "match":
+      return (
+        picks.length === e.answer.pairs.length && e.answer.pairs.every(([l, r]) => picks[l] === r)
+      );
+    case "short_answer":
+      return isAccepted(e.answer.accepted, answer.words);
+    default:
+      return true;
+  }
+};
+
 /** Removes questions whose marked answer a second look does not reach. */
 const solve = async (step: Step, s: Services): Promise<Step> => {
   const questions = step.blocks.flatMap((b) =>
-    b.type === "practice" && (b.exercise.kind === "choice" || b.exercise.kind === "order")
-      ? [{ id: b.id, e: b.exercise }]
-      : [],
+    b.type === "practice" && isCheckable(b) ? [{ id: b.id, e: b.exercise }] : [],
   );
   if (questions.length === 0) return step;
-  const { answers } = await insist(
+  const asked = questions.map(({ e }) => askedOf(e)!);
+  const shape = solveDraft(asked);
+  const answers = await insist(
     s,
-    solveMessages(
-      textOf(step),
-      questions.map(({ e }) => ({
-        prompt: e.prompt,
-        order: e.kind === "order",
-        options: e.kind === "order" ? e.data.items : e.data.options,
-      })),
-    ),
-    jsonSchemaOf(SolveDraft),
-    1200,
-    reading(SolveDraft),
+    solveMessages(textOf(step), asked),
+    jsonSchemaOf(shape),
+    2000,
+    reading(shape),
   );
   const wrong = new Set(
-    questions
-      .filter(({ e }, i) => {
-        const answer = answers.find((x) => x.number === i + 1);
-        if (!answer) return true;
-        return e.kind === "order"
-          ? answer.order.map((n) => n - 1).join() !== e.answer.order.join()
-          : !e.answer.correct.includes(answer.option - 1);
-      })
-      .map((q) => q.id),
+    questions.filter(({ e }, i) => !agrees(e, answers[`n${i + 1}`]!)).map((q) => q.id),
   );
   return { ...step, blocks: step.blocks.filter((b) => !wrong.has(b.id)) };
 };
@@ -574,10 +625,15 @@ const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
   );
 };
 
+const nextDrawing = ({ later = [] }: Written): Pick<Written, "drawing" | "later"> => ({
+  drawing: later[0] ?? null,
+  later: later.slice(1),
+});
+
 const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const written = slotOf(p, id)!;
   const { step, drawing } = written;
-  const { type, shows } = drawing!;
+  const { type, shows, after } = drawing!;
   const Answer = z.strictObject({
     visual: Visual,
     caption: z.string().max(400),
@@ -609,8 +665,8 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
   return used(
     withWritten(p, id, {
       ...written,
-      step: insertDrawing(step, { id: newId(), type: "visual", ...block }),
-      drawing: null,
+      step: insertDrawing(step, { id: newId(), type: "visual", ...block }, after),
+      ...nextDrawing(written),
     }),
     DRAW_VERSION,
   );
@@ -621,6 +677,12 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
  * result. It throws only when the job could not be done at all, such as when the model is gone.
  */
 export const runJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
+  const next = await doJob(p, job, s);
+  return "step" in job && next.wishes[job.step]?.auto && draftReady(next, job.step)
+    ? keepDraft(next, job.step)
+    : next;
+};
+const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
   try {
     switch (job.kind) {
       case "scope": {
@@ -680,14 +742,14 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
   } catch (error) {
     if (!(error instanceof GaveUp)) throw error;
     // A step without a drawing is still a step, and an unread claim keeps its careful label.
-    if (job.kind === "draw")
-      return withWritten(p, job.step, { ...slotOf(p, job.step)!, drawing: null });
+    if (job.kind === "draw") {
+      const w = slotOf(p, job.step)!;
+      return withWritten(p, job.step, { ...w, ...nextDrawing(w) });
+    }
     if (job.kind === "check") {
       const w = slotOf(p, job.step)!;
       // Nobody could check the questions, so none is shown.
-      const blocks = w.step.blocks.filter(
-        (b) => b.type !== "practice" || !["choice", "order"].includes(b.exercise.kind),
-      );
+      const blocks = w.step.blocks.filter((b) => !isCheckable(b));
       return withWritten(p, job.step, { ...w, step: { ...w.step, blocks }, judged: true });
     }
     if (job.kind === "improve")

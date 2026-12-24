@@ -94,13 +94,14 @@
 .mr-block:focus {
   outline: none;
 }
-/* Something to read stands free. Something to do sits on a card. */
 .mr-block:is(
   [data-block="predict"],
   [data-block="practice"],
   [data-block="project"],
   [data-block="explain_back"],
   [data-block="worked_example"],
+  [data-block="text"],
+  [data-block="resource"],
   [data-block="visual"]
 ) {
   padding: clamp(16px, 4vw, 28px);
@@ -127,6 +128,83 @@
 }
 .mr-block[data-block="predict"] :focus-visible {
   outline-color: var(--mr-sun);
+}
+/* Words and their picture are one card: side by side where there is room. */
+.mr-lesson[data-shows] {
+  overflow: hidden;
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+}
+.mr-lesson[data-shows] .mr-block[data-block="visual"] {
+  min-width: 0;
+  padding-block-start: 0;
+}
+@media (min-width: 900px) {
+  .mr-lesson[data-shows] {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .mr-lesson[data-shows] .mr-block[data-block="visual"] {
+    grid-column: 2;
+    padding-block-start: clamp(16px, 4vw, 28px);
+  }
+}
+.mr-lesson:has([data-summary]) {
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  box-shadow: inset 0 6px 0 var(--mr-sun);
+}
+.mr-lesson:has([data-summary]) .mr-block {
+  background: transparent;
+}
+.mr-block[data-summary] .mr-prose {
+  font-size: var(--mr-text-large);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.mr-test {
+  max-width: 760px !important;
+  margin-inline: auto;
+}
+.mr-test h1:focus {
+  outline: none;
+}
+.mr-actions,
+.mr-selfmark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-3);
+}
+.mr-selfmark {
+  margin-block-start: var(--mr-space-4);
+}
+.mr-selfmark [aria-pressed="true"] {
+  border-color: var(--mr-accent);
+  box-shadow: inset 0 0 0 2px var(--mr-accent);
+}
+.mr-step .mr-marks {
+  padding: 0;
+  list-style: none;
+}
+.mr-marks li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mr-space-4);
+  padding: var(--mr-space-3) var(--mr-space-4);
+  border-inline-start: 6px solid var(--mr-rule);
+  background: var(--mr-surface);
+}
+.mr-marks li + li {
+  margin-block-start: var(--mr-space-2);
+}
+.mr-marks li[data-right="true"] {
+  border-color: var(--mr-good);
+}
+.mr-marks small {
+  flex: none;
+  font-weight: 600;
 }
 .mr-block[data-block="warning"] {
   padding: var(--mr-space-4) 20px;
@@ -163,7 +241,7 @@
   gap: var(--mr-space-2);
   margin-block: var(--mr-space-4);
 }
-.mr-options label {
+.mr-options :is(label, button) {
   display: flex;
   min-height: 52px;
   box-sizing: border-box;
@@ -175,10 +253,34 @@
   cursor: pointer;
   transition: border-color 140ms var(--mr-ease);
 }
-.mr-options label:hover {
+.mr-options :is(label, button):hover {
   border-color: var(--mr-rule);
 }
-.mr-options label:has(:checked) {
+.mr-options button {
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+  text-align: start;
+}
+.mr-options button > span {
+  flex: 1;
+  min-width: 0;
+}
+.mr-badge {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--mr-sunken);
+  place-items: center;
+}
+.mr-options button[data-used] .mr-badge,
+.mr-options button[aria-pressed="true"] .mr-badge:not(:empty) {
+  background: var(--mr-ink);
+  color: var(--mr-surface);
+}
+.mr-options :is(label:has(:checked), button[aria-pressed="true"]) {
   border-color: var(--mr-accent);
   background: var(--mr-paper);
 }
@@ -219,6 +321,9 @@
   color: var(--mr-ink);
   font: 600 1.275rem var(--mr-font);
 }
+.mr-number input[data-words] {
+  width: min(24ch, 100%);
+}
 .mr-result:not(:empty) {
   margin-block-start: var(--mr-space-4);
 }
@@ -234,8 +339,9 @@
 }
 .mr-pairs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: var(--mr-space-4);
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  column-gap: var(--mr-space-4);
 }
 
 .mr-claim {

@@ -32,6 +32,41 @@ it("marks a number within its tolerance", () => {
   expect(isRight(numeric(2, 0), [])).toBe(false);
 });
 
+it("marks written words, an order and pairs", () => {
+  const words: Exercise = {
+    ...base,
+    kind: "short_answer",
+    data: { maxWords: 2 },
+    answer: { accepted: ["Ohm's law"] },
+  };
+  expect(isRight(words, [], " ohm\u2019s  LAW. ")).toBe(true);
+  expect(isRight(words, [], "")).toBe(false);
+  const order: Exercise = {
+    ...base,
+    kind: "order",
+    data: { items: ["b", "a", "b"] },
+    answer: { order: [1, 0, 2] },
+  };
+  // The two that read the same can change places.
+  expect(isRight(order, [1, 2, 0])).toBe(true);
+  expect(isRight(order, [0, 1, 2])).toBe(false);
+  expect(isRight(order, [1])).toBe(false);
+  const match: Exercise = {
+    ...base,
+    kind: "match",
+    data: { left: ["1", "2"], right: ["two", "one"] },
+    answer: {
+      pairs: [
+        [0, 1],
+        [1, 0],
+      ],
+    },
+  };
+  expect(isRight(match, [1, 0])).toBe(true);
+  expect(isRight(match, [0, 1])).toBe(false);
+  expect(isRight(match, [1, -1])).toBe(false);
+});
+
 it("reads the restricted Markdown", () => {
   expect(parseSpans("a **b *c*** `<i>` $x<y$ [[claim:1]] [d](https://e.org)")).toEqual([
     { kind: "text", text: "a " },

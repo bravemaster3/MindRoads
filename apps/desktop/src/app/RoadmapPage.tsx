@@ -1,3 +1,4 @@
+import type { Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
@@ -7,10 +8,17 @@ import { coverColour } from "./Cover.tsx";
 import { stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
-import { RemoveRoadmap } from "./ProjectPage.tsx";
+import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { StepSheet } from "./StepSheet.tsx";
 
-export const RoadmapPage = ({ content, own }: { content: Content; own: boolean }) => {
+export const RoadmapPage = ({
+  content,
+  project,
+}: {
+  content: Content;
+  /** Only for roadmaps that were made here. */
+  project?: Project | undefined;
+}) => {
   const { t } = useT();
   const progress = useProgress();
   const { roadmap, steps } = content;
@@ -56,6 +64,7 @@ export const RoadmapPage = ({ content, own }: { content: Content; own: boolean }
         )}
         {done > 0 && next && <p className="mr-finished">{t("home.progress", { done, total })}</p>}
       </header>
+      {project && <Shorten project={project} />}
       <SkillMap
         stages={stages}
         links={roadmap.links}
@@ -71,7 +80,7 @@ export const RoadmapPage = ({ content, own }: { content: Content; own: boolean }
         </ul>
         <Button onClick={() => void saveFile(content)}>{t("road.save")}</Button>
       </aside>
-      {own && <RemoveRoadmap id={roadmap.id} />}
+      {project && <RemoveRoadmap id={roadmap.id} />}
       {open && (
         <StepSheet
           road={{ id: roadmap.id, links: roadmap.links, steps }}

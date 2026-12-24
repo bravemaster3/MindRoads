@@ -10,11 +10,20 @@ import {
   planAgain,
   planBefore,
   rebase,
+  shortenAll,
   wishFor,
 } from "./improve.ts";
-import { newProject, plannedSteps, withoutStep, type Project } from "./project.ts";
+import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
 import { drawing, plan, scope, stages, step } from "./samples.ts";
-import { contentOf, isFinished, nextJob, runJob, tryAgain, type Services } from "./run.ts";
+import {
+  contentOf,
+  isFinished,
+  nextInLine,
+  nextJob,
+  runJob,
+  tryAgain,
+  type Services,
+} from "./run.ts";
 
 const sentence = "A divider lowers the voltage in proportion to its two resistors.";
 const page = `<html><head><title>Divider</title></head><body><article><p>${sentence} ${"More words about the voltage divider and resistors here. ".repeat(30)}</p></article></body></html>`;
@@ -31,7 +40,7 @@ const fetcher: PageFetcher = {
 };
 
 type Answers = Partial<
-  Record<"scope" | "step" | "verdict" | "option" | "order" | "missing" | "drawing", unknown>
+  Record<"scope" | "step" | "verdict" | "numbers" | "words" | "missing" | "drawing", unknown>
 >;
 /** Recognises each request by the shape it asks for. */
 const model = (answers: Answers = {}) => {
@@ -53,35 +62,33 @@ const model = (answers: Answers = {}) => {
         return say("steps", value);
       }
       if (keys.includes("explanation")) return say("step", answers.step ?? step);
-      if (keys.includes("verdicts"))
-        return say("verdicts", {
-          verdicts: [
-            { number: 1, missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" },
-          ],
-        });
-      if (keys.includes("snippets"))
-        return say("review", {
-          snippets: [
-            {
-              number: 1,
-              names: "print",
-              wrong: "It must say 2.",
-              code: "```python\nprint(2)\n```",
-            },
-            { number: 2, names: "print", wrong: "", code: "print(3)" },
-          ],
-        });
-      if (keys.includes("answers"))
-        return say("answers", {
-          answers: [
-            {
-              number: 1,
-              reasoning: "Equal ones.",
-              option: answers.option ?? 1,
-              order: answers.order ?? [],
-            },
-          ],
-        });
+      const inner = (schema as { properties: Record<string, { properties?: object }> }).properties;
+      const fields = Object.keys(inner["n1"]?.properties ?? {});
+      /** The same for every field, and for the first one something else. */
+      const all = (first: object, others = first) =>
+        Object.fromEntries(keys.map((key, i) => [key, i === 0 ? first : others]));
+      if (fields.includes("verdict"))
+        return say(
+          "verdicts",
+          all({ missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" }),
+        );
+      if (fields.includes("wrong"))
+        return say(
+          "review",
+          all(
+            { names: "print", wrong: "It must say 2.", code: "```python\nprint(2)\n```" },
+            { names: "print", wrong: "", code: "print(3)" },
+          ),
+        );
+      if (fields.includes("reasoning"))
+        return say(
+          "answers",
+          all({
+            reasoning: "Equal ones.",
+            numbers: answers.numbers ?? (answers.words === undefined ? [1] : []),
+            words: answers.words ?? "",
+          }),
+        );
       return say("drawing", answers.drawing ?? drawing);
     },
   };
@@ -146,6 +153,18 @@ describe("improving", () => {
     expect(dropWish(done, id).written[id]).toEqual(asked.written[id]);
     expect(await contentOf(kept, "test")).not.toBeNull();
   });
+  it("makes long lessons short by itself, and the long one stays an earlier version", async () => {
+    const { p, id } = await ready();
+    const long = p.written[id]!;
+    const text = { id: "01LONG", type: "text" as const, body: "Many words to read. ".repeat(40) };
+    const old = { ...long, step: { ...long.step, blocks: [text, ...long.step.blocks] } };
+    const asked = shortenAll({ ...p, written: { ...p.written, [id]: old } });
+    expect(Object.keys(asked.wishes)).toEqual([id]);
+    const done = await finish(asked, model().services);
+    expect(done.wishes).toEqual({});
+    expect(done.earlier[id]).toEqual([old.step]);
+    expect(JSON.stringify(done.written[id])).not.toContain("Many words");
+  });
   it("says why a change did not work, and keeps the step", async () => {
     const { p, id } = await ready();
     const done = await finish(wishFor(p, id, "Shorter"), model({ step: { title: "no" } }).services);
@@ -174,6 +193,83 @@ describe("improving", () => {
       searched: ["x"],
       failed: { [other]: "no" },
     });
+  });
+});
+
+describe("questions of every kind", () => {
+  const common = {
+    explanation: "Because it is so.",
+    hints: ["Think of it.", "Look at the ratio."],
+  };
+  const kinds = {
+    match: {
+      task: {
+        kind: "match",
+        prompt: "What belongs together?",
+        pairs: [
+          { left: "volt", right: "voltage" },
+          { left: "ampere", right: "current" },
+          { left: "ohm", right: "resistance" },
+        ],
+        ...common,
+      },
+      // Shown as current, voltage, resistance.
+      right: { numbers: [2, 1, 3] },
+      wrong: { numbers: [1, 2, 3] },
+    },
+    fill: {
+      task: {
+        kind: "fill",
+        prompt: "Two equal ones give ____.",
+        accepted: ["Half", "50%"],
+        ...common,
+      },
+      right: { words: " half." },
+      wrong: { words: "double" },
+    },
+    several: {
+      task: { ...step.practice[0], correctOptions: [3, 1] },
+      right: { numbers: [1, 3] },
+      wrong: { numbers: [1] },
+    },
+  };
+  for (const [name, { task, right, wrong }] of Object.entries(kinds))
+    it(`${name}: stays when a second look agrees, and goes when it does not`, async () => {
+      const lesson = { ...step, practice: [task] };
+      expect(blocksOf(await finish(start(), model({ step: lesson, ...right }).services))).toContain(
+        "practice",
+      );
+      expect(
+        blocksOf(await finish(start(), model({ step: lesson, ...wrong }).services)),
+      ).not.toContain("practice");
+    });
+});
+
+describe("several roadmaps", () => {
+  const ready = async (id: string) => {
+    let p = { ...start(), id };
+    const { services } = model();
+    for (let job = nextJob(p); job; job = nextJob(p)) p = await runJob(p, job, services);
+    return { ...p, approved: true };
+  };
+  const none = { running: null, ahead: null };
+  it("are written one after the other, and a new plan does not have to wait", async () => {
+    const [a, b] = [await ready("01A"), await ready("01B")];
+    expect(nextInLine([b, a], none)?.id).toBe("01A");
+    expect(nextInLine([b, a], { running: "01B", ahead: null })?.id).toBe("01B");
+    expect(nextInLine([b, a], { running: "01A", ahead: "01B" })?.id).toBe("01B");
+    expect(nextInLine([a, { ...start(), id: "01C" }], none)?.id).toBe("01C");
+    expect(nextInLine([{ ...a, paused: true }, b], none)?.id).toBe("01B");
+    expect(nextInLine([{ ...a, paused: true }], none)).toBeNull();
+    // A lesson that was begun is finished first.
+    const begun = await runJob(a, nextJob(a)!, model().services);
+    const now = { running: "01A", ahead: "01B" };
+    expect(nextInLine([begun, b], now)?.id).toBe("01A");
+  });
+  it("saved before pausing was known wait for the learner", () => {
+    const { paused: _, ...old } = start();
+    expect(readProject(JSON.stringify(old))?.paused).toBe(true);
+    expect(readProject(JSON.stringify(start()))?.paused).toBe(false);
   });
 });
 
@@ -215,7 +311,7 @@ describe("the chain of jobs", () => {
     });
   });
   it("removes a question when a second look finds another answer", async () => {
-    const p = await finish(start(), model({ option: 2 }).services);
+    const p = await finish(start(), model({ numbers: [2] }).services);
     expect(blocksOf(p)).not.toContain("practice");
   });
   it("removes a wrong order, and keeps a right one", async () => {
@@ -226,11 +322,11 @@ describe("the chain of jobs", () => {
       items: ["Measure", "Round", "Store"],
       hints: ["What do you need first?", "Rounding needs a value."],
     };
-    const answers = { step: { ...step, practice: [order] }, option: 0 };
+    const answers = { step: { ...step, practice: [order] } };
     // The items are shown as Round, Measure, Store.
-    const right = await finish(start(), model({ ...answers, order: [2, 1, 3] }).services);
+    const right = await finish(start(), model({ ...answers, numbers: [2, 1, 3] }).services);
     expect(blocksOf(right)).toContain("practice");
-    const wrong = await finish(start(), model({ ...answers, order: [1, 2, 3] }).services);
+    const wrong = await finish(start(), model({ ...answers, numbers: [1, 2, 3] }).services);
     expect(blocksOf(wrong)).not.toContain("practice");
   });
   it("does not call a fact supported while something is missing", async () => {
@@ -242,7 +338,7 @@ describe("the chain of jobs", () => {
     const p = await finish(
       start(),
       model({
-        step: { ...step, drawing: { type: "code", shows: "The divider" } },
+        step: { ...step, pictures: [{ card: 0, type: "code", shows: "The divider" }] },
         drawing: { ...drawing, visual: code },
       }).services,
     );
@@ -251,12 +347,17 @@ describe("the chain of jobs", () => {
   it("draws music that can be played, and refuses notes without a key", async () => {
     const withMusic = (abc: string) =>
       model({
-        step: { ...step, drawing: { type: "music", shows: "The scale" } },
+        step: { ...step, pictures: [{ card: 0, type: "music", shows: "The scale" }] },
         drawing: { ...drawing, visual: { type: "music", abc } },
       }).services;
     const good = await finish(start(), withMusic("X:1\nM:4/4\nL:1/4\nQ:1/4=90\nK:C\nC D E F |]"));
     expect(blocksOf(good)).toContain("visual");
     expect(blocksOf(await finish(start(), withMusic("C D E F")))).not.toContain("visual");
+  });
+  it("puts each picture behind its own words", async () => {
+    const pictures = [2, 0, 1].map((card) => ({ card, type: "formula", shows: "The ratio" }));
+    const p = await finish(start(), model({ step: { ...step, pictures } }).services);
+    expect(blocksOf(p).slice(0, 6)).toEqual(["text", "visual", "text", "visual", "text", "visual"]);
   });
   it("keeps the step when the drawing fails", async () => {
     const p = await finish(start(), model({ drawing: { visual: { type: "plot" } } }).services);
@@ -304,7 +405,7 @@ it("a lesson about programming keeps each snippet next to its words", async () =
     step: {
       ...step,
       explanation: step.explanation.map((x) => ({ ...x, snippet })),
-      drawing: { type: "code", shows: "The program" },
+      pictures: [{ card: 0, type: "code", shows: "The program" }],
     },
   });
   const p = await finish(start(), services);

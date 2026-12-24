@@ -13,7 +13,10 @@
   display: flex;
   min-height: 72px;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--mr-space-4);
+}
+.mr-top .mr-brand {
+  margin-inline-end: auto;
 }
 .mr-brand {
   display: inline-flex;
@@ -617,6 +620,7 @@ button.mr-go {
   position: sticky;
   z-index: 5;
   display: flex;
+  justify-content: space-between;
   max-width: none;
   align-items: center;
   gap: var(--mr-space-4);
@@ -624,26 +628,8 @@ button.mr-go {
   background: var(--mr-paper);
   inset-block-start: 0;
 }
-.mr-bar [role="progressbar"] {
-  overflow: hidden;
-  height: 10px;
-  flex: 1;
-  border-radius: 5px;
-  background: var(--mr-sunken);
-}
-.mr-bar [role="progressbar"] span {
-  display: block;
-  height: 100%;
-  border-radius: 5px;
-  background: var(--mr-accent);
-  transform-origin: left;
-  transition: transform 400ms var(--mr-ease);
-}
-[dir="rtl"] .mr-bar [role="progressbar"] span {
-  transform-origin: right;
-}
 .mr-reader {
-  max-width: 800px;
+  max-width: 1080px;
   padding-block: var(--mr-space-8) 96px;
 }
 .mr-reader .mr-step {
@@ -657,6 +643,28 @@ button.mr-go {
     opacity: 0;
     transform: translateY(16px);
   }
+}
+.mr-totest {
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-cover-1);
+  color: var(--mr-on-cover);
+}
+.mr-totest p {
+  max-width: 56ch;
+  margin-block-end: var(--mr-space-6);
+}
+.mr-totest .mr-button {
+  border-color: var(--mr-on-cover);
+  background: transparent;
+  color: var(--mr-on-cover);
+}
+.mr-totest .mr-button[data-kind="primary"] {
+  background: var(--mr-on-cover);
+  color: var(--mr-cover-1);
+}
+.mr-totest .mr-button:focus-visible {
+  outline-color: var(--mr-sun);
 }
 .mr-button.mr-wide {
   min-height: 56px;

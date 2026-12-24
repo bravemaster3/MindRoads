@@ -4,7 +4,7 @@ import type { Depth, Project, Request, Subject } from "./project.ts";
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
 export const SCOPE_VERSION = "scope/7";
 export const STAGES_VERSION = "stages/3";
-export const STEPS_VERSION = "steps/4";
+export const STEPS_VERSION = "steps/5";
 
 /** "language" alone made a model put Rust beside French. */
 const SUBJECTS = [
@@ -39,7 +39,7 @@ export const StepsDraft = z.strictObject({
       z.strictObject({
         title: line(60),
         goal: line(140),
-        minutes: z.int().min(10).max(120),
+        minutes: z.int().min(5).max(60),
         needs: z.array(z.int().min(1).max(60)).max(3),
         topics: z
           .array(z.strictObject({ label: line(32), detail: line(220) }))
@@ -130,7 +130,7 @@ export const stepsMessages = (p: Project, at: number) => {
   const before = stages.slice(0, at).flatMap((s) => s.steps ?? []);
   const next = before.length + 1;
   return message(
-    `You plan the steps of ONE stage of a learning roadmap. A step teaches one idea or one skill in one sitting.
+    `You plan the steps of ONE stage of a learning roadmap. A step teaches one idea or one skill in one short sitting.
 
 - Make about ${steps} steps for this stage only. The first new step has number ${next}.
 - Never repeat what an earlier step teaches, not under another name either. Leave the later stages to themselves.
@@ -139,7 +139,7 @@ export const stepsMessages = (p: Project, at: number) => {
 - goal: what the learner can do after the step. It starts with a verb and has no full stop at the end.
 - needs: numbers of the steps that must come first, only the direct ones. Steps that do not depend on each other must not need each other: the learner may then choose. Only the numbers of earlier steps are allowed.
 - topics: 2 to 5 specific things the step covers. label: 1 to 4 words, a real term of the subject. detail: one or two sentences that already teach something about it.
-- minutes: honest time, with practice.
+- minutes: honest time for a short, visual lesson and a test of six questions, mostly 8 to 15. More only when something has to be built or played.
 - search: the idea of this step, in English, in 1 to 4 words, as the title of a chapter in a manual or textbook would name it.`,
     `${known(p)}
 

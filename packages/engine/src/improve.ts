@@ -1,6 +1,7 @@
 import {
   newId,
   sourcesUsedBy,
+  wordCount,
   type Block,
   type Id,
   type Source,
@@ -20,6 +21,25 @@ export const wishFor = (p: Project, id: Id, text: string): Project => ({
   ...p,
   drafts: without(p.drafts, id),
   wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, 500) } },
+});
+/** Lessons from before were long. This is for one that is worth making short. */
+const LONG = 110;
+export const isLong = (step: Step): boolean =>
+  step.blocks.some((b) => b.type === "text" && wordCount(b.body) > LONG);
+/** All of them at once, without asking for each. What was there stays an earlier version. */
+export const shortenAll = (p: Project): Project => ({
+  ...p,
+  paused: false,
+  wishes: {
+    ...p.wishes,
+    ...Object.fromEntries(
+      Object.entries(p.written).flatMap(([id, w]) =>
+        isLong(w.step) && !p.drafts[id] && (!p.wishes[id] || p.wishes[id].failed)
+          ? [[id, { text: "", auto: true }]]
+          : [],
+      ),
+    ),
+  },
 });
 export const dropWish = (p: Project, id: Id): Project => ({
   ...p,

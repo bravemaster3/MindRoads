@@ -1,18 +1,28 @@
 import type { Content, Step } from "@mindroads/format";
 import { draftReady, type Project } from "@mindroads/engine";
-import { StepView } from "@mindroads/renderers";
+import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
-import { finishStep, nextStep, openBlocks, useProgress } from "./progress.ts";
+import { finishStep, nextStep, openStep, useProgress } from "./progress.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 
-/** `?all` opens every block, for the screen tests. */
+/** `?all` shows the lesson and the questions together, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
 
-const Finished = ({ content, step, more }: { content: Content; step: Step; more: boolean }) => {
+const Finished = ({
+  content,
+  step,
+  more,
+  result,
+}: {
+  content: Content;
+  step: Step;
+  more: boolean;
+  result: TestResult | null;
+}) => {
   const { t } = useT();
   const next = nextStep(content, useProgress());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -30,6 +40,7 @@ const Finished = ({ content, step, more }: { content: Content; step: Step; more:
         {t(next || more ? "step.finished" : "step.finishedAll")}
       </h1>
       <p>{t("step.canNow", { goal: next || more ? step.goal : content.roadmap.title })}</p>
+      {result && <p>{t("test.result", { ...result })}</p>}
       {!next && more && <p>{t("make.nextWaits")}</p>}
       {next && (
         <a className="mr-go" href={stepHref(content, next.step.id)}>
@@ -59,12 +70,10 @@ export const StepPage = ({
   project?: Project | undefined;
 }) => {
   const { t, locale } = useT();
-  const progress = useProgress();
   const { id } = content.roadmap;
-  const total = step.blocks.length;
-  const known = progress.done[id]?.includes(step.id) ?? false;
-  const shown = everything || known ? total : Math.min(total, progress.open[step.id] ?? 1);
-  const [finished, setFinished] = useState(false);
+  const [phase, setPhase] = useState<"learn" | "test" | "finished">("learn");
+  const [result, setResult] = useState<TestResult | null>(null);
+  const questions = step.blocks.filter(isQuestion).length;
   const [drawn, setDrawn] = useState<Record<string, string | null>>({});
   const root = useRef<HTMLDivElement>(null);
   const onVisual = useCallback(
@@ -75,7 +84,8 @@ export const StepPage = ({
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, []);
+    openStep(id, step.id);
+  }, [id, step.id]);
 
   const [showNew, setShowNew] = useState(true);
   const draft = project && showNew ? draftReady(project, step.id) : null;
@@ -86,32 +96,24 @@ export const StepPage = ({
         : content.sources,
     [draft, project, content],
   );
-  const goOn = () => {
-    openBlocks(id, step.id, shown + 1);
-    requestAnimationFrame(() => {
-      const block = root.current?.querySelectorAll<HTMLElement>(".mr-block")[shown];
-      block?.focus({ preventScroll: true });
-      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-      block?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-    });
+  const finish = (score: TestResult | null) => {
+    finishStep(id, step.id);
+    setResult(score);
+    setPhase("finished");
   };
-  if (finished) return <Finished content={content} step={step} more={more} />;
+  const go = (to: "learn" | "test") => {
+    setPhase(to);
+    window.scrollTo(0, 0);
+  };
+  if (phase === "finished")
+    return <Finished content={content} step={step} more={more} result={result} />;
   return (
     <>
       <div className="mr-bar">
         <a className="mr-back" href={roadmapHref(content)}>
           {t("step.toMap")}
         </a>
-        <div
-          role="progressbar"
-          aria-label={t("step.progress")}
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={shown}
-        >
-          <span style={{ transform: `scaleX(${shown / total})` }} />
-        </div>
-        {project && (
+        {project && phase === "learn" && (
           <Button
             kind="quiet"
             onClick={() => {
@@ -130,28 +132,39 @@ export const StepPage = ({
         data-drawn={Object.values(drawn).filter((e) => e === null).length}
         data-failed={JSON.stringify(Object.values(drawn).filter((e) => e !== null))}
       >
-        {project && (
-          <VersionBar project={project} step={step} showNew={showNew} onShow={setShowNew} />
-        )}
-        <StepView step={draft ?? step} sources={sources} look={look} {...(draft ? {} : { shown })}>
-          {draft ? null : shown < total ? (
-            <Button kind="primary" className="mr-button mr-wide" onClick={goOn}>
-              {t("step.goOn")}
-            </Button>
-          ) : (
-            <Button
-              kind="primary"
-              className="mr-button mr-wide"
-              onClick={() => {
-                finishStep(id, step.id);
-                setFinished(true);
-              }}
+        {phase === "test" ? (
+          <StepTest step={step} look={look} onDone={finish} onBack={() => go("learn")} />
+        ) : (
+          <>
+            {project && (
+              <VersionBar project={project} step={step} showNew={showNew} onShow={setShowNew} />
+            )}
+            <StepView
+              step={draft ?? step}
+              sources={sources}
+              look={look}
+              whole={everything || draft !== null}
             >
-              {t("step.finish")}
-            </Button>
-          )}
-        </StepView>
-        {project && <StepTools project={project} step={step} />}
+              {draft ? null : questions > 0 ? (
+                <div className="mr-totest">
+                  <h2>{t("test.title")}</h2>
+                  <p>{t("test.intro", { count: questions })}</p>
+                  <div className="mr-actions">
+                    <Button kind="primary" className="mr-button mr-wide" onClick={() => go("test")}>
+                      {t("test.start")}
+                    </Button>
+                    <Button onClick={() => finish(null)}>{t("test.without")}</Button>
+                  </div>
+                </div>
+              ) : (
+                <Button kind="primary" className="mr-button mr-wide" onClick={() => finish(null)}>
+                  {t("step.finish")}
+                </Button>
+              )}
+            </StepView>
+            {project && <StepTools project={project} step={step} />}
+          </>
+        )}
       </main>
     </>
   );

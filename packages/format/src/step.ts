@@ -79,6 +79,18 @@ export const Exercise = z
   });
 export type Exercise = z.infer<typeof Exercise>;
 
+/** Capitals, spaces and a last full stop do not make an answer wrong. */
+const plain = (text: string) =>
+  text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[`'"\u2018\u2019\u201c\u201d]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?;,\u3002]+$/, "");
+export const isAccepted = (accepted: readonly string[], given: string): boolean =>
+  plain(given) !== "" && accepted.some((a) => plain(a) === plain(given));
+
 const id = { id: Id };
 export const Block = z.discriminatedUnion("type", [
   z.strictObject({ ...id, type: z.literal("text"), body: Inline }),

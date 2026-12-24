@@ -1,9 +1,12 @@
 import {
+  canGoOn,
+  isLong,
   isReady,
   planAgain,
   planBefore,
   plannedSteps,
   renameStep,
+  shortenAll,
   tryAgain,
   withoutStep,
   type Job,
@@ -101,6 +104,26 @@ const WrittenBy = ({ project }: { project: Project }) => {
         ))}
       </select>
     </label>
+  );
+};
+
+/** Roadmaps from before had long lessons. All of them can be made short with one press. */
+export const Shorten = ({ project }: { project: Project }) => {
+  const { t } = useT();
+  const waits = Object.values(project.wishes).filter((w) => w.auto && !w.failed).length;
+  const long = Object.values(project.written).filter((w) => isLong(w.step)).length;
+  if (waits > 0) return <Notice tone="info">{t("short.working", { count: waits })}</Notice>;
+  if (long === 0) return null;
+  return (
+    <Notice tone="info">
+      <p>{t("short.offer", { count: long })}</p>
+      <Button
+        kind="primary"
+        onClick={() => void edit(project.id, shortenAll).then(() => run(project.id))}
+      >
+        {t("short.go")}
+      </Button>
+    </Notice>
   );
 };
 
@@ -238,7 +261,11 @@ export const ProjectPage = ({ project }: { project: Project }) => {
     links: linksOf(project),
     steps: Object.fromEntries(steps.map((s) => [s.id, s])),
   };
-  const goOn = (act: (p: Project) => Project = (p) => p) => void edit(id, act).then(() => run(id));
+  const goOn = (act: (p: Project) => Project = (p) => p, first = false) =>
+    void edit(id, act).then(() => run(id, first));
+  /** Another roadmap is being written, and this one comes after it. */
+  const inLine = !running && maker.running !== null && canGoOn(project);
+  const other = maker.projects.find((p) => p.id === maker.running);
   const opened = open && road.steps[open.step];
   return (
     <main className="mr-page">
@@ -270,7 +297,14 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           ) : planned && !approved ? (
             <p>{t("make.review")}</p>
           ) : (
-            !trouble && !running && <p>{t("make.paused")}</p>
+            !trouble &&
+            !running && (
+              <p>
+                {inLine
+                  ? t("make.inLine", { title: other?.scope?.title ?? other?.request.topic ?? "" })
+                  : t("make.paused")}
+              </p>
+            )
           )}
           {approved && (
             <p>
@@ -285,8 +319,13 @@ export const ProjectPage = ({ project }: { project: Project }) => {
             <span style={{ transform: `scaleX(${ready.length / steps.length})` }} />
           </span>
         )}
-        {running && <Button onClick={() => void pause()}>{t("make.pause")}</Button>}
-        {!running && !trouble && !(planned && !approved) && (
+        {inLine && (
+          <Button kind="primary" onClick={() => void run(id, true)}>
+            {t("make.before")}
+          </Button>
+        )}
+        {(running || inLine) && <Button onClick={() => void pause(id)}>{t("make.pause")}</Button>}
+        {!running && !inLine && !trouble && !(planned && !approved) && (
           <Button kind="primary" onClick={() => goOn(failed ? tryAgain : undefined)}>
             {t(failed && failed + ready.length === steps.length ? "make.again" : "make.goOn")}
           </Button>
@@ -313,6 +352,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           )}
         </Notice>
       )}
+      <Shorten project={project} />
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {steps.length > 0 && (
@@ -352,11 +392,12 @@ export const ProjectPage = ({ project }: { project: Project }) => {
                   onClick={() => {
                     const first = open.step;
                     setOpen(null);
-                    goOn((p) => ({ ...p, approved: true, first }));
+                    goOn((p) => ({ ...p, approved: true, first }), true);
                   }}
                 >
-                  {t("make.writeThis")}
+                  {t("make.startHere")}
                 </Button>
+                <p>{t("make.startHereNote")}</p>
                 <PlanTools key={open.step} project={project} step={opened} />
               </>
             )
@@ -372,7 +413,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
               <p>{t("make.outline")}</p>
               <Button
                 kind="primary"
-                onClick={() => void writeNext(id, open.step).then(() => run(id))}
+                onClick={() => void writeNext(id, open.step).then(() => run(id, true))}
               >
                 {t("make.writeNext")}
               </Button>

@@ -2,6 +2,7 @@ import {
   contentOf,
   isReady,
   newProject,
+  nextInLine,
   nextJob,
   plannedSteps,
   readProject,
@@ -113,6 +114,8 @@ const load = async () => {
     if (content) contents[p.id] = content;
   }
   change({ loaded: true, projects, contents });
+  // What was not finished when the app closed goes on by itself.
+  void work();
 };
 if (inDesktopApp) void load().catch(() => change({ loaded: true }));
 
@@ -133,7 +136,8 @@ const services = {
   },
 };
 
-export const pause = async () => {
+/** Stops the model at once. The job of this moment is lost, and begins again later. */
+const interrupt = async () => {
   turn += 1;
   modelInUse = null;
   change({ running: null, job: null });
@@ -141,19 +145,21 @@ export const pause = async () => {
   await model.stop();
 };
 
-export const run = async (id: Id) => {
-  if (state.running === id) return;
-  if (state.running) await pause();
+/** Works through everything that waits, one job at a time, until nothing is left. */
+const work = async () => {
+  if (state.running) return;
   const mine = (turn += 1);
-  change({ running: id, problem: null });
   let started = 0;
+  let id: Id | null = null;
   try {
     for (;;) {
-      const project = find(id);
-      const job = project ? nextJob(project) : null;
+      const project = nextInLine(state.projects, { running: id, ahead });
+      const job = project && nextJob(project);
       if (!project || !job) break;
+      if (project.id !== id) started = 0;
+      id = project.id;
       beat({ since: performance.now(), words: 0, loading: false });
-      change({ job });
+      change({ running: id, job });
       if (job.kind !== "search" && modelInUse !== project.model) {
         beat({ loading: true });
         // Its own model may have been removed, or the roadmap came from another computer.
@@ -183,14 +189,38 @@ export const run = async (id: Id) => {
         started = 0;
       }
     }
-    await pause();
+    await interrupt();
   } catch (error) {
     if (mine !== turn) return;
-    await pause().catch(() => undefined);
-    change({
-      problem: { project: id, reason: error instanceof Error ? error.message : String(error) },
-    });
+    await interrupt().catch(() => undefined);
+    if (id)
+      change({
+        problem: { project: id, reason: error instanceof Error ? error.message : String(error) },
+      });
   }
+};
+
+/** The roadmap that the learner put before the others. */
+let ahead: Id | null = null;
+/** The learner wants this one to go on. It waits in line, or takes the next free moment. */
+export const run = async (id: Id, first = false) => {
+  if (first) ahead = id;
+  change({ problem: null });
+  await edit(id, (p) => ({ ...p, paused: false }));
+  void work();
+};
+/** Stops one roadmap. The others in line go on. */
+export const pause = async (id: Id) => {
+  const saved = edit(id, (p) => ({ ...p, paused: true }));
+  if (state.running === id) await interrupt();
+  await saved;
+  void work();
+};
+/** Changes a roadmap whose job of this moment is no longer wanted. */
+export const editNow = async (id: Id, act: (p: Project) => Project) => {
+  if (state.running === id) await interrupt();
+  await edit(id, act);
+  void work();
 };
 
 /** A short try after a download. It never gets in the way of a roadmap that is being made. */
@@ -221,7 +251,7 @@ export const tryModel = async (file: string) => {
 export const create = async (request: Request, modelName: string): Promise<Id> => {
   const project = newProject(newId(), request, modelName);
   await keep(project);
-  void run(project.id);
+  void work();
   return project.id;
 };
 export const edit = async (id: Id, act: (p: Project) => Project) => {
@@ -229,11 +259,12 @@ export const edit = async (id: Id, act: (p: Project) => Project) => {
   if (project) await keep(act(project));
 };
 export const removeProject = async (id: Id) => {
-  if (state.running === id) await pause();
+  if (state.running === id) await interrupt();
   await saving;
   await documents.remove(KIND, id);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });
+  void work();
 };
 /** The next one after the step that is being written now. */
 export const writeNext = (id: Id, step: Id) => edit(id, (p) => ({ ...p, first: step }));

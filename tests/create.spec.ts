@@ -23,10 +23,9 @@ const core = async (
     if (keys.includes("stages")) return stages;
     if (keys.includes("steps")) return plan((planned += 2) - 2);
     if (keys.includes("explanation")) return step;
-    if (keys.includes("verdicts"))
-      return { verdicts: [{ number: 1, missing: "", verdict: "supports" }] };
-    if (keys.includes("answers"))
-      return { answers: [{ number: 1, reasoning: "Equal ones.", option: 1, order: [] }] };
+    const { n1 } = schema.properties as { n1?: { properties: object } };
+    if (n1 && "verdict" in n1.properties) return { n1: { missing: "", verdict: "supports" } };
+    if (n1) return { n1: { reasoning: "Equal ones.", numbers: [1], words: "" } };
     return drawing;
   };
   await page.exposeFunction("playCore", async (command: string, args: Record<string, string>) => {
@@ -153,6 +152,8 @@ const check = async (page: Page, name: string) => {
     for (const colorScheme of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      // Whatever lies under the bar at the top cannot be measured.
+      await page.evaluate(() => window.scrollTo(0, 0));
       const extra = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
@@ -206,9 +207,8 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
 
   // The app closes in the middle of a step, and nothing before it is lost.
   await page.reload();
-  await expect(page.getByText("Paused. Everything so far is saved.")).toBeVisible();
   await expect(page.locator('[data-state="waiting"]')).toHaveCount(3);
-  await page.getByRole("button", { name: "Go on" }).click();
+  // It goes on by itself.
   await expect(page.getByText("Writing: Step number 4")).toBeVisible();
   // It shows what it is doing, and that time passes.
   await expect(page.locator(".mr-working [aria-current=step]")).toHaveText("Write");
@@ -241,11 +241,32 @@ test("pausing in the middle of a step keeps the plan and starts it again", async
   await expect(page.getByText("Paused.")).toBeVisible();
   await page.getByLabel("Model that writes it").selectOption("beta");
   await expect(page.getByLabel("Model that writes it")).toHaveValue("beta.gguf");
+  // What the learner stopped stays stopped, also after the app was closed.
+  await page.reload();
+  await expect(page.getByText("Paused.")).toBeVisible();
   // The late answer of the stopped model must not count.
   fake.letGo();
   await expect(page.getByText("0 of 4 steps written.")).toBeVisible();
   await page.getByRole("button", { name: "Go on" }).click();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+});
+
+test("a second roadmap is planned at once and written after the first", async ({ page }) => {
+  const fake = await core(page, { hold: /explanation/ });
+  for (const _ of [1, 2]) {
+    await ask(page);
+    await page.getByRole("button", { name: "Plan my roadmap" }).click();
+    if (_ === 2) {
+      // The lesson that was begun is finished, then the plan comes before the next lesson.
+      await expect(page.getByText(/^Waiting in line/)).toBeVisible();
+      await check(page, "in-line");
+      fake.letGo();
+    }
+    await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  }
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await page.goto("/?lang=en#/");
+  await expect(page.getByText("steps written")).toHaveCount(0);
 });
 
 test("changing the plan and a step with words, and adding a video", async ({ page }) => {
@@ -263,7 +284,7 @@ test("changing the plan and a step with words, and adding a video", async ({ pag
   // One lesson, straight from the outline.
   await page.getByRole("button", { name: /^Step number 3/ }).click();
   await expect(page.getByText("This is only the outline.")).toBeVisible();
-  await page.getByRole("button", { name: "Write this lesson now" }).click();
+  await page.getByRole("button", { name: "Start with this lesson" }).click();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
   await page.getByRole("button", { name: /^Step number 3/ }).click();
   await page.getByRole("link", { name: "Start this step" }).click();

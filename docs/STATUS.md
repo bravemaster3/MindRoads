@@ -7,8 +7,8 @@ Updated: 2026-12-24. **Phase 2 is under way: the app makes roadmaps with a local
 - Phase 0: monorepo, lint rules with package boundaries, CI, English and French text, design tokens, desktop core in Rust (model process and job clock), network guard for Node, quote matching, first step writer, four MCP tools, timing of two local models.
 - `format`: the whole roadmap, versions, canonical JSON and hashes, comparing, combining, `.mindroad` files, JSON Schema.
 - `renderers`: every block type, and every visual type except `simulation`.
-- App: home, roadmap and step screens with four example roadmaps (piano, orbits, bread, electronics). The map, its topics and the boxes in drawings open for details. Progress, opened files and the place in a step are remembered.
-- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in manuals, open textbooks, Wikipedia, Wikiversity, Wikibooks and the works that articles refer to ([record](decisions/0010-varied-sources-and-snippets.md)), guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map with signs of life, pause and go on. Steps and plans change by saying what should be different, with old and new side by side ([record](decisions/0008-changing-steps-and-videos.md)). Videos play inside a step. The app looks at the computer, suggests a model that fits, downloads it and measures it ([record](decisions/0009-choosing-a-model.md)).
+- App: home, roadmap and step screens with four example roadmaps (piano, orbits, bread, electronics). The map, its topics and the boxes in drawings open for details. Progress and opened files are remembered.
+- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in manuals, open textbooks, Wikipedia, Wikiversity, Wikibooks and the works that articles refer to ([record](decisions/0010-varied-sources-and-snippets.md)), guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map with signs of life, pause and go on. Steps and plans change by saying what should be different, with old and new side by side ([record](decisions/0008-changing-steps-and-videos.md)). Videos play inside a step. Lessons are a summary, short cards with pictures or code, and then a test on its own screen ([record](decisions/0011-short-lessons-then-a-test.md)). Several roadmaps wait in a line, and unfinished ones go on when the app opens, unless the learner paused them. The app looks at the computer, suggests a model that fits, downloads it and measures it ([record](decisions/0009-choosing-a-model.md)).
 - Setup guide for a new computer: [SETUP.md](SETUP.md), tried on a second Windows computer.
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
 
@@ -31,7 +31,7 @@ The rest of Phase 2:
 - In the plan, steps cannot be moved yet.
 - The app does not search YouTube itself. That would need a key from Google for everybody, and nobody should have to arrange one. It opens the search in the browser.
 - The list of models comes with the app. Updating it from the hub, signed, is Phase 4.
-- Choices and numbers are checked. Other exercises show the answer to compare. The full hint ladder, reviews and help styles are Phase 3.
+- What was done away from the screen, and answers in own words, the learner marks alone. The result of a test is shown and not kept yet. The full hint ladder, reviews and help styles are Phase 3.
 - Progress and opened files live in the web view of the app. They move to the database in Phase 3. Roadmaps made in the app are in the database.
 - Comparing and combining have no screens yet (Phase 6).
 
@@ -41,10 +41,10 @@ The rest of Phase 2:
 - A minimised window keeps drawing and wastes battery. The core should tell the page when it is minimised (Phase 2).
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
 - The smallest model often ends with a lesson without tasks, because the check takes the bad ones out.
-- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five lessons with the new sources. The goal is 80%, on all topics.
+- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The goal is 80%, on all topics.
 - Topics without a manual in the list, such as crafts and history, still rest mostly on Wikipedia and its sister projects.
 - Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. It now names the address of this repository.
-- Snippets in lessons are looked at twice by the model, but never run. One of the 12 that we tried did not work.
+- Snippets in lessons are looked at twice by the model, but never run. One of the 12 in the long lessons did not work. All 7 in the short ones did.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.
 - pnpm keeps linked folders in its store. On Windows, CI does not cache them, because they come back unreadable.
 - pnpm warns that `enableGlobalVirtualStore` gets a new name in pnpm 13.

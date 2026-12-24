@@ -57,13 +57,22 @@ test("home, first visit and dark", async ({ page }) => {
 test("a learner works through a step with the keyboard, and comes back later", async ({ page }) => {
   await page.goto("/?lang=en#/");
   await page.getByRole("link", { name: /^Start here/ }).press("Enter");
+  await expect(page.locator(".mr-lesson").first()).toBeVisible();
+  // The lesson has no questions in it. They come after it, one at a time.
+  await expect(page.locator('[data-block="practice"], [data-block="predict"]')).toHaveCount(0);
+  await check(page, "lesson");
+  await page.getByRole("button", { name: "Start the test" }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Question 1 of/);
   await expect(page.locator(".mr-block")).toHaveCount(1);
-  const more = page.getByRole("button", { name: "Continue" });
-  await more.press("Enter");
-  await expect(page.locator(".mr-block").nth(1)).toBeFocused();
-  await page.reload();
-  await expect(page.locator(".mr-block")).toHaveCount(2);
-  while (await more.count()) await more.press("Enter");
+  await page.getByRole("button", { name: "Look at the lesson" }).press("Enter");
+  await expect(page.locator(".mr-lesson").first()).toBeVisible();
+  await page.getByRole("button", { name: "Start the test" }).press("Enter");
+  const skip = page.getByRole("button", { name: "Skip this question" });
+  while (await skip.count()) await skip.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("0 of");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page.getByRole("button", { name: /missed/ })).toBeVisible();
+  await check(page, "test-result");
   await page.getByRole("button", { name: "Finish this step" }).press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("One more station filled");
   await check(page, "finished");
@@ -123,6 +132,59 @@ test("answers are checked, and hints open one after the other", async ({ page })
   await answer.press("Enter");
   await expect(page.getByText("That is right.")).toBeVisible();
 });
+
+for (const [slug, make] of Object.entries(examples))
+  test(`every question of ${slug} can be answered right`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { roadmap, steps } = await make();
+    for (const step of Object.values(steps)) {
+      await page.goto(`/?lang=en#/road/${roadmap.id}/${step.id}`);
+      await page.getByRole("button", { name: "Start the test" }).click();
+      for (const b of step.blocks) {
+        if (!["predict", "practice", "explain_back", "project"].includes(b.type)) continue;
+        if (b.type !== "practice" || b.exercise.kind === "do_it_offline") {
+          await page.getByRole("button", { name: "I had it" }).click();
+          await expect(page.getByRole("button", { name: "I had it" })).toHaveAttribute(
+            "aria-pressed",
+            "true",
+          );
+        } else {
+          const e = b.exercise;
+          const groups = page.locator(".mr-pairs .mr-options");
+          if (e.kind === "order")
+            for (const i of e.answer.order)
+              await page.locator(".mr-options button").nth(i).press("Enter");
+          else if (e.kind === "match")
+            for (const [l, r] of e.answer.pairs) {
+              await groups.first().getByRole("button").nth(l).press("Enter");
+              await groups.last().getByRole("button").nth(r).press("Enter");
+            }
+          else if (e.kind === "label_visual") {
+            const labels = e.answer.labels.toSorted((x, y) => x.localeCompare(y));
+            for (const [l, label] of e.answer.labels.entries()) {
+              await groups.first().getByRole("button").nth(l).press("Enter");
+              await groups.last().getByRole("button").nth(labels.indexOf(label)).press("Enter");
+            }
+          } else if (e.kind === "choice")
+            for (const i of e.answer.correct)
+              await page.locator(".mr-options input").nth(i).check();
+          else
+            await page
+              .getByLabel("Your answer")
+              .fill(e.kind === "numeric" ? String(e.answer.value) : e.answer.accepted[0]!);
+          await page.getByRole("button", { name: "Check" }).click();
+          await expect(page.getByText("That is right.")).toBeVisible();
+          if (e.kind === "order" || e.kind === "match" || e.kind === "label_visual")
+            for (const width of [360, 1440]) {
+              await page.setViewportSize({ width, height: 900 });
+              await check(page, `test-${e.kind}-${width}`);
+            }
+        }
+        await page.getByRole("button", { name: /^(Next question|See the result)$/ }).click();
+      }
+      await expect(page.getByText("You know this step.")).toBeVisible();
+    }
+  });
 
 test("a saved file opens again, and a bad one is refused", async ({ page }) => {
   await page.goto("/?lang=en#/");

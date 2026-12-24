@@ -54,10 +54,18 @@ export interface PlannedStage {
   /** Null until this stage is planned. */
   steps: PlannedStep[] | null;
 }
+export interface Drawing {
+  type: Drawable;
+  shows: string;
+  /** The block it stands behind. */
+  after?: Id;
+}
 export interface Written {
   step: Step;
   /** The drawing the writer asked for, until it is made or given up. */
-  drawing: { type: Drawable; shows: string } | null;
+  drawing: Drawing | null;
+  /** The ones that come after it. Projects from before had one at most. */
+  later?: Drawing[];
   judged: boolean;
 }
 export interface Trouble {
@@ -81,11 +89,16 @@ export interface Project {
   stages: PlannedStage[] | null;
   /** The learner has seen the plan and said yes. */
   approved: boolean;
+  /** The learner stopped it. It then waits for them, also after the app was closed. */
+  paused: boolean;
   /** Written before all others. */
   first: Id | null;
   written: Record<Id, Written>;
-  /** What the learner wants changed in a step. "failed" says why it did not work. */
-  wishes: Record<Id, { text: string; failed?: string }>;
+  /**
+   * What the learner wants changed in a step. "failed" says why it did not work. With "auto" the
+   * new version takes the place of the old one by itself, and the old one stays an earlier version.
+   */
+  wishes: Record<Id, { text: string; failed?: string; auto?: boolean }>;
   /** New versions of steps that wait for the learner to choose. */
   drafts: Record<Id, Written>;
   /** Versions from before, oldest first. */
@@ -115,6 +128,7 @@ export const newProject = (
   withoutSources: false,
   stages: null,
   approved: false,
+  paused: false,
   first: null,
   written: {},
   wishes: {},
@@ -131,7 +145,9 @@ export const readProject = (text: string): Project | null => {
   try {
     const saved = JSON.parse(text) as Project;
     if (saved.version !== 1) return null;
-    return { ...newProject(saved.id, saved.request, saved.model, saved.created), ...saved };
+    const base = newProject(saved.id, saved.request, saved.model, saved.created);
+    // From before pausing was written down. Nobody knows, so the learner decides.
+    return Object.assign(base, { paused: true }, saved);
   } catch {
     return null;
   }

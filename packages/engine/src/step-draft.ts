@@ -8,6 +8,7 @@ import {
   MAX_QUOTE_WORDS,
   type Block,
   type Claim,
+  type Drawable,
   type Exercise,
   type Id,
   type Topic,
@@ -25,17 +26,34 @@ const Fact = z.strictObject({
   passage: z.int().min(0).max(20),
   quote: z.string().max(260),
 });
-const prompt = text(10, 500);
-const hints = z.array(text(5, 300)).min(2).max(3);
+const prompt = text(10, 300);
+const hints = z.array(text(5, 200)).length(2);
 /** Comes before the answer in every kind: a model writes in this order, so it thinks first. */
-const explanation = text(10, 500);
+const explanation = text(10, 300);
 const Practice = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("choice"),
     prompt,
-    options: z.array(text(1, 160)).min(3).max(4),
+    options: z.array(text(1, 160)).min(2).max(5),
     explanation,
-    correctOption: z.int().min(1).max(4),
+    correctOptions: z.array(z.int().min(1).max(5)).min(1).max(4),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("match"),
+    prompt,
+    explanation,
+    pairs: z
+      .array(z.strictObject({ left: text(1, 80), right: text(1, 120) }))
+      .min(3)
+      .max(5),
+    hints,
+  }),
+  z.strictObject({
+    kind: z.literal("fill"),
+    prompt,
+    explanation,
+    accepted: z.array(text(1, 60)).min(1).max(4),
     hints,
   }),
   z.strictObject({
@@ -63,7 +81,6 @@ const Practice = z.discriminatedUnion("kind", [
   }),
 ]);
 export const DRAWINGS = [
-  "none",
   "concept_map",
   "flow",
   "mindmap",
@@ -78,6 +95,15 @@ export const DRAWINGS = [
   "music",
 ] as const;
 
+/** More pictures cost the learner's time and the computer's. */
+const MAX_DRAWINGS = 3;
+/** What to draw. Card 0 is the picture of the whole step. */
+const Picture = z.strictObject({
+  card: z.int().min(0).max(6),
+  type: z.enum(DRAWINGS),
+  shows: text(5, 300),
+});
+
 /** Code that belongs to one idea. The language is text for a tree of folders and files. */
 const Snippet = z.strictObject({
   language: text(1, 20),
@@ -87,30 +113,30 @@ const Snippet = z.strictObject({
 
 export const StepDraft = z.strictObject({
   title: text(3, 120),
-  warning: z.string().max(400),
-  predict: z.strictObject({ question: text(10, 400), reveal: text(10, 500) }),
+  warning: z.string().max(300),
+  inShort: z.array(text(5, 200)).min(2).max(4),
   explanation: z
     .array(
       z.strictObject({
         heading: text(3, 70),
-        text: text(40, 1800),
+        text: text(20, 700),
         snippet: Snippet.optional(),
         facts: z.array(Fact).max(2),
       }),
     )
     .min(2)
     .max(6),
+  pictures: z.array(Picture).max(MAX_DRAWINGS),
   example: z.strictObject({
-    problem: text(10, 400),
-    parts: z.array(text(5, 300)).min(2).max(5),
+    problem: text(10, 300),
+    parts: z.array(text(5, 240)).min(2).max(5),
   }),
-  practice: z.array(Practice).min(1).max(3),
+  practice: z.array(Practice).min(1).max(7),
   explainBack: z.strictObject({
     prompt: text(10, 300),
     mustMention: z.array(text(2, 120)).min(2).max(4),
   }),
   readMore: z.array(z.strictObject({ passage: z.int().min(1).max(20), why: text(5, 200) })).max(2),
-  drawing: z.strictObject({ type: z.enum(DRAWINGS), shows: z.string().max(400) }),
 });
 export type StepDraft = z.infer<typeof StepDraft>;
 
@@ -118,14 +144,46 @@ export const jsonSchemaOf = (schema: z.ZodType) => {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, { target: "draft-2020-12" });
   return rest;
 };
-/** Only lessons about programming are asked for snippets, and there no part may forget it. */
+/** Lessons about programming show a snippet on every card, and the others get more pictures. */
 export const stepDraftJsonSchema = (withCode = false) => {
   const part = StepDraft.shape.explanation.element;
   const parts = (
     withCode ? part.required({ snippet: true }) : part.omit({ snippet: true })
   ).array();
-  return jsonSchemaOf(StepDraft.extend({ explanation: parts.min(withCode ? 3 : 2).max(6) }));
+  return jsonSchemaOf(
+    StepDraft.extend({
+      explanation: parts.min(3).max(6),
+      pictures: withCode
+        ? StepDraft.shape.pictures.length(1)
+        : StepDraft.shape.pictures.length(MAX_DRAWINGS),
+      practice: StepDraft.shape.practice.min(5),
+    }),
+  );
 };
+
+/** A comment that says what code would do teaches nobody to write it. */
+const onlyRemarks = ({ language, code }: z.infer<typeof Snippet>) =>
+  language !== "text" &&
+  withoutFence(code)
+    .split("\n")
+    .every((x) => /^\s*(?:$|#(?!include|\[|!)|\/\/|--|\/?\*|<!--)/.test(x));
+/** One or two of them are left out later. If most are like that, the writer has to try again. */
+const fewLines = (draft: StepDraft) => {
+  const given = draft.explanation.flatMap((x) => (x.snippet?.code.trim() ? [x.snippet] : []));
+  return given.filter(onlyRemarks).length * 2 > given.length
+    ? ["most snippets have only comments. Write the real lines that do it"]
+    : [];
+};
+
+/** A learner wants to see the idea at once. Longer texts go back to the writer. */
+export const MAX_WORDS = 75;
+const tooLong = (draft: StepDraft) =>
+  draft.explanation.flatMap(({ text }, i) => {
+    const words = wordCount(text);
+    return words > MAX_WORDS
+      ? [`explanation.${i}.text has ${words} words. Write at most 50, and leave the rest out`]
+      : [];
+  });
 
 export interface Passage {
   sourceId: Id;
@@ -147,7 +205,8 @@ export type BuildResult =
       quotes: QuoteReport[];
       /** Tasks that could not be used, with the reason. */
       dropped: string[];
-      drawing: StepDraft["drawing"] | null;
+      /** What to draw, the picture of the whole step first. */
+      drawings: { type: Drawable; shows: string; after: Id }[];
     }
   | { ok: false; errors: string[] };
 
@@ -216,6 +275,19 @@ const saidIn = (fact: string, part: string) => {
 };
 
 const roundTo = (value: number, digits: number) => Number(value.toPrecision(digits));
+/** Models miscount. A picture stands behind the card that speaks about what it shows. */
+const cardFor = (draft: StepDraft, { card, shows }: z.infer<typeof Picture>): number => {
+  if (card === 0) return 0;
+  const drawn = new Set(wordsOf(shows).filter((w) => w.length > 3));
+  // The heading says best what a card is about.
+  const score = ({ heading, text }: StepDraft["explanation"][number]) =>
+    [...drawn].filter((w) => wordsOf(text).includes(w)).length +
+    3 * wordsOf(heading).filter((w) => drawn.has(w)).length;
+  const scores = draft.explanation.map(score);
+  const best = Math.max(...scores);
+  return best === 0 || scores[card - 1] === best ? card : scores.indexOf(best) + 1;
+};
+
 /** Same input, same order, and never the order it came in. */
 const mixed = (count: number): number[] => {
   const order = Array.from({ length: count }, (_, i) => (i * 2 + 1) % (count | 1));
@@ -240,7 +312,7 @@ export const withoutFence = (code: string) =>
 
 const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
   const source = withoutFence(s?.code ?? "");
-  if (!s || !source.trim()) return [];
+  if (!s || !source.trim() || onlyRemarks(s)) return [];
   const language = s.language.toLowerCase().trim();
   const visual = {
     type: "code" as const,
@@ -255,13 +327,40 @@ const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
   const common = { prompt: p.prompt, hints: p.hints, explanation: p.explanation };
   switch (p.kind) {
     case "choice":
-      if (p.correctOption > p.options.length) throw new Error("correctOption does not exist");
+      if (p.correctOptions.some((n) => n > p.options.length))
+        throw new Error("a correct option does not exist");
+      if (new Set(p.correctOptions).size === p.options.length)
+        throw new Error("every option is right");
       return {
         ...common,
         kind: "choice",
         data: { options: withoutReasons(p.options) },
-        answer: { correct: [p.correctOption - 1] },
+        answer: { correct: [...new Set(p.correctOptions)].sort((a, b) => a - b).map((n) => n - 1) },
       };
+    case "match": {
+      const lefts = p.pairs.map((x) => x.left.trim());
+      const rights = p.pairs.map((x) => x.right.trim());
+      if (new Set(lefts).size < lefts.length || new Set(rights).size < rights.length)
+        throw new Error("two pairs share a side, so more than one answer is right");
+      const order = mixed(rights.length);
+      return {
+        ...common,
+        kind: "match",
+        data: { left: lefts, right: order.map((from) => rights[from]!) },
+        answer: { pairs: lefts.map((_, i) => [i, order.indexOf(i)]) },
+      };
+    }
+    case "fill": {
+      if (!/_{3,}/.test(p.prompt)) throw new Error("there is no gap to fill");
+      const longest = Math.max(...p.accepted.map((a) => wordCount(a)));
+      if (longest > 5) throw new Error("the answer is too long to compare");
+      return {
+        ...common,
+        kind: "short_answer",
+        data: { maxWords: Math.max(1, longest) },
+        answer: { accepted: p.accepted },
+      };
+    }
     case "numeric": {
       // What models write when the answer is not a number at all.
       if (/^\s*0?\s*$/.test(p.calculation)) throw new Error("the answer is not a number");
@@ -324,6 +423,8 @@ export const buildStep = (
   const stuck = stuckText(draft);
   if (stuck !== null)
     return { ok: false, errors: [`this text repeats itself: ${stuck.slice(0, 60)}`] };
+  const poor = [...tooLong(draft), ...fewLines(draft)];
+  if (poor.length) return { ok: false, errors: poor };
 
   const quotes: QuoteReport[] = [];
   const indexes = passages.map((p) => indexPage(p.text));
@@ -363,19 +464,26 @@ export const buildStep = (
       return [];
     }
   });
-  const parts = draft.example.parts;
+  const summary = newId();
+  const cards = draft.explanation.map(() => newId());
+  // First what there is to learn, then what tests it.
   const blocks: Block[] = [
     ...(draft.warning.trim()
       ? [{ id: newId(), type: "warning" as const, body: draft.warning }]
       : []),
-    { id: newId(), type: "predict", ...draft.predict },
-    ...draft.explanation.flatMap((part): Block[] => {
+    {
+      id: summary,
+      type: "text",
+      // A list and nothing else: the reader shows it as the summary.
+      body: draft.inShort.map((x) => `- ${withoutNotes(x).replace(/^[-*\s]+/, "")}`).join("\n"),
+    },
+    ...draft.explanation.flatMap((part, i): Block[] => {
       const own = part.facts.filter((f) => saidIn(f.text, part.text)).map(claimOf);
       claims.push(...own);
       const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
       return [
         {
-          id: newId(),
+          id: cards[i]!,
           type: "text",
           body: `**${part.heading.replaceAll("*", "")}**\n\n${withoutNotes(part.text)}${marks && ` ${marks}`}`,
         },
@@ -386,8 +494,7 @@ export const buildStep = (
       id: newId(),
       type: "worked_example",
       problem: draft.example.problem,
-      // The learner finishes it (SPEC 6, fading).
-      parts: parts.map((x, i) => ({ text: x, hidden: i > 0 && i === parts.length - 1 })),
+      parts: draft.example.parts.map((x) => ({ text: x, hidden: false })),
     },
     ...draft.readMore.flatMap((r, i, all): Block[] => {
       const id = passages[r.passage - 1]?.sourceId;
@@ -421,7 +528,12 @@ export const buildStep = (
         step: step.data,
         quotes,
         dropped,
-        drawing: draft.drawing.type === "none" ? null : draft.drawing,
+        // From top to bottom, and never two behind the same card.
+        drawings: draft.pictures
+          .map((x) => ({ ...x, card: cardFor(draft, x) }))
+          .filter((x, i, all) => all.findIndex((y) => y.card === x.card) === i)
+          .sort((x, y) => x.card - y.card)
+          .map(({ card, type, shows }) => ({ type, shows, after: cards[card - 1] ?? summary })),
       }
     : { ok: false, errors: describeIssues(step.error) };
 };
