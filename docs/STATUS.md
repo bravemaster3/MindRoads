@@ -42,7 +42,7 @@ The rest of Phase 2:
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
 - The smallest model (Gemma 4 E2B) makes a lesson in about a minute and a half, in the language of the learner, but it is weak. In five lessons in French, Swedish, Spanish and German, none of 16 facts was fully supported by a source. Some lessons end with only one or two questions that code can mark.
 - If the model program breaks off, the app starts it again and repeats that one job. If it breaks a second time, it says so.
-- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The goal is 80%, on all topics.
+- Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The middle models are between: 14 of 22 in six lessons, two for each model. The goal is 80%, on all topics.
 - Topics without a manual in the list still rest mostly on Wikipedia and its sister projects.
 - Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. It now names the address of this repository.
 - Snippets in lessons are looked at twice by the model, but never run. One of the 12 in the long lessons did not work. All 7 in the short ones did.

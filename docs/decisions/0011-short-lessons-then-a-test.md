@@ -33,5 +33,7 @@ One lesson each on four topics (geospatial, vaccines, Rust, bicycle repair in Fr
 ## Small models
 
 - They could not say what kind of subject a topic is. The smallest was right for 3 of 10 topics, and one model taught baking with Python code. Labels that say what the learner does ("making or doing by hand" instead of "craft") solved it: 15 to 17 of 17 topics with all five models. `pnpm eval:subjects` measures it.
+- They misspell what they want to look up, and then nothing fits. With fewer than four pages, the app looks up the topic itself, as the learner wrote it.
+- Some lessons named no fact at all, so nothing in them was marked as without a source. Such a lesson goes back once.
 - They read English sources and then wrote in English, also for a French topic. The language now stands at the end of every question, and code counts the most common English words in plans and lessons. Too many, and the text goes back.
 - Gemma 4 E2B thought unseen, although we ask every model not to. A budget of zero for thinking stops it. One look at the questions took 4 seconds instead of 18.

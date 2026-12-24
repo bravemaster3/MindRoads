@@ -22,6 +22,7 @@ import {
   nextJob,
   runJob,
   tryAgain,
+  type Job,
   type Services,
   fits,
 } from "./run.ts";
@@ -447,4 +448,36 @@ it("sends a plan back that is in English when the learner reads French", async (
   // Somebody who learns English in French meets a lot of it.
   const english = model({ scope: { ...scope, subject: "speaking_a_foreign_language" } });
   expect((await runJob(french(start()), { kind: "scope" }, english.services)).trouble).toBeNull();
+});
+
+it("looks up the topic itself when the names of the model lead nowhere", async () => {
+  const asked: string[] = [];
+  const connector = {
+    id: "wikipedia" as const,
+    search: (query: string) => {
+      asked.push(query);
+      const found = { title: "Voltage divider", url: "https://en.wikipedia.org/wiki/Divider" };
+      return Promise.resolve(
+        query === "Voltage dividers"
+          ? [
+              {
+                ...found,
+                publisher: "Wikipedia",
+                licence: "CC BY-SA 4.0",
+                kind: "encyclopedia" as const,
+              },
+            ]
+          : [],
+      );
+    },
+  };
+  const services = { ...model().services, connectors: [connector] };
+  let p = start();
+  p = { ...p, request: { ...p.request, topic: "Voltage dividers" } };
+  p = await runJob(p, { kind: "scope" }, services);
+  for (const query of p.scope!.queries)
+    p = await runJob(p, { kind: "search", query } as Job, services);
+  expect(asked).toHaveLength(p.scope!.queries.length + 1);
+  expect(asked.at(-1)).toBe("Voltage dividers");
+  expect(Object.keys(p.pages)).toHaveLength(1);
 });

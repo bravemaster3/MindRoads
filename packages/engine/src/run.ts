@@ -245,8 +245,11 @@ const makeRoom = (p: Project, pages: Project["pages"]) => {
   if (old) delete pages[old];
 };
 
+/** With fewer pages than this, the names that the model gave were of little use. */
+const FEW_PAGES = 4;
+
 /** Looks up one thing and keeps the pages that can be read. */
-const collect = async (p: Project, query: string, s: Services) => {
+const collect = async (p: Project, query: string, s: Services, alone = false) => {
   const pages = { ...p.pages };
   const have = new Set(Object.values(pages).map((x) => x.source.url));
   // Projects from before the field existed do without.
@@ -290,7 +293,7 @@ const collect = async (p: Project, query: string, s: Services) => {
     });
   // "Ownership" alone finds laws about guns. With "Rust" it finds the right page.
   const known = new Set(wordsOf(query));
-  const wanted = wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
+  const wanted = alone || wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
   const subject = p.scope?.subject;
   const connectors = (s.connectors ?? openConnectors(s.fetcher)).filter(
     // "Rust" is a disease of wheat too. Papers only help where they are about the subject itself.
@@ -456,6 +459,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const coding = p.scope!.subject === "programming";
   const old = p.written[id]?.step;
   const wish = p.wishes[id]?.text;
+  let first = true;
   const built = await insist(
     s,
     stepWriterMessages({
@@ -475,6 +479,8 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
     coding ? 9000 : 7000,
     (answer) => {
       const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
+        // Asked once. A model that still finds nothing must not cost the learner the lesson.
+        wantsFacts: first,
         id,
         title: plan.title,
         topics: plan.topics,
@@ -482,6 +488,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
         // A lesson that teaches English is full of it, whatever language explains it.
         ...(p.scope!.subject === "language" ? {} : { language: p.request.language }),
       });
+      first = false;
       return result.ok ? { ok: true, value: result } : result;
     },
   );
@@ -738,9 +745,16 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         );
       }
       case "search": {
-        const { pages, answered, reason } = await collect(p, job.query, s);
+        let { pages, answered, reason } = await collect(p, job.query, s);
         const searched = [...p.searched, job.query];
         const last = p.scope!.queries.every((q) => searched.includes(q));
+        // Small models misspell what they want to look up. The learner knows the name of the topic.
+        if (last && Object.keys(pages).length < FEW_PAGES) {
+          const more = await collect({ ...p, pages }, p.request.topic, s, true);
+          pages = more.pages;
+          answered ||= more.answered;
+          reason ||= more.reason;
+        }
         if (last && !answered && Object.keys(pages).length === 0)
           return noteProblem(p, "offline", reason);
         return { ...p, pages, searched };

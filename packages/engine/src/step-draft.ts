@@ -333,7 +333,11 @@ const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
 };
 
 const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
-  const common = { prompt: p.prompt, hints: p.hints, explanation: p.explanation };
+  const common = {
+    prompt: p.prompt,
+    hints: p.hints,
+    explanation: p.explanation,
+  };
   switch (p.kind) {
     case "choice":
       if (p.correctOptions.some((n) => n > p.options.length))
@@ -414,6 +418,8 @@ export interface StepFrame {
   noNumbers?: boolean;
   /** BCP 47 tag. Left out where the lesson may be full of English, because it teaches it. */
   language?: string;
+  /** Sends a lesson back that names nothing to check, although there is something to check it with. */
+  wantsFacts?: boolean;
 }
 
 /**
@@ -439,6 +445,9 @@ export const buildStep = (
       ...draft.inShort,
       ...draft.explanation.map((x) => x.text),
     ]),
+    ...(frame.wantsFacts && passages.length && !draft.explanation.some((x) => x.facts.length)
+      ? ["there are no facts. Give 1 or 2 for every card that states something a passage proves"]
+      : []),
     ...tooLong(draft),
     ...fewLines(draft),
   ];

@@ -221,6 +221,13 @@ describe("buildStep", () => {
     expect(shown(["1. Mix", "2. Bake"])).toEqual({ options: ["Mix", "Bake"] });
     expect(shown(["A. Einstein", "N. Bohr"])).toEqual({ options: ["A. Einstein", "N. Bohr"] });
   });
+  it("sends a lesson without facts back, when it is asked to", () => {
+    const frame = { wantsFacts: true };
+    const result = buildStep(draft([]), "Explain an orbit", 15, passages, frame);
+    expect(result.ok ? "" : result.errors.join()).toContain("no facts");
+    expect(buildStep(draft([claim("", 0)]), "Explain", 15, passages, frame).ok).toBe(true);
+    expect(buildStep(draft([]), "Explain an orbit", 15, [], frame).ok).toBe(true);
+  });
   it("does not call the name of a mistake a fact", () => {
     const base = draft([]);
     const text = "Mistake: the station keeps falling. Solution: look again.";

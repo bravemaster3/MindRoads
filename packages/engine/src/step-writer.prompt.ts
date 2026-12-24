@@ -2,7 +2,7 @@ import { languageName, reminder } from "./own-language.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/14";
+export const STEP_WRITER_VERSION = "step-writer/15";
 
 export interface StepWriterInput {
   title?: string;
@@ -45,7 +45,7 @@ The test. It comes after the lesson, on its own screen:
   - numeric: only when there is something to calculate. calculation: the sum that gives the answer, with numbers and + - * / ^ ( ) sqrt only. A program works it out, so do not give the result yourself. unit: may be empty.
   - do: something to do or make away from this text. checklist: 2 to 5 checks. success: how the learner sees that it worked. At most one.
 - explanation of a question: one or two short sentences.
-- hints: 2 for each question. The first asks or points, the second is a nearly complete method. No hint states the answer.
+- hints: 2 for each question. The first asks or points, the second is a nearly complete method. No hint states the answer, and none mentions a passage or a text: the learner sees only the lesson.
 - explainBack: asks for the idea in the learner's own words. mustMention: 2 to 4 short points a good answer has.
 
 Accuracy:
