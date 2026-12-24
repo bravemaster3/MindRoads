@@ -18,6 +18,7 @@ import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
+import { Working } from "./Working.tsx";
 
 export const RemoveRoadmap = ({ id }: { id: Id }) => {
   const { t } = useT();
@@ -216,6 +217,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
             </p>
           )}
         </div>
+        {job && <Working job={job} />}
         {approved && (
           <span className="mr-meter" aria-hidden="true">
             <span style={{ transform: `scaleX(${ready.length / steps.length})` }} />

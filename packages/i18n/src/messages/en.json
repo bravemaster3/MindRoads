@@ -197,5 +197,15 @@
   "make.removeNo": "Keep it",
   "make.cardReview": "The plan is ready to look over",
   "make.cardPlanning": "Being planned",
-  "make.cardPaused": "Planning is paused"
+  "make.cardPaused": "Planning is paused",
+  "work.scope": "Topic",
+  "work.search": "Sources",
+  "work.stages": "Stages",
+  "work.steps": "Steps",
+  "work.write": "Write",
+  "work.check": "Check",
+  "work.draw": "Draw",
+  "work.loading": "Starting the model",
+  "work.reading": "The model is reading",
+  "work.words": "{count} words so far"
 }

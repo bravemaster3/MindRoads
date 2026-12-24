@@ -197,5 +197,15 @@
   "make.removeNo": "Le garder",
   "make.cardReview": "Le plan est prêt à être relu",
   "make.cardPlanning": "En préparation",
-  "make.cardPaused": "Préparation en pause"
+  "make.cardPaused": "Préparation en pause",
+  "work.scope": "Sujet",
+  "work.search": "Sources",
+  "work.stages": "Parties",
+  "work.steps": "Étapes",
+  "work.write": "Écrire",
+  "work.check": "Vérifier",
+  "work.draw": "Dessiner",
+  "work.loading": "Démarrage du modèle",
+  "work.reading": "Le modèle lit",
+  "work.words": "{count} mots pour l'instant"
 }

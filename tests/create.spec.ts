@@ -163,6 +163,9 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await expect(page.locator('[data-state="waiting"]')).toHaveCount(3);
   await page.getByRole("button", { name: "Go on" }).click();
   await expect(page.getByText("Writing: Step number 4")).toBeVisible();
+  // It shows what it is doing, and that time passes.
+  await expect(page.locator(".mr-working [aria-current=step]")).toHaveText("Write");
+  await expect(page.locator(".mr-time")).not.toHaveText("0:00");
   await check(page, "writing");
   fake.letGo();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();

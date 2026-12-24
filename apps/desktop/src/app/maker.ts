@@ -56,6 +56,27 @@ export const useMaker = () =>
     () => state,
   );
 
+/** Signs of life. Apart from the rest, because it changes many times a second. */
+interface Pulse {
+  since: number;
+  words: number;
+  loading: boolean;
+}
+let pulse: Pulse = { since: 0, words: 0, loading: false };
+const watchers = new Set<() => void>();
+const beat = (next: Partial<Pulse>) => {
+  pulse = { ...pulse, ...next };
+  for (const watcher of watchers) watcher();
+};
+export const usePulse = () =>
+  useSyncExternalStore(
+    (watcher) => {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
+    },
+    () => pulse,
+  );
+
 const find = (id: Id) => state.projects.find((p) => p.id === id);
 const keep = async (project: Project) => {
   await documents.put(KIND, project.id, JSON.stringify(project));
@@ -98,7 +119,12 @@ let modelInUse: string | null = null;
 const services = {
   fetcher: pageFetcher,
   ask: async (request: Parameters<typeof generateJson>[1]) =>
-    (await generateJson(model, request)).value,
+    (
+      await generateJson(model, request, (text) => {
+        const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+        if (words !== pulse.words) beat({ words });
+      })
+    ).value,
 };
 
 export const pause = async () => {
@@ -120,8 +146,10 @@ export const run = async (id: Id) => {
       const project = find(id);
       const job = project ? nextJob(project) : null;
       if (!project || !job) break;
+      beat({ since: performance.now(), words: 0, loading: false });
       change({ job });
       if (job.kind !== "search" && modelInUse !== project.model) {
+        beat({ loading: true });
         await model.start({ model: project.model, contextTokens: 16_384 });
         if (mine !== turn) {
           // Paused while it was loading, and nobody else needs a model.
@@ -129,6 +157,7 @@ export const run = async (id: Id) => {
           return;
         }
         modelInUse = project.model;
+        beat({ loading: false });
       }
       if (job.kind === "write") started = performance.now();
       const result = await runJob(project, job, services);

@@ -338,6 +338,78 @@ button.mr-go {
   font-size: var(--mr-text-large);
   font-weight: 700;
 }
+/* A piece of the road. The station being worked on sends out rings. */
+.mr-working {
+  width: 100%;
+  max-width: 620px;
+}
+.mr-working ol {
+  display: flex;
+  margin: var(--mr-space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.mr-working li {
+  position: relative;
+  flex: 1;
+  padding-block-start: 32px;
+  color: var(--mr-ink-soft);
+  font-size: var(--mr-text-small);
+}
+.mr-working li::before,
+.mr-working li::after {
+  position: absolute;
+  box-sizing: border-box;
+  content: "";
+}
+.mr-working li:not(:last-child)::before {
+  height: 6px;
+  background: var(--mr-rule);
+  inset-block-start: 9px;
+  inset-inline: 12px -12px;
+}
+.mr-working li::after {
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--mr-rule);
+  border-radius: 50%;
+  background: var(--mr-paper);
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+.mr-working li[data-state="done"]::before {
+  background: var(--mr-accent);
+}
+.mr-working li[data-state="done"]::after {
+  border-color: var(--mr-accent);
+  background: var(--mr-accent);
+}
+.mr-working li[data-state="now"] {
+  color: var(--mr-ink);
+  font-weight: 700;
+}
+.mr-working li[data-state="now"]::after {
+  border-color: var(--mr-accent);
+  animation: mr-ring 1.6s var(--mr-ease) infinite;
+  background: var(--mr-sun);
+}
+.mr-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+@keyframes mr-ring {
+  from {
+    box-shadow: 0 0 0 0 var(--mr-accent);
+  }
+  to {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mr-working li::after {
+    animation: none !important;
+  }
+}
 .mr-meter {
   display: block;
   overflow: hidden;
