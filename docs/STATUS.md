@@ -36,7 +36,7 @@ The rest of Phase 2:
 
 ## Known problems
 
-- If the app crashes, llama-server may keep running. A normal close stops it. To fix with a Windows job object and its equivalents.
+- If the app crashes on macOS or Linux, llama-server may keep running. On Windows it ends with the app.
 - A minimised window keeps drawing and wastes battery. The core should tell the page when it is minimised (Phase 2).
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.

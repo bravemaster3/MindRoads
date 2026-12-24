@@ -3,6 +3,8 @@ mod fetch;
 mod jobs;
 mod model;
 mod store;
+#[cfg(windows)]
+mod together;
 
 use tauri::{Manager, RunEvent};
 

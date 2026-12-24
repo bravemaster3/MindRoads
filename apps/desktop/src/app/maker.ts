@@ -123,7 +123,11 @@ export const run = async (id: Id) => {
       change({ job });
       if (job.kind !== "search" && modelInUse !== project.model) {
         await model.start({ model: project.model, contextTokens: 16_384 });
-        if (mine !== turn) return;
+        if (mine !== turn) {
+          // Paused while it was loading, and nobody else needs a model.
+          if (!state.running) await model.stop();
+          return;
+        }
         modelInUse = project.model;
       }
       if (job.kind === "write") started = performance.now();

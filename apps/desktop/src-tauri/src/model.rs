@@ -134,6 +134,8 @@ pub async fn model_start(
     let mut child = command
         .spawn()
         .map_err(|e| format!("llama-server did not start: {e}"))?;
+    #[cfg(windows)]
+    crate::together::end_with_app(&child);
     let http = client()?;
     let health = format!("http://127.0.0.1:{port}/health");
     loop {
