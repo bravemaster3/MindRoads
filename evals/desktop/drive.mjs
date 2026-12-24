@@ -228,7 +228,11 @@ try {
     const row = page.locator(".mr-models li").filter({ has: page.getByRole("heading", { name }) });
     await row.getByRole("button", { name: /^Get / }).click();
     await page.getByRole("progressbar").waitFor();
-    report.goesOnFrom = await page.locator(".mr-getting p").nth(1).innerText();
+    // The first number comes from the core a moment after the click.
+    const from = performance.now();
+    const line = page.locator(".mr-getting p").nth(1);
+    await line.filter({ hasNotText: /^0 GB/ }).waitFor();
+    report.goesOnFrom = `${await line.innerText()} after ${Math.round(performance.now() - from)} ms`;
     await row.getByText("Measured here:").waitFor({ timeout: 300_000 });
     report.measured = await row.innerText();
     report.files = readdirSync(env.MINDROADS_RUNTIME_DIR, { recursive: true }).filter((f) =>
