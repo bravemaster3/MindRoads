@@ -34,6 +34,7 @@ New computer, or a tool is missing: follow docs/SETUP.md.
 - `pnpm test:screens` (Playwright at 360, 768 and 1440 px). With Edge: set `PW_CHANNEL=msedge`
 - `pnpm eval:quotes` (20 real pages, needs internet the first time), `pnpm eval:examples` (quotes of the examples)
 - `pnpm eval:generate "Topic" --model gemma` (makes a real roadmap without the app, read the result)
+- `pnpm eval:subjects gemma-4-e2b` (does a model know what kind of subject a topic is, half a minute)
 - Rust: `cargo test`, `cargo clippy` in `apps/desktop/src-tauri`. Tests also write `src/generated`
 - `pnpm --filter @mindroads/desktop tauri build`
 - The repository may sit in a synced folder: set `CARGO_TARGET_DIR` outside it.

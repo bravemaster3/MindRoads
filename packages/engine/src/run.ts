@@ -53,6 +53,7 @@ import {
   StagesDraft,
   StepsDraft,
   scopeMessages,
+  SUBJECTS,
   stagesMessages,
   stepsMessages,
 } from "./plan.prompt.ts";
@@ -396,7 +397,7 @@ const used = (p: Project, ...versions: string[]): Project => ({
 
 /** A roadmap that teaches English may be full of it. */
 const planInEnglish = (p: Project, texts: string[], subject: string = p.scope!.subject) =>
-  /language$/.test(subject) ? [] : slidIntoEnglish(p.request.language, texts);
+  subject === "language" ? [] : slidIntoEnglish(p.request.language, texts);
 
 const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
   const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
@@ -718,7 +719,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
           jsonSchemaOf(ScopeDraft),
           1500,
           reading(ScopeDraft, (x) =>
-            planInEnglish(p, [x.title, x.summary, ...x.outcomes], x.subject),
+            planInEnglish(p, [x.title, x.summary, ...x.outcomes], SUBJECTS[x.subject]),
           ),
         );
         if (risk === "refuse") return noteProblem(p, "refused", "");
@@ -728,7 +729,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
             ...p,
             scope: {
               ...scope,
-              subject: subject === "human_language" ? "language" : subject,
+              subject: SUBJECTS[subject],
               queries,
               care: risk === "care",
             },

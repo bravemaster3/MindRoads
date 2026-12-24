@@ -1,7 +1,7 @@
 /** What a well behaved model answers. For tests only. */
 export const scope = {
   risk: "none",
-  subject: "maths_science",
+  subject: "science_maths_or_engineering",
   field: "voltage",
   title: "Measure the world",
   summary: "Build circuits that notice light and heat.",

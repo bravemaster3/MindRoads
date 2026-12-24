@@ -402,7 +402,7 @@ describe("the chain of jobs", () => {
 it("a lesson about programming keeps each snippet next to its words", async () => {
   const snippet = { language: "python", code: "print(1)", shows: "One line." };
   const { services } = model({
-    scope: { ...scope, subject: "programming" },
+    scope: { ...scope, subject: "writing_code" },
     step: {
       ...step,
       explanation: step.explanation.map((x) => ({ ...x, snippet })),
@@ -445,6 +445,6 @@ it("sends a plan back that is in English when the learner reads French", async (
   expect(p.trouble?.message).toContain("again in French");
   expect(asked).toEqual(["scope", "scope", "scope"]);
   // Somebody who learns English in French meets a lot of it.
-  const english = model({ scope: { ...scope, subject: "human_language" } });
+  const english = model({ scope: { ...scope, subject: "speaking_a_foreign_language" } });
   expect((await runJob(french(start()), { kind: "scope" }, english.services)).trouble).toBeNull();
 });

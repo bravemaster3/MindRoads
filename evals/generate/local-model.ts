@@ -75,7 +75,12 @@ export const startLocalModel = async (part: string, processorOnly = false) => {
     async chat(body: unknown, onEvent: (json: string) => void) {
       const response = await fetch(`${base}/v1/chat/completions`, {
         method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${key}`,
+          // The program closes an idle connection after 5 seconds, and Node may still try to use it.
+          connection: "close",
+        },
         body: JSON.stringify(body),
       });
       if (!response.ok || !response.body) throw new Error(await response.text());
