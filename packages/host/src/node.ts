@@ -81,7 +81,10 @@ export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
         {
           lookup: guardedLookup,
           signal,
-          headers: { "user-agent": userAgent, accept: "text/html,text/plain;q=0.8" },
+          headers: {
+            "user-agent": userAgent,
+            accept: "text/html,application/json;q=0.9,text/plain;q=0.8",
+          },
         },
         (response) => {
           const refuse = (message: string) => {

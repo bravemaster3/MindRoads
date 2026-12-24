@@ -1,4 +1,4 @@
-import { languageName } from "./plan.prompt.ts";
+import { languageName, reminder } from "./own-language.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
@@ -116,11 +116,7 @@ export const stepWriterMessages = (input: StepWriterInput) => [
           ]
         : []),
       // Small models forget it while they read English passages.
-      ...(/^en\b/i.test(input.language)
-        ? []
-        : [
-            `Write every text in ${languageName(input.language)}, also when the passages are in another language. Only quotes stay as they are in the passage.`,
-          ]),
+      ...reminder(input.language, "quotes stay as they are in the passage"),
     ].join("\n\n"),
   },
 ];

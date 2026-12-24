@@ -60,6 +60,8 @@ export const generateJson = async (
         json_schema: { name: "out", schema: request.schema },
       },
       chat_template_kwargs: { enable_thinking: false },
+      // Gemma 4 E2B thinks all the same, unseen, for four times as long as the answer takes.
+      thinking_budget_tokens: 0,
     },
     (json) => {
       const event = JSON.parse(json) as StreamEvent;

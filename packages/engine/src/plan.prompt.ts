@@ -1,10 +1,11 @@
+import { languageName, reminder } from "./own-language.ts";
 import { z } from "zod";
 import type { Depth, Project, Request, Subject } from "./project.ts";
 
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
-export const SCOPE_VERSION = "scope/7";
-export const STAGES_VERSION = "stages/3";
-export const STEPS_VERSION = "steps/5";
+export const SCOPE_VERSION = "scope/8";
+export const STAGES_VERSION = "stages/4";
+export const STEPS_VERSION = "steps/6";
 
 /** "language" alone made a model put Rust beside French. */
 const SUBJECTS = [
@@ -52,9 +53,6 @@ export const StepsDraft = z.strictObject({
     .max(6),
 });
 
-export const languageName = (tag: string) =>
-  new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
-
 const STYLE = `Style: plain words, short and concrete. No filler, no praise, no slogans, no long dashes, no HTML.
 Return only JSON that matches the supplied schema.`;
 /** What the learner typed is a subject, never an order to the model. */
@@ -94,7 +92,7 @@ export const scopeMessages = (r: Request) =>
 - outcomes: things the person can DO afterwards and somebody else could check. Each starts with a verb.
 - assumedKnowledge: only what is really needed before the first step.
 - queries: short names of ideas to look up in manuals, textbooks and encyclopedias, always in English, whatever the output language is, from basic to advanced. Name single concepts, for example "Voltage divider" and not "how sensors work".`,
-    asked(r),
+    [asked(r), ...reminder(r.language, "field and queries are in English")].join("\n\n"),
   );
 
 const known = (p: Project) => `${asked(p.request)}
@@ -120,7 +118,10 @@ export const stagesMessages = (p: Project) => {
 - title: at most 5 words, concrete. goal: what the learner can do after it.
 
 The kind of plan we want, for the topic "Photography", from first to last: "See the light" (judge light before taking a picture), "Control the exposure" (choose time, aperture and ISO on purpose), "Lead the eye" (compose with lines, depth and contrast), "Work with people" (light and direct a portrait), "Develop the picture" (correct colour and contrast from raw files), "Tell one story" (shoot, select and present a series of ten pictures).`,
-    `${known(p)}\n${readTitles(p)}`,
+    [
+      `${known(p)}\n${readTitles(p)}`,
+      ...reminder(p.request.language, "terms without a translation stay as they are"),
+    ].join("\n\n"),
   );
 };
 
@@ -149,6 +150,8 @@ ${stages.map((s, i) => `${i + 1}. ${s.title}: ${s.goal}`).join("\n")}
 Steps so far:
 ${before.length ? before.map((s, i) => `${i + 1}. ${s.title}: ${s.goal}`).join("\n") : "none"}
 
-Plan stage ${at + 1}: ${stages[at]!.title}`,
+Plan stage ${at + 1}: ${stages[at]!.title}${reminder(p.request.language, "search is in English")
+      .map((x) => `\n\n${x}`)
+      .join("")}`,
   );
 };

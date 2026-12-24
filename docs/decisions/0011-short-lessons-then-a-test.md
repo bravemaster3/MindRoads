@@ -28,4 +28,9 @@ One model fits in the memory, so there is one worker. Between two jobs it choose
 
 ## What it gave
 
-One lesson each on four topics (geospatial, vaccines, Rust, bicycle repair in French) with Gemma 4 12B: 17 to 39 words per card, one picture and three or four snippets in programming, three pictures elsewhere, and 4 to 7 checked questions of at least four kinds. 9 of 10 facts have a supporting source, and all 7 snippets ran. A lesson took about 2 minutes on a graphics card with free memory. Four lessons are too few for a verdict, and smaller models were not tried.
+One lesson each on four topics (geospatial, vaccines, Rust, bicycle repair in French) with Gemma 4 12B: 17 to 39 words per card, one picture and three or four snippets in programming, three pictures elsewhere, and 4 to 7 checked questions of at least four kinds. 9 of 10 facts have a supporting source, and all 7 snippets ran. A lesson took about 2 minutes on a graphics card with free memory. Four lessons are too few for a verdict.
+
+## Small models
+
+- They read English sources and then wrote in English, also for a French topic. The language now stands at the end of every question, and code counts the most common English words in plans and lessons. Too many, and the text goes back.
+- Gemma 4 E2B thought unseen, although we ask every model not to. A budget of zero for thinking stops it. One look at the questions took 4 seconds instead of 18.

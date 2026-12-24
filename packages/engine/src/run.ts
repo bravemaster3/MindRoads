@@ -20,6 +20,7 @@ import {
   matchQuote,
   citedIn,
   isTrusted,
+  chunksOf,
   mixed,
   openConnectors,
   polite,
@@ -51,11 +52,11 @@ import {
   ScopeDraft,
   StagesDraft,
   StepsDraft,
-  languageName,
   scopeMessages,
   stagesMessages,
   stepsMessages,
 } from "./plan.prompt.ts";
+import { languageName, slidIntoEnglish } from "./own-language.ts";
 import {
   isReady,
   plannedSteps,
@@ -223,11 +224,16 @@ const noteProblem = (p: Project, kind: Trouble["kind"], message: string): Projec
 
 const MAX_PAGES = 60;
 const MAX_TEXT = 60_000;
-/** Search engines always answer something. The page has to speak about the question. */
-const fits = (query: string, title: string, text: string) => {
+/**
+ * Search engines always answer something. The page has to speak about the question, and in one
+ * place: a whole book on one page has every word somewhere.
+ */
+export const fits = (query: string, title: string, text: string) => {
   const wanted = [...new Set(wordsOf(query))].filter((w) => w.length > 2);
-  const said = new Set(wordsOf(`${title} ${text}`));
-  return wanted.filter((w) => said.has(w)).length >= wanted.length * 0.6;
+  return chunksOf({ sourceId: "", title, text }).some((c) => {
+    const said = new Set(wordsOf(`${title} ${c.text}`));
+    return wanted.filter((w) => said.has(w)).length >= wanted.length * 0.6;
+  });
 };
 
 /** Room for a new page. What a step already quotes always stays. */
@@ -388,6 +394,10 @@ const used = (p: Project, ...versions: string[]): Project => ({
   prompts: [...new Set([...p.prompts, ...versions])],
 });
 
+/** A roadmap that teaches English may be full of it. */
+const planInEnglish = (p: Project, texts: string[], subject: string = p.scope!.subject) =>
+  /language$/.test(subject) ? [] : slidIntoEnglish(p.request.language, texts);
+
 const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
   const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
   const titles = new Set(before.map((x) => x.title.toLowerCase()));
@@ -398,9 +408,15 @@ const planSteps = async (p: Project, at: number, s: Services): Promise<Project> 
     3000,
     reading(StepsDraft, ({ steps }) => {
       const own = steps.map((x) => x.title.toLowerCase());
-      return own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
-        ? ["two steps have the same title, or repeat an earlier step"]
-        : [];
+      return [
+        ...(own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
+          ? ["two steps have the same title, or repeat an earlier step"]
+          : []),
+        ...planInEnglish(
+          p,
+          steps.flatMap((x) => [x.title, x.goal, ...x.topics.map((t) => t.detail)]),
+        ),
+      ];
     }),
   );
   const ids = [...before.map((x) => x.id), ...draft.steps.map(() => newId())];
@@ -463,9 +479,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
         topics: plan.topics,
         noNumbers: p.scope!.subject === "language",
         // A lesson that teaches English is full of it, whatever language explains it.
-        ...(/^en\b/i.test(p.request.language) || p.scope!.subject === "language"
-          ? {}
-          : { notEnglish: languageName(p.request.language) }),
+        ...(p.scope!.subject === "language" ? {} : { language: p.request.language }),
       });
       return result.ok ? { ok: true, value: result } : result;
     },
@@ -703,7 +717,9 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
           scopeMessages(p.request),
           jsonSchemaOf(ScopeDraft),
           1500,
-          reading(ScopeDraft),
+          reading(ScopeDraft, (x) =>
+            planInEnglish(p, [x.title, x.summary, ...x.outcomes], x.subject),
+          ),
         );
         if (risk === "refuse") return noteProblem(p, "refused", "");
         const queries = [...new Set(scope.queries)];
@@ -734,7 +750,12 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
           stagesMessages(p),
           jsonSchemaOf(StagesDraft),
           1500,
-          reading(StagesDraft),
+          reading(StagesDraft, (x) =>
+            planInEnglish(
+              p,
+              x.stages.flatMap((y) => [y.title, y.goal]),
+            ),
+          ),
         );
         return used(
           { ...p, stages: stages.map((x) => ({ id: newId(), ...x, steps: null })) },

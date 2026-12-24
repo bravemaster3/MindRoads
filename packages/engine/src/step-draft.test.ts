@@ -120,7 +120,7 @@ describe("buildStep", () => {
   });
   it("sends a lesson back that slid into English", () => {
     const wanted = (input: unknown) =>
-      buildStep(input, "Orbites", 15, passages, { notEnglish: "French" });
+      buildStep(input, "Orbites", 15, passages, { language: "fr" });
     const result = wanted(draft([]));
     expect(result.ok ? "" : result.errors.join()).toContain("again in French");
     const base = draft([]);

@@ -23,6 +23,7 @@ import {
   runJob,
   tryAgain,
   type Services,
+  fits,
 } from "./run.ts";
 
 const sentence = "A divider lowers the voltage in proportion to its two resistors.";
@@ -427,4 +428,23 @@ it("a removed step hands its needs to the next one", async () => {
   const less = withoutStep(p, b!.id);
   expect(plannedSteps(less).map((s) => s.id)).not.toContain(b!.id);
   expect(plannedSteps(less).find((s) => s.id === c!.id)!.needs).toEqual([a!.id]);
+});
+
+it("wants the words of a question close together on a page", () => {
+  const filler = "Many other things are explained here at length, one after the other. ".repeat(30);
+  const near = `${filler}\nDuring bulk fermentation the dough rises, long before the baking begins. ${filler}`;
+  const apart = `Bulk goods are sold by weight. ${filler}\nCheese needs fermentation. ${filler}\nBaking powder.`;
+  expect(fits("Bulk fermentation baking", "Bread", near)).toBe(true);
+  expect(fits("Bulk fermentation baking", "Every word, print version", apart)).toBe(false);
+});
+
+it("sends a plan back that is in English when the learner reads French", async () => {
+  const french = (p: Project) => ({ ...p, request: { ...p.request, language: "fr" } });
+  const { services, asked } = model();
+  const p = await runJob(french(start()), { kind: "scope" }, services);
+  expect(p.trouble?.message).toContain("again in French");
+  expect(asked).toEqual(["scope", "scope", "scope"]);
+  // Somebody who learns English in French meets a lot of it.
+  const english = model({ scope: { ...scope, subject: "human_language" } });
+  expect((await runJob(french(start()), { kind: "scope" }, english.services)).trouble).toBeNull();
 });

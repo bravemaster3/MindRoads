@@ -48,6 +48,10 @@ export const startLocalModel = async (part: string, processorOnly = false) => {
     ),
     { stdio: "ignore", env: { ...process.env, LLAMA_API_KEY: key } },
   );
+  let wanted = true;
+  child.on("exit", (code, signal) => {
+    if (wanted) console.error(`the model program ended by itself: ${code ?? signal}`);
+  });
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i += 1) {
     if (child.exitCode !== null) throw new Error("llama-server stopped while loading");
@@ -64,7 +68,10 @@ export const startLocalModel = async (part: string, processorOnly = false) => {
   return {
     name,
     pid: child.pid,
-    stop: () => void child.kill(),
+    stop: () => {
+      wanted = false;
+      child.kill();
+    },
     async chat(body: unknown, onEvent: (json: string) => void) {
       const response = await fetch(`${base}/v1/chat/completions`, {
         method: "POST",
