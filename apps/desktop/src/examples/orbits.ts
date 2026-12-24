@@ -33,6 +33,12 @@ export const orbits = () =>
             title: "An orbit is a fall that misses",
             goal: "Explain why a space station does not come down",
             minutes: 15,
+            topics: {
+              "Falling around":
+                "A satellite falls all the time. It moves sideways so fast that the ground curves away beneath it.",
+              Weightlessness:
+                "Everything in the station falls together, so nothing presses on the floor. Gravity is still there.",
+            },
             blocks: [
               predict(
                 "Astronauts float inside the space station, 400 km above us. **How strong is gravity up there, compared with the ground?**",
@@ -99,6 +105,12 @@ export const orbits = () =>
             title: "How fast is fast enough?",
             goal: "Calculate the speed of a circular orbit",
             minutes: 25,
+            topics: {
+              "Orbital speed":
+                "The speed that keeps a circular orbit. It is lower the higher you are.",
+              "The formula":
+                "$v = \\sqrt{GM / r}$, where $r$ is measured from the centre of the planet.",
+            },
             blocks: [
               predict(
                 "One satellite flies low, another flies high. **Which one moves faster?**",
@@ -193,6 +205,12 @@ export const orbits = () =>
             title: "Most orbits are not circles",
             goal: "Say where on an ellipse an object moves fastest",
             minutes: 20,
+            topics: {
+              "Kepler's laws":
+                "Orbits are ellipses, the sweep of area is constant, and larger orbits take longer.",
+              "Lowest and highest point":
+                "A satellite is fastest at its lowest point and slowest at its highest.",
+            },
             blocks: [
               predict(
                 "A comet swings around the Sun on a long, stretched path. **Where does it spend most of its time?**",
@@ -281,6 +299,11 @@ export const orbits = () =>
             title: "Two pushes to a higher orbit",
             goal: "Describe how a spacecraft climbs to a higher orbit",
             minutes: 25,
+            topics: {
+              "Two pushes":
+                "The first push raises the far side of the orbit. The second one, half a turn later, raises the near side.",
+              "Hohmann transfer": "The name of this two push path between two circular orbits.",
+            },
             blocks: [
               predict(
                 "You want to reach a higher orbit, and higher orbits are slower. **Should you brake or speed up?**",

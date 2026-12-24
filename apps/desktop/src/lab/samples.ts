@@ -117,7 +117,12 @@ export const samples: { altText: string; visual: Visual }[] = [
       nodes: [
         { key: "bread", label: "Bread" },
         { key: "flour", label: "Flour", parent: "bread" },
-        { key: "gluten", label: "Gluten holds the gas", parent: "flour" },
+        {
+          key: "gluten",
+          label: "Gluten holds the gas",
+          parent: "flour",
+          detail: "An elastic net of **protein** that forms when flour gets wet.",
+        },
         { key: "starch", label: "Starch sets in the oven", parent: "flour" },
         { key: "yeast", label: "Yeast", parent: "bread" },
         { key: "gas", label: "Gas and flavour", parent: "yeast" },

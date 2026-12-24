@@ -57,6 +57,16 @@ export const finishStep = (roadmap: Id, step: Id) =>
     done: { ...state.done, [roadmap]: [...new Set([...(state.done[roadmap] ?? []), step])] },
   });
 
+/** The learner knows it already, or wants to do it again. */
+export const setDone = (roadmap: Id, step: Id, done: boolean) => {
+  const others = (state.done[roadmap] ?? []).filter((id) => id !== step);
+  change({
+    ...state,
+    last: roadmap,
+    done: { ...state.done, [roadmap]: done ? [...others, step] : others },
+  });
+};
+
 /** The first step in order that is not finished. */
 export const nextStep = (content: Content, progress: Progress) => {
   const done = new Set(progress.done[content.roadmap.id]);

@@ -29,10 +29,7 @@ for (const [slug, make] of Object.entries(examples))
         const road = `/?lang=en&all#/road/${roadmap.id}`;
         await page.goto(road);
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(roadmap.title);
-        if (width >= 768)
-          await expect(page.locator(".react-flow__node:visible")).toHaveCount(
-            Object.keys(steps).length,
-          );
+        await expect(page.locator(".mr-skill-step")).toHaveCount(Object.keys(steps).length);
         await check(page, `${slug}-road-${theme}-${width}`);
         for (const [i, step] of Object.values(steps).entries()) {
           await page.goto(`${road}/${step.id}`);
@@ -52,7 +49,7 @@ test("home, first visit and dark", async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
       await page.goto("/?lang=en#/");
-      await expect(page.locator(".mr-card")).toHaveCount(3);
+      await expect(page.locator(".mr-card")).toHaveCount(4);
       await check(page, `home-${theme}-${width}`);
     }
 });
@@ -71,8 +68,44 @@ test("a learner works through a step with the keyboard, and comes back later", a
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("One more station filled");
   await check(page, "finished");
   await page.goto("/?lang=en#/");
-  await expect(page.getByText("1 of 4 steps finished")).toBeVisible();
+  await expect(page.getByText("1 of 11 steps finished")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Continue/ })).toBeVisible();
+});
+
+test("every place on the map opens, and a known step fills in", async ({ page }) => {
+  const { roadmap } = await examples.electronics();
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  const step = page.getByRole("button", { name: /^From volts to numbers/ });
+  await step.press("Enter");
+  const sheet = page.getByRole("dialog", { name: "From volts to numbers" });
+  await expect(sheet).toBeVisible();
+  await check(page, "sheet");
+  // From one step to the step it needs, without leaving the panel.
+  await sheet.getByRole("button", { name: "The voltage divider" }).click();
+  await expect(page.getByRole("dialog", { name: "The voltage divider" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Resolution" }).click();
+  await expect(sheet.getByText("10 bits give 1024 steps")).toBeVisible();
+  await expect(sheet.getByText("How often it looks")).toBeHidden();
+  await sheet.getByRole("button", { name: "I know this already" }).click();
+  await page.keyboard.press("Escape");
+  await expect(step).toHaveAttribute("data-state", "done");
+});
+
+test("drawings open: boxes, branches and arrows", async ({ page }) => {
+  const { roadmap, steps } = await examples.electronics();
+  const id = (title: string) => Object.values(steps).find((s) => s.title === title)!.id;
+  await page.goto(`/?lang=en&all#/road/${roadmap.id}/${id("A lamp that knows the evening")}`);
+  await page.getByRole("button", { name: "Two limits" }).press("Enter");
+  await expect(page.getByText("Wide enough that the lamp does not see itself.")).toBeVisible();
+  await page.locator(".mr-node-panel").getByRole("button", { name: "Dimmer" }).click();
+  await expect(page.getByText("Fades in over a few seconds")).toBeVisible();
+  await check(page, "drawing-open");
+  await page.goto(`/?lang=en&all#/road/${roadmap.id}/${id("From volts to numbers")}`);
+  await page.getByRole("button", { name: "More bits" }).press("Enter");
+  await expect(page.getByText("It does not remove noise.")).toBeVisible();
 });
 
 test("answers are checked, and hints open one after the other", async ({ page }) => {
@@ -111,7 +144,7 @@ test("a saved file opens again, and a bad one is refused", async ({ page }) => {
   await input.setInputFiles(path);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("How to stay in orbit");
   await page.goto("/?lang=en#/");
-  await expect(page.locator(".mr-card")).toHaveCount(3);
+  await expect(page.locator(".mr-card")).toHaveCount(4);
 });
 
 test("right to left and French", async ({ page }) => {

@@ -50,6 +50,10 @@ interface StepText {
   title: string;
   goal: string;
   minutes: number;
+  /** Keys of the steps to know first. Without it: the step before. */
+  needs?: string[];
+  /** Label to short explanation: the branches on the map. */
+  topics: Record<string, string>;
   blocks: BlockText[];
   /** Name of the source and the exact words, or null when nothing was looked up. */
   claims?: Record<string, [fact: string, evidence: [source: string, quote: string] | null]>;
@@ -89,6 +93,11 @@ export const build = (r: RoadmapText): Promise<Content> => {
       title: s.title,
       goal: s.goal,
       minutes: s.minutes,
+      topics: Object.entries(s.topics).map(([label, detail]) => ({
+        id: id(s.key, "topic", label),
+        label,
+        detail,
+      })),
       blocks: blocks.map((b, i) => {
         const named = b.type === "resource" ? { ...b, sourceId: id("source", b.sourceId) } : b;
         return { ...named, id: id(s.key, "block", String(i)) };
@@ -123,9 +132,13 @@ export const build = (r: RoadmapText): Promise<Content> => {
         title: s.title,
         stepIds: s.steps.map((step) => id(step.key)),
       })),
-      links: steps
-        .slice(1)
-        .map((s, i) => ({ from: id(steps[i]!.key), to: id(s.key), kind: "requires" })),
+      links: steps.flatMap((s, i) =>
+        (s.needs ?? steps.slice(Math.max(0, i - 1), i).map((before) => before.key)).map((key) => ({
+          from: id(key),
+          to: id(s.key),
+          kind: "requires" as const,
+        })),
+      ),
       madeWith: { appVersion: "0", model: "", provider: "", date: "2026-12-23T00:00:00Z" },
       licence: "CC-BY-SA-4.0",
     },

@@ -40,6 +40,10 @@ export const piano = () =>
             title: "A map of the keys",
             goal: "Find any C, D and E without counting",
             minutes: 10,
+            topics: {
+              "The pattern": "Groups of two and three black keys repeat over the whole keyboard.",
+              "Finding C": "C is the white key just left of every group of two black keys.",
+            },
             blocks: [
               predict(
                 "Look at a keyboard. The black keys stand in groups. **What is the pattern?**",
@@ -96,6 +100,11 @@ export const piano = () =>
             title: "Five fingers, eight notes",
             goal: "Play the C major scale without running out of fingers",
             minutes: 20,
+            topics: {
+              "Finger numbers": "The thumb is 1 and the little finger is 5, on both hands.",
+              "Thumb under":
+                "The thumb passes under the hand, so five fingers can play eight notes.",
+            },
             blocks: [
               predict(
                 "A scale has eight notes, and your hand has five fingers. **How do you play it without a gap?**",
@@ -157,6 +166,10 @@ export const piano = () =>
             title: "How long is a note?",
             goal: "Count and clap a simple rhythm",
             minutes: 15,
+            topics: {
+              "Note values": "A whole note lasts four beats, a half note two, a quarter note one.",
+              "Keeping time": "Count out loud and evenly. Slow and steady beats fast and uneven.",
+            },
             blocks: [
               predict(
                 "Two notes sit on the same line, so they sound the same. One is filled in, one is hollow. **What does that tell you?**",
@@ -215,6 +228,10 @@ export const piano = () =>
             title: "Ode to Joy, with both hands",
             goal: "Play a melody with two chords",
             minutes: 45,
+            topics: {
+              Melody: "The right hand plays the tune, mostly in steps to the next key.",
+              Chords: "The left hand plays three keys at once below the tune.",
+            },
             blocks: [
               predict(
                 "Beethoven's Ode to Joy is one of the best known melodies there is. **How many different notes does its first line need?**",

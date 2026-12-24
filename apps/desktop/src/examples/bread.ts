@@ -33,6 +33,12 @@ export const bread = () =>
             title: "Why bread rises and a pancake does not",
             goal: "Explain how dough holds on to gas",
             minutes: 15,
+            topics: {
+              Gluten: "The elastic net that wheat protein forms once it is wet. It holds the gas.",
+              Yeast: "A living fungus. It eats sugar and gives off carbon dioxide and flavour.",
+              Kneading:
+                "Stretching and folding lines up the net. Long rest does the same, only slower.",
+            },
             blocks: [
               predict(
                 "Yeast makes gas in dough and in a glass of sugar water. In the glass, the bubbles escape. **Why do they stay in the dough?**",
@@ -45,11 +51,34 @@ export const bread = () =>
                 {
                   type: "concept_map",
                   nodes: [
-                    { key: "water", label: "Water" },
-                    { key: "flour", label: "Flour" },
-                    { key: "yeast", label: "Yeast" },
-                    { key: "gluten", label: "Gluten net" },
-                    { key: "gas", label: "Gas bubbles" },
+                    {
+                      key: "water",
+                      label: "Water",
+                      detail:
+                        "Wakes everything up. Without it, the proteins in flour stay apart and the yeast sleeps.",
+                    },
+                    {
+                      key: "flour",
+                      label: "Flour",
+                      detail:
+                        "Brings the two proteins of the net, and starch that turns into food for the yeast.",
+                    },
+                    {
+                      key: "yeast",
+                      label: "Yeast",
+                      detail: "A living fungus. Warmth makes it work faster, cold slows it down.",
+                    },
+                    {
+                      key: "gluten",
+                      label: "Gluten net",
+                      detail:
+                        "Stretches without tearing. Kneading or a long rest makes it stronger.",
+                    },
+                    {
+                      key: "gas",
+                      label: "Gas bubbles",
+                      detail: "Carbon dioxide. In a glass of water it would simply escape.",
+                    },
                     { key: "rise", label: "Dough rises" },
                   ],
                   edges: [
@@ -113,6 +142,12 @@ export const bread = () =>
             title: "One rule for every recipe",
             goal: "Work out the ingredients for any amount of flour",
             minutes: 20,
+            topics: {
+              "Baker's percentage":
+                "Every ingredient is compared with the flour, which always counts as 100%.",
+              Hydration:
+                "Water as a share of flour. 60% gives a firm dough, 80% a sticky one with big holes.",
+            },
             blocks: [
               predict(
                 "A recipe uses 500 g of flour and 350 g of water. You only have 300 g of flour. **How much water do you need?**",
@@ -206,6 +241,11 @@ export const bread = () =>
             title: "Let time do the work",
             goal: "Judge by touch when dough has risen enough",
             minutes: 30,
+            topics: {
+              "First rise": "The whole dough rests until it is about twice as large.",
+              Proofing: "The second rest, after shaping.",
+              "Poke test": "A gentle dent that fills in slowly means: ready to bake.",
+            },
             blocks: [
               predict(
                 "Two bowls hold the same dough. One stands in a warm kitchen, one in the fridge. **Which one rises more slowly, and is that bad?**",
@@ -223,7 +263,11 @@ export const bread = () =>
                     { key: "first", label: "First rise, until doubled" },
                     { key: "shape", label: "Shape the loaf" },
                     { key: "second", label: "Second rise" },
-                    { key: "poke", label: "Poke it gently" },
+                    {
+                      key: "poke",
+                      label: "Poke it gently",
+                      detail: "Use a wet finger, about one centimetre deep.",
+                    },
                     { key: "bake", label: "Bake" },
                   ],
                   edges: [
@@ -296,6 +340,11 @@ export const bread = () =>
             title: "Heat, steam and a golden crust",
             goal: "Bake a loaf and explain where the crust comes from",
             minutes: 60,
+            topics: {
+              Steam: "Keeps the skin soft in the first minutes, so the loaf can still grow.",
+              Browning:
+                "Proteins and sugars react on the dry, hot outside. That makes colour and smell.",
+            },
             blocks: [
               {
                 type: "warning",

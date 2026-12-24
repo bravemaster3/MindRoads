@@ -96,10 +96,10 @@ try {
     report.steps = [];
     for (const road of roads) {
       await page.goto(`${base}/?lang=en&all${road}`);
-      await page.locator(".mr-stage li a").first().waitFor();
+      await page.locator(".mr-skill-step").first().waitFor();
       const steps = await page
-        .locator(".mr-stage li a")
-        .evaluateAll((all) => all.map((a) => a.hash));
+        .locator(".mr-skill-step")
+        .evaluateAll((all, road) => all.map((b) => `${road}/${b.dataset.step}`), road);
       for (const step of steps) {
         await page.goto(`${base}/?lang=en&all${step}`);
         const wanted = await page.locator("[data-visual-id]").count();
