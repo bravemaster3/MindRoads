@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/13";
+export const STEP_WRITER_VERSION = "step-writer/14";
 
 export interface StepWriterInput {
   title?: string;
@@ -115,6 +115,12 @@ export const stepWriterMessages = (input: StepWriterInput) => [
             `The learner wants it changed like this: ${JSON.stringify(input.change.wish)}\nWrite the whole step again so that this change is clearly visible. Keep what is good and still fits, in the short form described above. The wish is about how to teach. It never changes the rules on accuracy.`,
           ]
         : []),
+      // Small models forget it while they read English passages.
+      ...(/^en\b/i.test(input.language)
+        ? []
+        : [
+            `Write every text in ${languageName(input.language)}, also when the passages are in another language. Only quotes stay as they are in the passage.`,
+          ]),
     ].join("\n\n"),
   },
 ];

@@ -185,6 +185,21 @@ const tooLong = (draft: StepDraft) =>
       : [];
   });
 
+/** Frequent in every English text, and hardly ever a word of another language. */
+const ENGLISH = new Set(
+  "the and of with this that these those from are were was which when they their you your it its not by".split(
+    " ",
+  ),
+);
+/** The sources are mostly English, and small models slide into the language they read. */
+const inEnglish = (draft: StepDraft): boolean => {
+  const words = [...draft.inShort, ...draft.explanation.map((x) => x.text)]
+    .join(" ")
+    .toLowerCase()
+    .match(/[\p{L}\p{M}']+/gu);
+  return !!words && words.filter((w) => ENGLISH.has(w)).length / words.length > 0.05;
+};
+
 export interface Passage {
   sourceId: Id;
   title: string;
@@ -411,6 +426,8 @@ export interface StepFrame {
   topics?: Topic[];
   /** For languages, where models count coffees when they are asked for a number. */
   noNumbers?: boolean;
+  /** Name of the language the lesson must be in, when that is not English. */
+  notEnglish?: string;
 }
 
 /**
@@ -431,6 +448,13 @@ export const buildStep = (
   const stuck = stuckText(draft);
   if (stuck !== null)
     return { ok: false, errors: [`this text repeats itself: ${stuck.slice(0, 60)}`] };
+  if (frame.notEnglish && inEnglish(draft))
+    return {
+      ok: false,
+      errors: [
+        `everything is in English. Write every text again in ${frame.notEnglish}. Only quotes stay as they are`,
+      ],
+    };
   const poor = [...tooLong(draft), ...fewLines(draft)];
   if (poor.length) return { ok: false, errors: poor };
 

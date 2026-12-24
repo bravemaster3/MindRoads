@@ -118,6 +118,22 @@ describe("buildStep", () => {
     });
     expect(!result.ok && result.errors[0]).toContain("90 words");
   });
+  it("sends a lesson back that slid into English", () => {
+    const wanted = (input: unknown) =>
+      buildStep(input, "Orbites", 15, passages, { notEnglish: "French" });
+    const result = wanted(draft([]));
+    expect(result.ok ? "" : result.errors.join()).toContain("again in French");
+    const base = draft([]);
+    const french = {
+      ...base,
+      inShort: ["La station tombe sans cesse.", "Elle va si vite qu'elle manque la Terre."],
+      explanation: base.explanation.map((x) => ({
+        ...x,
+        text: "La station tombe autour de la Terre, jour et nuit, comme le montre le site The Orbit.",
+      })),
+    };
+    expect(wanted(french).ok).toBe(true);
+  });
   it("drops questions that nobody could mark", () => {
     const base = draft([]);
     const common = { prompt: "Which belongs together?", explanation: "It is like this.", ...task };

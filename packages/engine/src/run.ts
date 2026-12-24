@@ -462,6 +462,10 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
         title: plan.title,
         topics: plan.topics,
         noNumbers: p.scope!.subject === "language",
+        // A lesson that teaches English is full of it, whatever language explains it.
+        ...(/^en\b/i.test(p.request.language) || p.scope!.subject === "language"
+          ? {}
+          : { notEnglish: languageName(p.request.language) }),
       });
       return result.ok ? { ok: true, value: result } : result;
     },
