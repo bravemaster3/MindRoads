@@ -139,6 +139,19 @@ describe("buildStep", () => {
     const infinite = build({ ...base, practice: [sum("1 / 0"), sum("0")] });
     expect(infinite.ok && infinite.dropped).toHaveLength(2);
   });
+  it("drops number tasks where they make no sense", () => {
+    const base = draft([]);
+    const count = {
+      kind: "numeric",
+      prompt: "How many coffees do you ask for?",
+      explanation: "You ask for three of them.",
+      calculation: "3 + 3",
+      unit: "coffees",
+      ...task,
+    };
+    const result = buildStep({ ...base, practice: [count] }, "g", 5, passages, { noNumbers: true });
+    expect(result.ok && result.dropped).toHaveLength(1);
+  });
   it("does not give the answer away in the options", () => {
     const base = draft([]);
     const options = [

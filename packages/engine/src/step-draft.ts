@@ -259,6 +259,8 @@ export interface StepFrame {
   id?: Id;
   title?: string;
   topics?: Topic[];
+  /** For languages, where models count coffees when they are asked for a number. */
+  noNumbers?: boolean;
 }
 
 /**
@@ -310,6 +312,8 @@ export const buildStep = (
   const dropped: string[] = [];
   const exercises = draft.practice.flatMap((p, i) => {
     try {
+      if (p.kind === "numeric" && frame.noNumbers)
+        throw new Error("a number says nothing about this subject");
       return [exerciseOf(p)];
     } catch (error) {
       dropped.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);

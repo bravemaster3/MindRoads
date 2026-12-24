@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/7";
+export const STEP_WRITER_VERSION = "step-writer/8";
 
 export interface StepWriterInput {
   title?: string;
@@ -54,7 +54,7 @@ const BY_SUBJECT: Record<Subject, string> = {
   programming:
     "This is programming. The drawing is code, unless a flow or a concept map explains more. Show code words in backticks. Practice asks what code does, finds a mistake, or has the learner write and run something.",
   language:
-    "This is a human language. Teach real phrases that people say, with their meaning, and one pattern the learner can use again. The drawing is a compare_table of phrases, or a sequence that shows a dialogue. Write foreign words exactly, and explain in the output language. Practice makes the learner produce the language aloud or in writing.",
+    "This is a human language. Teach real phrases that people say, with their meaning, and one pattern the learner can use again. The drawing is a compare_table of phrases, or a sequence that shows a dialogue. Write foreign words exactly, and explain in the output language. Practice makes the learner produce the language aloud or in writing. No task is numeric.",
   maths_science:
     "This is mathematics or science. Reason with numbers and units. The drawing is a plot when two quantities depend on each other, otherwise a concept map or a formula. At least one task is numeric when the goal can be calculated.",
   music:

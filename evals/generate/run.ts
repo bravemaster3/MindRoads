@@ -1,9 +1,9 @@
 /**
  * Makes a roadmap with a local model, without the app. For judging prompts and models.
  *
- *   pnpm eval:generate "Sensors and electronics" --model qwen --depth quick --steps 2
+ *   pnpm eval:generate "Sensors and electronics" --model gemma-4-e4b --depth quick --steps 2
  *   pnpm eval:generate --golden --model gemma-4-e4b
- *   pnpm eval:generate --golden --only "Rust|vélo" --model qwen3.5-9b
+ *   pnpm eval:generate --golden --only "Rust|vélo" --model gemma-4-12b
  *
  * The same command goes on where it stopped. --golden takes every topic of golden.json, writes one
  * step of each and prints the measures of SPEC 14. That takes hours on a processor, and about 40 minutes on a graphics card.

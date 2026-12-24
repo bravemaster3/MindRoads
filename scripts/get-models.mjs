@@ -4,7 +4,7 @@
  * checksum is verified. A stopped model download continues where it was.
  *
  *   pnpm get:models                 lists the models
- *   pnpm get:models qwen3.5-4b      downloads llama-server and that model
+ *   pnpm get:models gemma-4-e4b     downloads llama-server and that model
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";

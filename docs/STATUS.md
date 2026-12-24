@@ -20,7 +20,7 @@ Updated: 2026-12-24. **Phase 2 is under way: the app makes roadmaps with a local
 
 The rest of Phase 2:
 
-- Evaluation report for two models: `pnpm eval:generate --golden --model gemma`, then `qwen`. It takes hours on a processor. Six more hidden topics and the 150 labelled claims need the owner.
+- Full evaluation: five models were compared on six topics ([record](decisions/0009-choosing-a-model.md)). All 18 topics are left. Six more hidden topics and the 150 labelled claims need the owner.
 - Other sources: Wikiversity, Wikidata, arXiv, Crossref, Europe PMC, Open Library, and official documentation for programming.
 - Other ways to run a model: local servers, and own API keys in the keychain of the system.
 - One readable document about risky topics. Today the rule is only in the first prompt.
@@ -40,6 +40,9 @@ The rest of Phase 2:
 - If the app crashes on macOS or Linux, llama-server may keep running. On Windows it ends with the app.
 - A minimised window keeps drawing and wastes battery. The core should tell the page when it is minimised (Phase 2).
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
+- The smallest model often ends with a lesson without tasks, because the check takes the bad ones out.
+- Facts with a supporting source: 24% to 58% in the last test. The goal is 80%.
+- Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. The owner decides about a contact address.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.
 - pnpm keeps linked folders in its store. On Windows, CI does not cache them, because they come back unreadable.
 - pnpm warns that `enableGlobalVirtualStore` gets a new name in pnpm 13.

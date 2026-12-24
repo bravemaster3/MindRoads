@@ -370,6 +370,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
         id,
         title: plan.title,
         topics: plan.topics,
+        noNumbers: p.scope!.subject === "language",
       });
       return result.ok ? { ok: true, value: result } : result;
     },

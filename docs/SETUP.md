@@ -76,7 +76,7 @@ The first `pnpm app` takes several minutes, because Rust compiles everything onc
 
 ```sh
 pnpm get:models               # lists the models and their sizes
-pnpm get:models qwen3.5-4b    # downloads llama-server and one model
+pnpm get:models gemma-4-e4b   # downloads llama-server and one model
 ```
 
 Files go to the data folder of the app, or to `MINDROADS_RUNTIME_DIR` if you set it. Keep about 6 GB of memory free to run one. There is no llama.cpp program for Macs with Intel processors.
