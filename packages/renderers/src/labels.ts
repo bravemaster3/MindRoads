@@ -10,6 +10,8 @@ export type RenderKey =
   | "visual.credit"
   | "visual.openPhoto"
   | "visual.fret"
+  | "visual.leadsTo"
+  | "visual.comesFrom"
   | "block.predict"
   | "block.showAnswer"
   | "block.example"

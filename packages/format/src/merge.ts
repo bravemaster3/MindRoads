@@ -10,7 +10,14 @@ import {
   type Roadmap,
   type RoadmapDraft,
 } from "./roadmap.ts";
-import { claimsUsedIn, type Block, type Claim, type Source, type Step } from "./step.ts";
+import {
+  claimsUsedIn,
+  type Block,
+  type Claim,
+  type Source,
+  type Step,
+  type Topic,
+} from "./step.ts";
 
 /**
  * Both sides changed the same thing in different ways. `undefined` means the item is not there on
@@ -36,6 +43,8 @@ export interface Combined {
 type ById<T> = Map<string, T>;
 const byId = <T extends { id: Id }>(items: readonly T[]): ById<T> =>
   new Map(items.map((x) => [x.id, x]));
+
+const withTopics = (topics: Topic[] | undefined) => (topics?.length ? { topics } : {});
 
 /**
  * Three way merge by step id and block id. Changes to different blocks combine by themselves.
@@ -118,11 +127,20 @@ export const combine = async (
         const lost = [o, t, b].flatMap((s) => s.claims).find((c) => c.id === ref);
         if (lost) claims.push(lost);
       }
+    const topics = mergeList<Topic>(
+      [...path, "topics"],
+      [b.topics ?? [], o.topics ?? [], t.topics ?? []],
+      id,
+    );
     return {
       id: o.id,
       title: decide([...path, "title"], b.title, o.title, t.title),
       goal: decide([...path, "goal"], b.goal, o.goal, t.goal),
       minutes: decide([...path, "minutes"], b.minutes, o.minutes, t.minutes),
+      // Two sides can add more than a step may hold. Then it is one decision.
+      ...withTopics(
+        topics.length > 10 ? decide([...path, "topics"], b.topics, o.topics, t.topics) : topics,
+      ),
       blocks,
       claims,
     };

@@ -122,5 +122,16 @@
   "block.right": "C'est juste.",
   "block.notYet": "Pas encore. Ouvrez un indice ou essayez une autre réponse.",
   "block.yourAnswer": "Votre réponse",
-  "practice.choiceMany": "Choisissez toutes les bonnes réponses."
+  "practice.choiceMany": "Choisissez toutes les bonnes réponses.",
+  "visual.leadsTo": "Mène à",
+  "visual.comesFrom": "Vient de",
+  "sheet.close": "Fermer",
+  "sheet.start": "Commencer cette étape",
+  "sheet.continue": "Continuer cette étape",
+  "sheet.again": "Rouvrir",
+  "sheet.known": "Je connais déjà",
+  "sheet.notDone": "Marquer comme non terminée",
+  "sheet.topics": "Ce qu'elle aborde",
+  "sheet.needs": "Mieux vaut connaître d'abord",
+  "sheet.opens": "Ouvre la voie vers"
 }

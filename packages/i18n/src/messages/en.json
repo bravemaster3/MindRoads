@@ -122,5 +122,16 @@
   "block.right": "That is right.",
   "block.notYet": "Not yet. Open a hint, or try another answer.",
   "block.yourAnswer": "Your answer",
-  "practice.choiceMany": "Choose every right answer."
+  "practice.choiceMany": "Choose every right answer.",
+  "visual.leadsTo": "Leads to",
+  "visual.comesFrom": "Comes from",
+  "sheet.close": "Close",
+  "sheet.start": "Start this step",
+  "sheet.continue": "Continue this step",
+  "sheet.again": "Open again",
+  "sheet.known": "I know this already",
+  "sheet.notDone": "Mark as not finished",
+  "sheet.topics": "What it covers",
+  "sheet.needs": "Better to know first",
+  "sheet.opens": "Opens the way to"
 }

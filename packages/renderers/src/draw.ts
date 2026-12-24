@@ -36,15 +36,6 @@ export const formula = async (v: Spec<"formula">, { element }: DrawContext): Pro
 const mermaidText = (text: string) =>
   `"${text.replace(/[^\p{L}\p{M}\p{N} ]/gu, (c) => `#${c.codePointAt(0)};`)}"`;
 
-export const flowSource = (v: Spec<"flow">): string =>
-  [
-    `flowchart ${v.direction === "down" ? "TD" : "LR"}`,
-    ...v.nodes.map((n) => `n_${n.key}[${mermaidText(n.label)}]`),
-    ...v.edges.map((e) =>
-      e.label ? `n_${e.from} -->|${mermaidText(e.label)}| n_${e.to}` : `n_${e.from} --> n_${e.to}`,
-    ),
-  ].join("\n");
-
 export const sequenceSource = (v: Spec<"sequence">): string =>
   [
     "sequenceDiagram",
@@ -100,7 +91,6 @@ const mermaidSvg = async (source: string, ctx: DrawContext): Promise<Cleanup> =>
   ctx.element.setAttribute("aria-label", ctx.altText);
   return () => ctx.element.replaceChildren();
 };
-export const flow = (v: Spec<"flow">, ctx: DrawContext) => mermaidSvg(flowSource(v), ctx);
 export const sequence = (v: Spec<"sequence">, ctx: DrawContext) =>
   mermaidSvg(sequenceSource(v), ctx);
 
@@ -222,6 +212,23 @@ const LANGUAGES = {
   python: () => import("shiki/langs/python.mjs"),
   javascript: () => import("shiki/langs/javascript.mjs"),
   rust: () => import("shiki/langs/rust.mjs"),
+  bash: () => import("shiki/langs/bash.mjs"),
+  c: () => import("shiki/langs/c.mjs"),
+  cpp: () => import("shiki/langs/cpp.mjs"),
+  csharp: () => import("shiki/langs/csharp.mjs"),
+  css: () => import("shiki/langs/css.mjs"),
+  go: () => import("shiki/langs/go.mjs"),
+  html: () => import("shiki/langs/html.mjs"),
+  java: () => import("shiki/langs/java.mjs"),
+  json: () => import("shiki/langs/json.mjs"),
+  kotlin: () => import("shiki/langs/kotlin.mjs"),
+  lua: () => import("shiki/langs/lua.mjs"),
+  php: () => import("shiki/langs/php.mjs"),
+  r: () => import("shiki/langs/r.mjs"),
+  ruby: () => import("shiki/langs/ruby.mjs"),
+  sql: () => import("shiki/langs/sql.mjs"),
+  swift: () => import("shiki/langs/swift.mjs"),
+  typescript: () => import("shiki/langs/typescript.mjs"),
 };
 
 export const code = async (v: Spec<"code">, ctx: DrawContext): Promise<Cleanup> => {

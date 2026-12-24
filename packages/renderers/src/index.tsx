@@ -10,6 +10,7 @@ import { PlotView } from "./plot.tsx";
 import { IllustrationView, ImageView, MindMapView, TimelineView } from "./trees.tsx";
 
 export * from "./transit-map.tsx";
+export * from "./skill-map.tsx";
 export * from "./step-view.tsx";
 export * from "./labels.ts";
 export { InlineText, RichText } from "./inline.tsx";
@@ -76,8 +77,6 @@ const DrawnView = ({ visual, altText, dark, say, onResult }: VisualProps) => {
       switch (visual.type) {
         case "formula":
           return draw.formula(visual, ctx);
-        case "flow":
-          return draw.flow(visual, ctx);
         case "sequence":
           return draw.sequence(visual, ctx);
         case "chart":
@@ -136,7 +135,7 @@ const DrawnView = ({ visual, altText, dark, say, onResult }: VisualProps) => {
         </Notice>
       )}
       {/* These name themselves, because they can hold the focus. */}
-      {["code", "flow", "sequence"].includes(visual.type) ? (
+      {["code", "sequence"].includes(visual.type) ? (
         <div ref={host} hidden={state === "failed"} />
       ) : (
         <div ref={host} role="img" aria-label={altText} hidden={state === "failed"} />
@@ -190,7 +189,7 @@ const ownView = ({ visual, altText, locale, say }: VisualProps): ReactNode => {
     case "plot":
       return <PlotView visual={visual} altText={altText} locale={locale} />;
     case "keyboard":
-      return <KeyboardView visual={visual} altText={altText} />;
+      return <KeyboardView visual={visual} altText={altText} say={say} />;
     case "fretboard":
       return <FretboardView visual={visual} altText={altText} say={say} />;
     case "illustration":
@@ -218,8 +217,8 @@ export const VisualView = (props: VisualProps) => {
     >
       {own ? (
         <Drawn onDone={drawn}>{own}</Drawn>
-      ) : visual.type === "concept_map" ? (
-        <ConceptMapView visual={visual} altText={altText} onDone={done} />
+      ) : visual.type === "concept_map" || visual.type === "flow" ? (
+        <ConceptMapView visual={visual} altText={altText} say={say} onDone={done} />
       ) : (
         <DrawnView {...props} />
       )}

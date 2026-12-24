@@ -155,18 +155,28 @@ const CLAIM_REF = /\[\[claim:([^\]]+)\]\]/g;
 export const claimsUsedIn = (blocks: readonly Block[]): Set<Id> =>
   new Set(Array.from(JSON.stringify(blocks).matchAll(CLAIM_REF), (m) => m[1]!));
 
+/** One thing the step covers. It is a branch on the map, and opens a short explanation. */
+export const Topic = z.strictObject({
+  id: Id,
+  label: z.string().min(1).max(60),
+  detail: Inline.min(1).max(600),
+});
+export type Topic = z.infer<typeof Topic>;
+
 export const Step = z
   .strictObject({
     id: Id,
     title: z.string().min(1).max(160),
     goal: z.string().min(1),
     minutes: z.int().min(1).max(600),
+    topics: z.array(Topic).max(10).optional(),
     blocks: z.array(Block).min(1),
     claims: z.array(Claim),
   })
   .superRefine((step, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });
     if (!unique(step.blocks.map((b) => b.id))) fail("block ids must be unique");
+    if (!unique((step.topics ?? []).map((x) => x.id))) fail("topic ids must be unique");
     if (!unique(step.claims.map((c) => c.id))) fail("claim ids must be unique");
     const claims = new Set(step.claims.map((c) => c.id));
     for (const ref of claimsUsedIn(step.blocks))

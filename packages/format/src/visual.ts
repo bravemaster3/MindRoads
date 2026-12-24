@@ -11,10 +11,12 @@ import { HttpsUrl, Inline } from "./primitives.ts";
 const label = z.string().min(1).max(120);
 const key = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/);
 const num = z.number().finite();
+/** Opens when the reader chooses the node. */
+const detail = Inline.max(600).optional();
 
 const ConceptMap = z.strictObject({
   type: z.literal("concept_map"),
-  nodes: z.array(z.strictObject({ key, label })).min(2).max(40),
+  nodes: z.array(z.strictObject({ key, label, detail })).min(2).max(40),
   edges: z.array(z.strictObject({ from: key, to: key, label: label.optional() })).max(80),
 });
 
@@ -22,7 +24,7 @@ const ConceptMap = z.strictObject({
 const Flow = z.strictObject({
   type: z.literal("flow"),
   direction: z.enum(["down", "right"]),
-  nodes: z.array(z.strictObject({ key, label })).min(2).max(30),
+  nodes: z.array(z.strictObject({ key, label, detail })).min(2).max(30),
   edges: z.array(z.strictObject({ from: key, to: key, label: label.optional() })).max(60),
 });
 
@@ -81,7 +83,7 @@ const MindMap = z.strictObject({
   type: z.literal("mindmap"),
   /** A tree: exactly one node has no parent, and a parent comes before its children. */
   nodes: z
-    .array(z.strictObject({ key, label, parent: key.optional() }))
+    .array(z.strictObject({ key, label, parent: key.optional(), detail }))
     .min(2)
     .max(40),
 });
