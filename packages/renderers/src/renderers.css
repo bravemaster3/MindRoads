@@ -79,6 +79,9 @@
 .mr-prose > * + * {
   margin-block-start: var(--mr-space-3) !important;
 }
+.mr-copy {
+  margin-top: 8px;
+}
 .mr-prose code {
   overflow-wrap: anywhere;
 }

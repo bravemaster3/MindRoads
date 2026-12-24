@@ -58,6 +58,29 @@ const CompareTableView = ({
   </div>
 );
 
+const CopyButton = ({ text, say }: { text: string; say: VisualProps["say"] }) => {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  return (
+    <Button
+      onClick={() => {
+        navigator.clipboard.writeText(text).then(
+          () => setCopied(true),
+          () => setCopied(false),
+        );
+      }}
+    >
+      <span aria-live="polite">
+        {say(copied === null ? "visual.copy" : copied ? "visual.copied" : "visual.copyFailed")}
+      </span>
+    </Button>
+  );
+};
+
 const DrawnView = ({ visual, altText, dark, say, onResult }: VisualProps) => {
   const host = useRef<HTMLDivElement>(null);
   const tune = useRef<draw.Tune | null>(null);
@@ -139,6 +162,11 @@ const DrawnView = ({ visual, altText, dark, say, onResult }: VisualProps) => {
         <div ref={host} hidden={state === "failed"} />
       ) : (
         <div ref={host} role="img" aria-label={altText} hidden={state === "failed"} />
+      )}
+      {visual.type === "code" && (
+        <div className="mr-copy">
+          <CopyButton text={visual.source} say={say} />
+        </div>
       )}
       {visual.type === "music" && state === "ready" && (
         <Button

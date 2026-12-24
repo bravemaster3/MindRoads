@@ -3,21 +3,20 @@ export interface Page {
   sourceId: string;
   title: string;
   text: string;
+  publisher?: string;
+  /** Above 1 for sources that deserve more trust. */
+  weight?: number;
 }
-export interface Chunk {
-  sourceId: string;
-  title: string;
-  text: string;
-}
+export type Chunk = Page;
 
 const CHUNK = 900;
 /** Whole lines, joined until they are worth reading. A quote never spans two chunks. */
-export const chunksOf = ({ sourceId, title, text }: Page): Chunk[] => {
+export const chunksOf = ({ text, ...page }: Page): Chunk[] => {
   const chunks: Chunk[] = [];
   let current = "";
   const flush = () => {
     // Captions, menus and single words are not worth a place in a small context.
-    if (current.length >= 120) chunks.push({ sourceId, title, text: current.trim() });
+    if (current.length >= 120) chunks.push({ ...page, text: current.trim() });
     current = "";
   };
   for (const line of text.split("\n")) {
@@ -73,7 +72,7 @@ export const rank = (
         (weight.get(word)! * n * 2.2) /
         (n + 1.2 * (0.25 + (0.75 * documents[i]!.length) / average));
     }
-    return { chunk, score };
+    return { chunk, score: score * (chunk.weight ?? 1) };
   });
   const used = new Map<string, number>();
   return scored
@@ -86,4 +85,17 @@ export const rank = (
     })
     .slice(0, limit)
     .map((s) => s.chunk);
+};
+
+/** The best chunks, from more than one publisher wherever others have something to say. */
+export const mixed = (query: string, pages: readonly Page[], limit: number, perPublisher = 2) => {
+  const ranked = rank(query, pages.flatMap(chunksOf), limit * 8);
+  const counts = new Map<string, number>();
+  const first = ranked.filter((c) => {
+    const name = c.publisher ?? c.sourceId;
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    return counts.get(name)! <= perPublisher;
+  });
+  // One publisher is better than too little to read.
+  return [...new Set([...first, ...ranked])].slice(0, limit);
 };

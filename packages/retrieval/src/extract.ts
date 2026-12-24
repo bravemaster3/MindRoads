@@ -9,14 +9,22 @@ const BLOCKS = new Set(
 /** Page furniture that would otherwise land in the middle of a sentence. */
 const NOISE = "script,style,noscript,template,sup.reference,.mw-editsection,.noprint,[hidden]";
 
+/** Stands for a space in example code until the text is tidy. Python means something by its indents. */
+const KEPT = "\uE000";
+
 const readText = (root: Node): string => {
   let out = "";
-  const visit = (node: Node) => {
-    if (node.nodeType === 3) out += (node.textContent ?? "").replace(/\s+/g, " ");
-    else {
+  const visit = (node: Node, inCode = false) => {
+    if (node.nodeType === 3) {
+      const text = node.textContent ?? "";
+      out += inCode
+        ? text.replace(/\t/g, KEPT.repeat(4)).replace(/[^\S\n]/g, KEPT)
+        : text.replace(/\s+/g, " ");
+    } else {
       const block = BLOCKS.has(node.nodeName.toUpperCase());
       if (block) out += "\n";
-      for (const child of node.childNodes) visit(child);
+      const code = inCode || node.nodeName.toUpperCase() === "PRE";
+      for (const child of node.childNodes) visit(child, code);
       if (block) out += "\n";
     }
   };
@@ -24,8 +32,9 @@ const readText = (root: Node): string => {
   return out
     .split("\n")
     .map((line) => line.replace(/ +/g, " ").trim())
-    .filter(Boolean)
-    .join("\n");
+    .filter((line) => line.replaceAll(KEPT, ""))
+    .join("\n")
+    .replaceAll(KEPT, " ");
 };
 
 export interface ExtractedPage {

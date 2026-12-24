@@ -4,6 +4,9 @@ import type { Claim, Exercise } from "@mindroads/format";
 export type RenderKey =
   | "visual.failed"
   | "visual.loading"
+  | "visual.copy"
+  | "visual.copied"
+  | "visual.copyFailed"
   | "visual.play"
   | "visual.stop"
   | "visual.playFailed"

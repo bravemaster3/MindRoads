@@ -16,7 +16,7 @@ use ts_rs::TS;
 
 const LARGEST: usize = 8_000_000;
 const REDIRECTS: usize = 5;
-const AGENT: &str = "MindroadsApp/0.0 (learning roadmap builder)";
+const AGENT: &str = "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
 
 fn public_v4(a: Ipv4Addr) -> bool {
     let [x, y, z, _] = a.octets();

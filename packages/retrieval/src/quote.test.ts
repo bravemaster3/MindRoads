@@ -43,6 +43,12 @@ describe("matchQuote", () => {
 });
 
 describe("extractPage", () => {
+  it("keeps the lines and indents of example code", () => {
+    const { text } = extractPage(
+      `<html><body><article><p>${"Some words about loops. ".repeat(20)}</p><pre><code>for x in y:\n\n    <b>print</b>(x)\n</code></pre><p>After.</p></article></body></html>`,
+    );
+    expect(text).toContain("for x in y:\n    print(x)\nAfter.");
+  });
   it("keeps blocks apart and drops scripts and reference marks", () => {
     const { text } = extractPage(
       `<html><body><ul><li>One</li><li>Two</li></ul><script>bad()</script>

@@ -213,6 +213,14 @@ const LANGUAGES = {
   javascript: () => import("shiki/langs/javascript.mjs"),
   rust: () => import("shiki/langs/rust.mjs"),
   bash: () => import("shiki/langs/bash.mjs"),
+  // Shiki knows these other names itself.
+  sh: () => import("shiki/langs/bash.mjs"),
+  shell: () => import("shiki/langs/bash.mjs"),
+  js: () => import("shiki/langs/javascript.mjs"),
+  ts: () => import("shiki/langs/typescript.mjs"),
+  yaml: () => import("shiki/langs/yaml.mjs"),
+  toml: () => import("shiki/langs/toml.mjs"),
+  dockerfile: () => import("shiki/langs/docker.mjs"),
   c: () => import("shiki/langs/c.mjs"),
   cpp: () => import("shiki/langs/cpp.mjs"),
   csharp: () => import("shiki/langs/csharp.mjs"),
@@ -231,12 +239,16 @@ const LANGUAGES = {
   typescript: () => import("shiki/langs/typescript.mjs"),
 };
 
+const CODE_LOOK = "overflow-x:auto;padding:16px;border-radius:8px;margin:0";
 export const code = async (v: Spec<"code">, ctx: DrawContext): Promise<Cleanup> => {
   const language = LANGUAGES[v.language as keyof typeof LANGUAGES] as
     (typeof LANGUAGES)["python"] | undefined;
   if (!language) {
     const pre = document.createElement("pre");
     pre.textContent = v.source;
+    // It scrolls sideways, so the keyboard has to reach it.
+    pre.tabIndex = 0;
+    pre.style.cssText = CODE_LOOK;
     ctx.element.replaceChildren(pre);
     return () => ctx.element.replaceChildren();
   }
@@ -258,7 +270,7 @@ export const code = async (v: Spec<"code">, ctx: DrawContext): Promise<Cleanup> 
   // Shiki escapes the source and only adds its own spans.
   ctx.element.innerHTML = highlighter.codeToHtml(v.source, { lang: v.language, theme });
   const pre = ctx.element.querySelector("pre");
-  if (pre) pre.style.cssText += ";overflow-x:auto;padding:16px;border-radius:8px;margin:0";
+  if (pre) pre.style.cssText += `;${CODE_LOOK}`;
   highlighter.dispose();
   return () => ctx.element.replaceChildren();
 };

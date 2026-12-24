@@ -124,7 +124,9 @@ export const stepAsText = (step: Step): string =>
         case "explain_back":
           return `To explain: ${b.prompt}`;
         case "visual":
-          return `Drawing: ${b.caption}`;
+          return b.visual.type === "code"
+            ? `Code, ${b.caption}\n${b.visual.source}`
+            : `Drawing: ${b.caption}`;
         default:
           return "";
       }

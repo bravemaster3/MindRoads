@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/8";
+export const STEP_WRITER_VERSION = "step-writer/12";
 
 export interface StepWriterInput {
   title?: string;
@@ -52,7 +52,7 @@ Style: plain words, short sentences, active verbs, correct technical terms expla
 
 const BY_SUBJECT: Record<Subject, string> = {
   programming:
-    "This is programming. The drawing is code, unless a flow or a concept map explains more. Show code words in backticks. Practice asks what code does, finds a mistake, or has the learner write and run something.",
+    "This is programming. Each part has a snippet: the real code, command, query or settings file for that idea, 3 to 25 lines, complete enough to type in and try, with the output in a last comment when there is one. Import everything that you use, from the module where it really is, and make the small data it needs in the snippet itself. Every snippet runs alone, from its first line. Never leave the working lines as comments. When something must be installed first, the first snippet that needs it says how in a comment. Prefer what is easy to install. Use only functions that exist, and prefer those in the passages. The snippets build on each other through the lesson. When files or folders matter, one snippet is the tree of the project with a short remark behind each file, and its language is text. language: the lower case name, such as python, sql, bash, javascript or rust. shows: one sentence that says what to notice. An empty code is allowed only when a part is not about code at all. The text explains the snippet and does not repeat it. The drawing shows how things are arranged: the parts of the system, the layers, or the way the data takes. It is a flow, a concept map or a sequence, never code. Show code words in backticks. Practice asks what code does, finds a mistake, or has the learner write and run something.",
   language:
     "This is a human language. Teach real phrases that people say, with their meaning, and one pattern the learner can use again. The drawing is a compare_table of phrases, or a sequence that shows a dialogue. Write foreign words exactly, and explain in the output language. Practice makes the learner produce the language aloud or in writing. No task is numeric.",
   maths_science:

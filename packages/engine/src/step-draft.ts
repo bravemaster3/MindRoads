@@ -78,13 +78,25 @@ export const DRAWINGS = [
   "music",
 ] as const;
 
+/** Code that belongs to one idea. The language is text for a tree of folders and files. */
+const Snippet = z.strictObject({
+  language: text(1, 20),
+  code: z.string().max(2400),
+  shows: z.string().max(240),
+});
+
 export const StepDraft = z.strictObject({
   title: text(3, 120),
   warning: z.string().max(400),
   predict: z.strictObject({ question: text(10, 400), reveal: text(10, 500) }),
   explanation: z
     .array(
-      z.strictObject({ heading: text(3, 70), text: text(40, 1800), facts: z.array(Fact).max(2) }),
+      z.strictObject({
+        heading: text(3, 70),
+        text: text(40, 1800),
+        snippet: Snippet.optional(),
+        facts: z.array(Fact).max(2),
+      }),
     )
     .min(2)
     .max(6),
@@ -106,7 +118,14 @@ export const jsonSchemaOf = (schema: z.ZodType) => {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, { target: "draft-2020-12" });
   return rest;
 };
-export const stepDraftJsonSchema = () => jsonSchemaOf(StepDraft);
+/** Only lessons about programming are asked for snippets, and there no part may forget it. */
+export const stepDraftJsonSchema = (withCode = false) => {
+  const part = StepDraft.shape.explanation.element;
+  const parts = (
+    withCode ? part.required({ snippet: true }) : part.omit({ snippet: true })
+  ).array();
+  return jsonSchemaOf(StepDraft.extend({ explanation: parts.min(withCode ? 3 : 2).max(6) }));
+};
 
 export interface Passage {
   sourceId: Id;
@@ -140,7 +159,8 @@ export const describeIssues = (error: z.ZodError) =>
  * a character can only be the start of a command.
  */
 const withFormulas = (key: string, value: unknown): unknown => {
-  if (typeof value !== "string") return value;
+  // A tab in code is a tab, and a dollar sign is no formula.
+  if (typeof value !== "string" || key === "code") return value;
   const mend = (formula: string) =>
     formula
       .replace(/\t(?=[a-z])/g, "\\t")
@@ -160,7 +180,10 @@ export const withoutLongDashes = (value: unknown): unknown =>
   );
 
 /** Small models sometimes get stuck and write the same words until the space is full. */
-export const stuckText = (value: unknown): string | null => {
+export const stuckText = (value: unknown, key = ""): string | null => {
+  // Code is full of indents, lines and long names. Only the same words again and again count.
+  if (typeof value === "string" && key === "code")
+    return /(.{12,80}?)\1{4,}/su.test(value.replace(/[^\p{L}\p{N}]+/gu, " ")) ? value : null;
   if (typeof value === "string") {
     if (
       /[^\s/.:]{45,}/u.test(
@@ -174,8 +197,8 @@ export const stuckText = (value: unknown): string | null => {
     return /(.{8,80}?)\1{3,}/su.test(value) ? value : null;
   }
   if (typeof value !== "object" || value === null) return null;
-  for (const inner of Object.values(value)) {
-    const found = stuckText(inner);
+  for (const [name, inner] of Object.entries(value)) {
+    const found = stuckText(inner, name);
     if (found !== null) return found;
   }
   return null;
@@ -206,6 +229,26 @@ const mixed = (count: number): number[] => {
 const withoutReasons = (options: string[]): string[] => {
   const short = options.map((o) => o.replace(/\s*\([^()]{20,}\)\s*$/, "").trim());
   return new Set(short).size === options.length && short.every(Boolean) ? short : options;
+};
+
+/** Models like to wrap code in a fence. */
+export const withoutFence = (code: string) =>
+  code
+    .replace(/^\s*```[^\n]*\n/, "")
+    .replace(/\n?```\s*$/, "")
+    .trimEnd();
+
+const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
+  const source = withoutFence(s?.code ?? "");
+  if (!s || !source.trim()) return [];
+  const language = s.language.toLowerCase().trim();
+  const visual = {
+    type: "code" as const,
+    language: /^[a-z0-9+#-]{1,20}$/.test(language) ? language : "text",
+    source,
+  };
+  const caption = s.shows.trim();
+  return [{ id: newId(), type: "visual", visual, caption, altText: caption || visual.language }];
 };
 
 const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
@@ -326,15 +369,18 @@ export const buildStep = (
       ? [{ id: newId(), type: "warning" as const, body: draft.warning }]
       : []),
     { id: newId(), type: "predict", ...draft.predict },
-    ...draft.explanation.map((part): Block => {
+    ...draft.explanation.flatMap((part): Block[] => {
       const own = part.facts.filter((f) => saidIn(f.text, part.text)).map(claimOf);
       claims.push(...own);
       const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
-      return {
-        id: newId(),
-        type: "text",
-        body: `**${part.heading.replaceAll("*", "")}**\n\n${withoutNotes(part.text)}${marks && ` ${marks}`}`,
-      };
+      return [
+        {
+          id: newId(),
+          type: "text",
+          body: `**${part.heading.replaceAll("*", "")}**\n\n${withoutNotes(part.text)}${marks && ` ${marks}`}`,
+        },
+        ...snippetOf(part.snippet),
+      ];
     }),
     {
       id: newId(),

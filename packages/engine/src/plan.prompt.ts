@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { Depth, Project, Request, Subject } from "./project.ts";
 
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
-export const SCOPE_VERSION = "scope/5";
+export const SCOPE_VERSION = "scope/7";
 export const STAGES_VERSION = "stages/3";
-export const STEPS_VERSION = "steps/3";
+export const STEPS_VERSION = "steps/4";
 
 /** "language" alone made a model put Rust beside French. */
 const SUBJECTS = [
@@ -93,7 +93,7 @@ export const scopeMessages = (r: Request) =>
 - summary: one or two sentences that make a curious person want to start.
 - outcomes: things the person can DO afterwards and somebody else could check. Each starts with a verb.
 - assumedKnowledge: only what is really needed before the first step.
-- queries: short names of articles to look up in an encyclopedia, in English, from basic to advanced. Name single concepts, for example "Voltage divider" and not "how sensors work".`,
+- queries: short names of ideas to look up in manuals, textbooks and encyclopedias, always in English, whatever the output language is, from basic to advanced. Name single concepts, for example "Voltage divider" and not "how sensors work".`,
     asked(r),
   );
 
@@ -140,7 +140,7 @@ export const stepsMessages = (p: Project, at: number) => {
 - needs: numbers of the steps that must come first, only the direct ones. Steps that do not depend on each other must not need each other: the learner may then choose. Only the numbers of earlier steps are allowed.
 - topics: 2 to 5 specific things the step covers. label: 1 to 4 words, a real term of the subject. detail: one or two sentences that already teach something about it.
 - minutes: honest time, with practice.
-- search: the name of one encyclopedia article, in English, that covers this step best.`,
+- search: the idea of this step, in English, in 1 to 4 words, as the title of a chapter in a manual or textbook would name it.`,
     `${known(p)}
 
 All stages:

@@ -63,7 +63,8 @@ const READABLE = /^(text\/html|text\/plain|application\/xhtml\+xml|application\/
 export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
   const maxBytes = options.maxBytes ?? 8_000_000;
   const timeoutMs = options.timeoutMs ?? 20_000;
-  const userAgent = options.userAgent ?? "MindroadsApp/0.0 (learning roadmap builder)";
+  const userAgent =
+    options.userAgent ?? "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
 
   const once = (url: URL, signal: AbortSignal): Promise<FetchedPage | URL> =>
     new Promise((resolve, reject) => {

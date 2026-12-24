@@ -13,12 +13,14 @@ import {
 } from "@mindroads/format";
 import { UnusableAnswerError, type PageFetcher } from "@mindroads/host";
 import {
-  chunksOf,
   extractPage,
   indexPage,
   matchQuote,
+  citedIn,
+  isTrusted,
+  mixed,
   openConnectors,
-  rank,
+  polite,
   type Connector,
   type Found,
   wordsOf,
@@ -27,11 +29,14 @@ import { z } from "zod";
 import {
   DRAW_VERSION,
   JUDGE_VERSION,
+  REVIEW_VERSION,
+  ReviewDraft,
   SOLVE_VERSION,
   SolveDraft,
   VerdictDraft,
   drawMessages,
   judgeMessages,
+  reviewMessages,
   solveMessages,
   type Verdict,
 } from "./check.prompt.ts";
@@ -57,11 +62,12 @@ import {
   type Written,
 } from "./project.ts";
 import {
-  StepDraft,
   buildStep,
   describeIssues,
   jsonSchemaOf,
+  stepDraftJsonSchema,
   stuckText,
+  withoutFence,
   withoutLongDashes,
   type BuildResult,
 } from "./step-draft.ts";
@@ -181,7 +187,7 @@ const noteProblem = (p: Project, kind: Trouble["kind"], message: string): Projec
   trouble: { kind, message },
 });
 
-const MAX_PAGES = 40;
+const MAX_PAGES = 60;
 const MAX_TEXT = 60_000;
 /** Search engines always answer something. The page has to speak about the question. */
 const fits = (query: string, title: string, text: string) => {
@@ -190,64 +196,103 @@ const fits = (query: string, title: string, text: string) => {
   return wanted.filter((w) => said.has(w)).length >= wanted.length * 0.6;
 };
 
+/** Room for a new page. What a step already quotes always stays. */
+const makeRoom = (p: Project, pages: Project["pages"]) => {
+  if (Object.keys(pages).length < MAX_PAGES) return;
+  const quoted = JSON.stringify([p.written, p.drafts]);
+  const old = Object.keys(pages).find((id) => !quoted.includes(id));
+  if (old) delete pages[old];
+};
+
 /** Looks up one thing and keeps the pages that can be read. */
 const collect = async (p: Project, query: string, s: Services) => {
   const pages = { ...p.pages };
   const have = new Set(Object.values(pages).map((x) => x.source.url));
   // Projects from before the field existed do without.
   const field = p.scope?.field ?? "";
+  const about = `${field} ${p.request.topic}`;
+  const reader = polite(s.fetcher);
   let answered = false;
   let reason = "";
-  const read = async (found: Found, wanted: string | null): Promise<boolean> => {
-    if (have.has(found.url)) return true;
-    if (Object.keys(pages).length >= MAX_PAGES) return false;
-    const page = await s.fetcher.fetchPage(found.url);
+  /** The page as it came, or nothing when it is of no use here. */
+  const read = async (found: Found, wanted: string | null): Promise<string | null> => {
+    if (have.has(found.url)) return null;
+    const page = await reader.fetchPage(found.url);
     const { text } = extractPage(page.body);
-    if (text.length < 600 || (wanted !== null && !fits(wanted, found.title, text))) return false;
+    if (text.length < 600 || (wanted !== null && !fits(wanted, found.title, text))) return null;
     have.add(found.url);
+    makeRoom(p, pages);
     const id = newId();
+    const { licence, ...rest } = found;
     pages[id] = {
       text: text.slice(0, MAX_TEXT),
       source: {
         id,
-        url: found.url,
-        title: found.title,
-        publisher: found.publisher,
-        licence: found.licence,
-        kind: found.kind,
+        url: rest.url,
+        title: rest.title,
+        publisher: rest.publisher,
+        ...(licence ? { licence } : {}),
+        kind: rest.kind,
         accessed: page.fetchedAt,
       },
     };
-    return true;
+    return page.body;
   };
-  for (const connector of s.connectors ?? openConnectors(s.fetcher)) {
-    // Books are a second opinion: one is enough.
-    const limit = connector.id === "wikipedia" ? 2 : 1;
-    // "Ownership" alone finds laws about guns. With "Rust" it finds the right page.
-    const known = new Set(wordsOf(query));
-    const wanted = wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
-    try {
-      const found = await connector.search(wanted, p.request.language, limit);
-      answered = true;
-      for (const f of found) {
-        if ((await read(f, wanted)) && f.translation) await read(f.translation, null);
-      }
-    } catch (error) {
+  /** One page that cannot be read must not cost the others. */
+  const tryRead = (found: Found, wanted: string | null) =>
+    read(found, wanted).catch((error: unknown) => {
       reason = error instanceof Error ? error.message : String(error);
-      // One silent server must not stop the rest. Nothing at all is handled by the caller.
-    }
+      return null;
+    });
+  // "Ownership" alone finds laws about guns. With "Rust" it finds the right page.
+  const known = new Set(wordsOf(query));
+  const wanted = wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
+  const connectors = s.connectors ?? openConnectors(s.fetcher);
+  // Different servers, so they can be asked at the same time.
+  const found = await Promise.all(
+    connectors.map(async (connector) => {
+      const limit = connector.id === "wikipedia" || connector.id === "manuals" ? 2 : 1;
+      try {
+        const list = await connector.search(wanted, p.request.language, limit, {
+          about,
+          plain: query,
+        });
+        // Manuals say nothing when no manual fits, without asking anybody.
+        if (connector.id !== "manuals" || list.length) answered = true;
+        return list;
+      } catch (error) {
+        // One silent server must not stop the rest. Nothing at all is handled by the caller.
+        reason = error instanceof Error ? error.message : String(error);
+        return [];
+      }
+    }),
+  );
+  for (const f of found.flat()) {
+    // The field is only needed where the search had the whole of human knowledge to choose from.
+    const open = new URL(f.url).hostname.startsWith("en.wiki");
+    const body = await tryRead(f, open ? wanted : query);
+    if (body === null) continue;
+    if (f.translation) await tryRead(f.translation, null);
+    if (f.kind !== "encyclopedia") continue;
+    // Where a mistake can hurt, only public bodies and universities count.
+    const works = citedIn(body, query, 8).filter((w) => !p.scope?.care || isTrusted(w.url));
+    for (const work of works.slice(0, 2)) if (await tryRead(work, query)) break;
   }
   return { pages, answered, reason };
 };
 
+/** Makers and teachers before encyclopedias, and those before the rest of the web (SPEC 7.3). */
+const TRUST = { official: 1.25, textbook: 1.25, other: 0.8 } as Record<string, number>;
 const passagesFor = (p: Project, step: PlannedStep) => {
   const query = [step.title, step.goal, step.search, ...step.topics.map((t) => t.label)].join(" ");
   const pages = Object.entries(p.pages).map(([sourceId, { source, text }]) => ({
     sourceId,
     title: source.title,
     text,
+    ...(source.publisher ? { publisher: source.publisher } : {}),
+    weight: TRUST[source.kind] ?? 1,
   }));
-  return rank(query, pages.flatMap(chunksOf), 5);
+  return mixed(query, pages, 5);
 };
 
 const withWritten = (p: Project, id: Id, written: Written): Project =>
@@ -258,7 +303,9 @@ const withWritten = (p: Project, id: Id, written: Written): Project =>
 /** After the first text blocks: the reader has met the idea, and has not practised yet. */
 const insertDrawing = (step: Step, block: Block): Step => {
   const texts = step.blocks.flatMap((b, i) => (b.type === "text" ? [i] : []));
-  const at = (texts[Math.min(1, texts.length - 1)] ?? 0) + 1;
+  let at = (texts[Math.min(1, texts.length - 1)] ?? 0) + 1;
+  // Code stays with the words it belongs to.
+  while (step.blocks[at]?.type === "visual") at += 1;
   return { ...step, blocks: [...step.blocks.slice(0, at), block, ...step.blocks.slice(at)] };
 };
 
@@ -346,6 +393,7 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
     project = { ...p, pages, searched: [...p.searched, plan.search] };
   }
   const passages = passagesFor(project, plan);
+  const coding = p.scope!.subject === "programming";
   const old = p.written[id]?.step;
   const wish = p.wishes[id]?.text;
   const built = await insist(
@@ -363,8 +411,8 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
       passages,
       ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
     }),
-    jsonSchemaOf(StepDraft),
-    7000,
+    stepDraftJsonSchema(coding),
+    coding ? 9000 : 7000,
     (answer) => {
       const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
         id,
@@ -377,11 +425,8 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   );
   let drawing = built.drawing as Written["drawing"];
   // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
-  if (
-    drawing?.type === "code" &&
-    p.scope!.subject !== "programming" &&
-    !textOf(built.step).includes("`")
-  )
+  const snippets = built.step.blocks.some((b) => b.type === "visual");
+  if (drawing?.type === "code" && (snippets || (!coding && !textOf(built.step).includes("`"))))
     drawing = { ...drawing, type: "concept_map" };
   const written: Written = {
     step: old ? withResourcesOf(old, built.step) : built.step,
@@ -425,8 +470,53 @@ const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
 
 const textOf = (step: Step) =>
   step.blocks
-    .flatMap((b) => (b.type === "text" ? [b.body.replace(/\s*\[\[claim:\w+\]\]/g, "")] : []))
+    .flatMap((b) => {
+      if (b.type === "text") return [b.body.replace(/\s*\[\[claim:\w+\]\]/g, "")];
+      return b.type === "visual" && b.visual.type === "code" ? [b.visual.source] : [];
+    })
     .join("\n\n");
+
+/** Mends code that would not run. Nothing is run here, so it is only a second pair of eyes. */
+const review = async (p: Project, step: Step, s: Services): Promise<Step> => {
+  const snippets = step.blocks.flatMap((b) =>
+    b.type === "visual" && b.visual.type === "code" && b.visual.language !== "text"
+      ? [{ id: b.id, shows: b.caption, ...b.visual }]
+      : [],
+  );
+  if (snippets.length === 0) return step;
+  const taught = Object.entries(p.pages).flatMap(([sourceId, { source, text }]) =>
+    source.kind === "official" || source.kind === "textbook"
+      ? [{ sourceId, title: source.title, text }]
+      : [],
+  );
+  const manuals = mixed(snippets.map((x) => x.source).join("\n"), taught, 5);
+  const answer = await insist(
+    s,
+    reviewMessages(snippets, manuals),
+    jsonSchemaOf(ReviewDraft),
+    5000,
+    reading(ReviewDraft),
+  );
+  const mended = new Map(
+    answer.snippets.flatMap((x) => {
+      const old = snippets[x.number - 1];
+      const source = withoutFence(x.code);
+      // Something much shorter is a remark and not the snippet.
+      return old && x.wrong.trim() && source.length > old.source.length * 0.3
+        ? [[old.id, source] as const]
+        : [];
+    }),
+  );
+  return {
+    ...step,
+    blocks: step.blocks.map((b) => {
+      const source = mended.get(b.id);
+      return source !== undefined && b.type === "visual" && b.visual.type === "code"
+        ? { ...b, visual: { ...b.visual, source } }
+        : b;
+    }),
+  };
+};
 
 /** Removes questions whose marked answer a second look does not reach. */
 const solve = async (step: Step, s: Services): Promise<Step> => {
@@ -471,8 +561,17 @@ const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
     if (error instanceof GaveUp) return written.step;
     throw error;
   });
-  const step = await solve(judged, s);
-  return used(withWritten(p, id, { ...written, step, judged: true }), JUDGE_VERSION, SOLVE_VERSION);
+  const reviewed = await review(p, judged, s).catch((error: unknown) => {
+    if (error instanceof GaveUp) return judged;
+    throw error;
+  });
+  const step = await solve(reviewed, s);
+  return used(
+    withWritten(p, id, { ...written, step, judged: true }),
+    JUDGE_VERSION,
+    ...(reviewed === judged ? [] : [REVIEW_VERSION]),
+    SOLVE_VERSION,
+  );
 };
 
 const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {

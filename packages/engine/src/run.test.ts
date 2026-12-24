@@ -59,6 +59,18 @@ const model = (answers: Answers = {}) => {
             { number: 1, missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" },
           ],
         });
+      if (keys.includes("snippets"))
+        return say("review", {
+          snippets: [
+            {
+              number: 1,
+              names: "print",
+              wrong: "It must say 2.",
+              code: "```python\nprint(2)\n```",
+            },
+            { number: 2, names: "print", wrong: "", code: "print(3)" },
+          ],
+        });
       if (keys.includes("answers"))
         return say("answers", {
           answers: [
@@ -283,6 +295,27 @@ describe("the chain of jobs", () => {
     const claims = Object.values(without.written).flatMap((w) => w.step.claims);
     expect(claims.every((c) => c.status === "unsourced")).toBe(true);
   });
+});
+
+it("a lesson about programming keeps each snippet next to its words", async () => {
+  const snippet = { language: "python", code: "print(1)", shows: "One line." };
+  const { services } = model({
+    scope: { ...scope, subject: "programming" },
+    step: {
+      ...step,
+      explanation: step.explanation.map((x) => ({ ...x, snippet })),
+      drawing: { type: "code", shows: "The program" },
+    },
+  });
+  const p = await finish(start(), services);
+  const { blocks } = Object.values(p.written)[0]!.step;
+  const code = blocks.filter((b) => b.type === "visual" && b.visual.type === "code");
+  expect(code).toHaveLength(step.explanation.length);
+  // The second look mends what is wrong and leaves the rest alone.
+  expect(
+    code.map((b) => b.type === "visual" && b.visual.type === "code" && b.visual.source),
+  ).toEqual(["print(2)", "print(1)"]);
+  for (const b of code) expect(blocks[blocks.indexOf(b) - 1]!.type).toBe("text");
 });
 
 it("a removed step hands its needs to the next one", async () => {

@@ -29,13 +29,13 @@ it("finds the same article in the learner's language", async () => {
     },
     { title: "Divider (disambiguation)", index: 3 },
   ];
-  const [wikipedia] = openConnectors({
+  const wikipedia = openConnectors({
     fetchPage: (url) => {
       asked.push(url);
       const body = JSON.stringify({ query: { pages } });
       return Promise.resolve({ url, contentType: "", fetchedAt: "", body });
     },
-  });
+  }).find((c) => c.id === "wikipedia");
   const found = await wikipedia!.search("divider", "fr-CA", 2);
   expect(asked[0]).toContain("lllang=fr");
   expect(found.map((f) => f.url)).toEqual([

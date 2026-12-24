@@ -1,7 +1,7 @@
 import { newId } from "@mindroads/format";
 import { describe, expect, it } from "vitest";
 import { buildStep, stepWriterMessages, type StepDraft } from "./index.ts";
-import { withoutLongDashes } from "./step-draft.ts";
+import { stepDraftJsonSchema, withoutLongDashes } from "./step-draft.ts";
 
 const passages = [
   { sourceId: newId(), title: "Orbit", text: "The station falls around the Earth all the time." },
@@ -204,4 +204,42 @@ it("a passage cannot close its own delimiter", () => {
 it("mends a formula drawing too, and leaves code alone", () => {
   const seen = withoutLongDashes({ tex: "\frac{a}{b}", source: "if x:\n\treturn" });
   expect(seen).toEqual({ tex: "\\frac{a}{b}", source: "if x:\n\treturn" });
+});
+
+describe("snippets", () => {
+  const withCode = (snippet: object) => ({
+    ...draft([]),
+    explanation: draft([]).explanation.map((x, i) => (i === 0 ? { ...x, snippet } : x)),
+  });
+  const codeOf = (draft: unknown) => {
+    const built = buildStep(draft, "Goal", 10, []);
+    if (!built.ok) throw new Error(built.errors.join());
+    const at = built.step.blocks.findIndex((b) => b.type === "visual");
+    return { before: built.step.blocks[at - 1]?.type, block: built.step.blocks[at] };
+  };
+
+  it("stand right after the words they belong to, exactly as written", () => {
+    const code = 'def f():\n\techo = "$HOME"\n\treturn "$PATH"\n';
+    const { before, block } = codeOf(
+      withCode({ language: "Python", code: `\`\`\`python\n${code}\`\`\``, shows: "A function." }),
+    );
+    expect(before).toBe("text");
+    expect(block).toMatchObject({
+      caption: "A function.",
+      visual: { type: "code", language: "python", source: code.trimEnd() },
+    });
+  });
+  it("may be a tree of files, and may be left out", () => {
+    const tree = "project/\n├── data/\n│   └── roads.gpkg\n└── main.py  # starts here";
+    expect(codeOf(withCode({ language: "Plain text", code: tree, shows: "" })).block).toMatchObject(
+      {
+        visual: { language: "text", source: tree },
+      },
+    );
+    expect(codeOf(withCode({ language: "text", code: " ", shows: "" })).block).toBeUndefined();
+  });
+  it("are asked for only where the subject is code", () => {
+    expect(JSON.stringify(stepDraftJsonSchema())).not.toContain("snippet");
+    expect(JSON.stringify(stepDraftJsonSchema(true))).toContain('"snippet"');
+  });
 });

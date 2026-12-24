@@ -1,0 +1,363 @@
+[
+  {
+    "name": "The Rust Programming Language",
+    "about": ["rust"],
+    "kind": "official",
+    "licence": "MIT or Apache-2.0",
+    "contents": ["https://doc.rust-lang.org/book/toc.html"]
+  },
+  {
+    "name": "Rust by Example",
+    "about": ["rust"],
+    "kind": "official",
+    "licence": "MIT or Apache-2.0",
+    "contents": ["https://doc.rust-lang.org/rust-by-example/toc.html"]
+  },
+  {
+    "name": "Python documentation",
+    "about": ["python"],
+    "kind": "official",
+    "licence": "PSF-2.0",
+    "contents": [
+      "https://docs.python.org/3/tutorial/index.html",
+      "https://docs.python.org/3/howto/index.html"
+    ]
+  },
+  {
+    "name": "PostgreSQL documentation",
+    "about": ["sql", "postgresql", "postgres", "database"],
+    "kind": "official",
+    "licence": "PostgreSQL",
+    "contents": [
+      "https://www.postgresql.org/docs/current/tutorial.html",
+      "https://www.postgresql.org/docs/current/sql.html"
+    ]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["javascript"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["css"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Web/CSS/Guides"]
+  },
+  {
+    "name": "MDN Web Docs",
+    "about": ["html", "web", "website", "frontend"],
+    "kind": "official",
+    "licence": "CC BY-SA 2.5",
+    "contents": ["https://developer.mozilla.org/en-US/docs/Learn_web_development"]
+  },
+  {
+    "name": "Eloquent JavaScript",
+    "about": ["javascript"],
+    "kind": "textbook",
+    "licence": "CC BY-NC 3.0",
+    "contents": ["https://eloquentjavascript.net/"]
+  },
+  {
+    "name": "TypeScript Handbook",
+    "about": ["typescript"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://www.typescriptlang.org/docs/handbook/intro.html"]
+  },
+  {
+    "name": "React documentation",
+    "about": ["react"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://react.dev/learn"]
+  },
+  {
+    "name": "Pro Git",
+    "about": ["git"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-SA 3.0",
+    "contents": ["https://git-scm.com/book/en/v2"]
+  },
+  {
+    "name": "Kubernetes documentation",
+    "about": ["kubernetes"],
+    "kind": "official",
+    "licence": "CC BY 4.0",
+    "contents": ["https://kubernetes.io/docs/concepts/"]
+  },
+  {
+    "name": "Julia documentation",
+    "about": ["julia"],
+    "kind": "official",
+    "licence": "MIT",
+    "contents": ["https://docs.julialang.org/en/v1/"]
+  },
+  {
+    "name": "R for Data Science",
+    "about": ["tidyverse", "ggplot2", "ggplot", "rstats"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-ND 3.0",
+    "contents": ["https://r4ds.hadley.nz/"]
+  },
+  {
+    "name": "NumPy user guide",
+    "about": ["numpy"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://numpy.org/doc/stable/user/index.html"]
+  },
+  {
+    "name": "pandas user guide",
+    "about": ["pandas"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://pandas.pydata.org/docs/user_guide/index.html"]
+  },
+  {
+    "name": "scikit-learn user guide",
+    "about": ["machine learning", "scikit"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://scikit-learn.org/stable/user_guide.html"]
+  },
+  {
+    "name": "PyTorch tutorials",
+    "about": ["pytorch", "deep learning", "neural network"],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://pytorch.org/tutorials/"]
+  },
+  {
+    "name": "Lessons in Electric Circuits",
+    "about": ["electronic", "electronics", "electrical", "circuit", "electricity"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": [
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/DC/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/AC/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/Semi/index.html",
+      "https://www.ibiblio.org/kuphaldt/electricCircuits/Digital/index.html"
+    ]
+  },
+  {
+    "name": "NASA, Basics of Space Flight",
+    "about": ["orbital", "orbit", "spaceflight", "astronautic", "astrodynamic"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://science.nasa.gov/learn/basics-of-space-flight/"]
+  },
+  {
+    "name": "MedlinePlus",
+    "about": [
+      "medicine",
+      "health",
+      "immunology",
+      "vaccine",
+      "disease",
+      "nutrition",
+      "anatomy",
+      "medical"
+    ],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://medlineplus.gov/all_healthtopics.html"]
+  },
+  {
+    "name": "Bayes Rules!",
+    "about": ["bayesian", "bayes"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://www.bayesrulesbook.com/"]
+  },
+  {
+    "name": "Learning Statistics with R",
+    "about": ["statistic", "statistics"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://learningstatisticswithr.com/"]
+  },
+  {
+    "name": "Understanding Linear Algebra",
+    "about": ["linear algebra", "matrix", "matrices"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": ["https://understandinglinearalgebra.org/ula.html"]
+  },
+  {
+    "name": "Discrete Mathematics, an Open Introduction",
+    "about": ["discrete mathematics", "combinatoric", "graph theory"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://discrete.openmathbooks.org/dmoi3/dmoi.html"]
+  },
+  {
+    "name": "Open Music Theory",
+    "about": ["music", "harmony", "piano", "chord", "jazz", "melody"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://openmusictheory.github.io/contents.html"]
+  },
+  {
+    "name": "Tex's French Grammar",
+    "about": ["french", "français"],
+    "kind": "textbook",
+    "licence": "CC BY 3.0",
+    "contents": ["https://www.laits.utexas.edu/tex/gr/index.html"]
+  },
+  {
+    "name": "GeoPandas user guide",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "geopandas"
+    ],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://geopandas.org/en/stable/docs/user_guide.html"]
+  },
+  {
+    "name": "Introduction to PostGIS",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "postgis"
+    ],
+    "kind": "official",
+    "licence": "CC BY-SA 3.0",
+    "contents": ["https://postgis.net/workshops/postgis-intro/"]
+  },
+  {
+    "name": "QGIS documentation",
+    "about": ["geospatial", "gis", "geographic information", "spatial data", "cartography", "qgis"],
+    "kind": "official",
+    "licence": "GFDL",
+    "contents": [
+      "https://docs.qgis.org/latest/en/docs/gentle_gis_introduction/index.html",
+      "https://docs.qgis.org/latest/en/docs/pyqgis_developer_cookbook/index.html"
+    ]
+  },
+  {
+    "name": "Rasterio documentation",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "rasterio",
+      "raster"
+    ],
+    "kind": "official",
+    "licence": "BSD-3-Clause",
+    "contents": ["https://rasterio.readthedocs.io/en/stable/topics/index.html"]
+  },
+  {
+    "name": "Leaflet tutorials",
+    "about": [
+      "geospatial",
+      "gis",
+      "geographic information",
+      "spatial data",
+      "cartography",
+      "leaflet",
+      "web map"
+    ],
+    "kind": "official",
+    "licence": "BSD-2-Clause",
+    "contents": ["https://leafletjs.com/examples.html"]
+  },
+  {
+    "name": "CDC, Epidemiology of Vaccine-Preventable Diseases",
+    "about": ["vaccine", "vaccin", "vacuna", "vaccination", "immunology", "immunization"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://www.cdc.gov/pinkbook/hcp/table-of-contents/index.html"]
+  },
+  {
+    "name": "Sheldon Brown's Bicycle Technical Info",
+    "about": ["bicycle", "bike", "cycling", "vélo", "cyclisme", "bicicleta", "fahrrad"],
+    "kind": "other",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "title": "How to fix a flat tire: puncture repair, inner tube, tire levers",
+        "url": "https://www.sheldonbrown.com/flats.html"
+      },
+      {
+        "title": "Bicycle tires and tubes: pressure, width, tread, valves",
+        "url": "https://www.sheldonbrown.com/tires.html"
+      },
+      {
+        "title": "Tire sizing systems",
+        "url": "https://www.sheldonbrown.com/tire-sizing.html"
+      },
+      {
+        "title": "Chain maintenance: cleaning and lubrication",
+        "url": "https://www.sheldonbrown.com/chains.html"
+      },
+      {
+        "title": "Chain and sprocket wear, chain life",
+        "url": "https://www.sheldonbrown.com/chain-life.html"
+      },
+      {
+        "title": "Derailer adjustment: derailleur, shifting, indexing",
+        "url": "https://www.sheldonbrown.com/derailer-adjustment.html"
+      },
+      {
+        "title": "Rim brakes",
+        "url": "https://www.sheldonbrown.com/rim-brakes.html"
+      },
+      {
+        "title": "Adjusting V-brakes: brake pads and cable tension",
+        "url": "https://www.sheldonbrown.com/canti-direct.html"
+      },
+      {
+        "title": "Disc brakes",
+        "url": "https://www.sheldonbrown.com/disc-brakes.html"
+      },
+      {
+        "title": "Brake and gear cables, housing",
+        "url": "https://www.sheldonbrown.com/cables.html"
+      },
+      {
+        "title": "Truing wheels: spokes",
+        "url": "https://www.sheldonbrown.com/tooltips/truing.html"
+      },
+      {
+        "title": "Wheelbuilding",
+        "url": "https://www.sheldonbrown.com/wheelbuild.html"
+      },
+      {
+        "title": "Hub cone adjustment, bearings",
+        "url": "https://www.sheldonbrown.com/cone-adjustment.html"
+      },
+      {
+        "title": "Servicing headsets",
+        "url": "https://www.sheldonbrown.com/headsets.html"
+      },
+      {
+        "title": "Cassettes and freehubs",
+        "url": "https://www.sheldonbrown.com/k7.html"
+      },
+      {
+        "title": "How to shift gears",
+        "url": "https://www.sheldonbrown.com/gears.html"
+      },
+      {
+        "title": "Saddle comfort and position",
+        "url": "https://www.sheldonbrown.com/saddles.html"
+      }
+    ]
+  }
+]
