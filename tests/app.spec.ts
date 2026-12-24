@@ -8,6 +8,15 @@ const overflow = (page: Page) =>
 const check = async (page: Page, name: string) => {
   expect(await overflow(page), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
   if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+  // Colours are measured when things have faded in. Signs of life that never end are not waited for.
+  await page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
     .analyze();
