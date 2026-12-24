@@ -1,24 +1,36 @@
-import type { Content, Id } from "@mindroads/format";
+import type { Id, Link, Topic } from "@mindroads/format";
 import { InlineText } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "../i18n.tsx";
-import { stepHref } from "./Home.tsx";
 import { setDone, useProgress } from "./progress.ts";
+
+/** What the panel needs to know, whether the steps are written already or only planned. */
+export interface Road {
+  id: Id;
+  links: readonly Link[];
+  steps: Record<
+    Id,
+    { id: Id; title: string; goal: string; minutes: number; topics?: readonly Topic[] | undefined }
+  >;
+}
 
 /** What is behind one place on the map. The browser's own dialog keeps the focus and Escape right. */
 export const StepSheet = ({
-  content,
+  road,
   stepId,
   topicId,
   onStep,
   onClose,
+  children,
 }: {
-  content: Content;
+  road: Road;
   stepId: Id;
   topicId: Id | undefined;
   onStep: (id: Id) => void;
   onClose: () => void;
+  /** Stands in the place of the start button while the step cannot be learned yet. */
+  children?: ReactNode;
 }) => {
   const { t } = useT();
   const progress = useProgress();
@@ -26,11 +38,14 @@ export const StepSheet = ({
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
-  const { roadmap, steps } = content;
+  const { links, steps } = road;
   const step = steps[stepId]!;
-  const done = new Set(progress.done[roadmap.id]);
+  const done = new Set(progress.done[road.id]);
   const linked = (from: "from" | "to", to: "from" | "to") =>
-    roadmap.links.filter((l) => l[from] === stepId).map((l) => steps[l[to]]!);
+    links.flatMap((l) => {
+      const other = l[from] === stepId ? steps[l[to]] : undefined;
+      return other ? [other] : [];
+    });
   const [needs, opens] = [linked("to", "from"), linked("from", "to")];
   const isDone = done.has(stepId);
   const list = (title: string, items: typeof needs) =>
@@ -70,14 +85,16 @@ export const StepSheet = ({
         <p>
           {step.goal}. {t("step.minutes", { count: step.minutes })}
         </p>
-        <div className="mr-sheet-actions">
-          <a className="mr-go" href={stepHref(content, stepId)}>
-            {t(isDone ? "sheet.again" : progress.open[stepId] ? "sheet.continue" : "sheet.start")}
-          </a>
-          <Button onClick={() => setDone(roadmap.id, stepId, !isDone)}>
-            {t(isDone ? "sheet.notDone" : "sheet.known")}
-          </Button>
-        </div>
+        {children ?? (
+          <div className="mr-sheet-actions">
+            <a className="mr-go" href={`#/road/${road.id}/${stepId}`}>
+              {t(isDone ? "sheet.again" : progress.open[stepId] ? "sheet.continue" : "sheet.start")}
+            </a>
+            <Button onClick={() => setDone(road.id, stepId, !isDone)}>
+              {t(isDone ? "sheet.notDone" : "sheet.known")}
+            </Button>
+          </div>
+        )}
         {step.topics && (
           <section>
             <h3>{t("sheet.topics")}</h3>

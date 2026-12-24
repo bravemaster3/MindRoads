@@ -10,7 +10,7 @@ import { finishStep, nextStep, openBlocks, useProgress } from "./progress.ts";
 /** `?all` opens every block, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
 
-const Finished = ({ content, step }: { content: Content; step: Step }) => {
+const Finished = ({ content, step, more }: { content: Content; step: Step; more: boolean }) => {
   const { t } = useT();
   const next = nextStep(content, useProgress());
   const heading = useRef<HTMLHeadingElement>(null);
@@ -25,9 +25,10 @@ const Finished = ({ content, step }: { content: Content; step: Step }) => {
     >
       <RoadArt content={content} />
       <h1 ref={heading} tabIndex={-1} className="mr-display">
-        {t(next ? "step.finished" : "step.finishedAll")}
+        {t(next || more ? "step.finished" : "step.finishedAll")}
       </h1>
-      <p>{t("step.canNow", { goal: next ? step.goal : content.roadmap.title })}</p>
+      <p>{t("step.canNow", { goal: next || more ? step.goal : content.roadmap.title })}</p>
+      {!next && more && <p>{t("make.nextWaits")}</p>}
       {next && (
         <a className="mr-go" href={stepHref(content, next.step.id)}>
           {t("step.next", { title: next.step.title })}
@@ -44,10 +45,13 @@ export const StepPage = ({
   content,
   step,
   dark,
+  more,
 }: {
   content: Content;
   step: Step;
   dark: boolean;
+  /** Other steps are still to be written. */
+  more: boolean;
 }) => {
   const { t, locale } = useT();
   const progress = useProgress();
@@ -77,7 +81,7 @@ export const StepPage = ({
       block?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
     });
   };
-  if (finished) return <Finished content={content} step={step} />;
+  if (finished) return <Finished content={content} step={step} more={more} />;
   return (
     <>
       <div className="mr-bar">

@@ -49,8 +49,8 @@ const Practice = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("order"),
     prompt,
-    items: z.array(text(1, 120)).min(3).max(6),
     explanation,
+    items: z.array(text(1, 120)).min(3).max(6),
     hints,
   }),
   z.strictObject({

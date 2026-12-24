@@ -1,28 +1,55 @@
+import { isFinished } from "@mindroads/engine";
 import { APP_NAME } from "@mindroads/i18n";
 import { useEffect, useState } from "react";
+import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { Lab, isLabPage } from "../lab/Lab.tsx";
 import { useDark } from "../theme.ts";
 import "./app.css";
 import { Home } from "./Home.tsx";
 import { useLibrary, type Entry } from "./library.ts";
+import { useMaker } from "./maker.ts";
+import { NewPage } from "./NewPage.tsx";
+import { ProjectPage } from "./ProjectPage.tsx";
 import { RoadmapPage } from "./RoadmapPage.tsx";
 import { StepPage } from "./StepPage.tsx";
 
 const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark: boolean }) => {
+  const { projects } = useMaker();
   const [, roadId, stepId] = /^#\/road\/(\w+)(?:\/(\w+))?$/.exec(hash) ?? [];
+  const project = projects.find((p) => p.id === roadId);
+  const more = project !== undefined && !isFinished(project);
   const content = entries.find((e) => e.content.roadmap.id === roadId)?.content;
   const step = content && stepId ? content.steps[stepId] : undefined;
-  if (content && step) return <StepPage key={step.id} content={content} step={step} dark={dark} />;
-  if (content) return <RoadmapPage content={content} />;
+  if (content && step)
+    return <StepPage key={step.id} content={content} step={step} dark={dark} more={more} />;
+  if (project && more) return <ProjectPage key={project.id} project={project} />;
+  if (content) return <RoadmapPage content={content} own={project !== undefined} />;
+  if (inDesktopApp && hash.startsWith("#/new"))
+    return <NewPage topic={decode(hash.slice("#/new/".length))} />;
   return <Home entries={entries} />;
+};
+
+const decode = (text: string) => {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return "";
+  }
 };
 
 const Shell = ({ hash }: { hash: string }) => {
   const { t } = useT();
   const dark = useDark();
+  const maker = useMaker();
   // Read again after a file was opened.
-  const entries = useLibrary(hash);
+  const files = useLibrary(hash);
+  const made = Object.values(maker.contents).map((content) => ({ content, own: true }));
+  // The project knows more than a file that was saved from it.
+  const entries =
+    files && maker.loaded
+      ? [...made, ...files.filter((f) => !maker.contents[f.content.roadmap.id])]
+      : null;
   return (
     <>
       <header className="mr-top">

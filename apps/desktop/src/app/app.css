@@ -211,6 +211,165 @@
   margin-block-start: var(--mr-space-4);
   font-size: 1rem;
 }
+.mr-ask {
+  display: grid;
+  gap: var(--mr-space-3);
+}
+.mr-ask label {
+  font-size: var(--mr-text-large);
+  font-weight: 700;
+}
+.mr-ask > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mr-space-3);
+}
+.mr-ask input {
+  min-height: 56px;
+  flex: 1 1 280px;
+  font-size: 1.1rem;
+}
+.mr-ask .mr-go,
+button.mr-go {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+:is(.mr-ask, .mr-field) :is(input, select) {
+  min-width: 0;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding-inline: var(--mr-space-4);
+  border: 2px solid var(--mr-rule);
+  border-radius: 14px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font-family: inherit;
+}
+.mr-ask input {
+  border-radius: 28px;
+}
+.mr-form {
+  display: grid;
+  max-width: 760px;
+  gap: var(--mr-space-6);
+}
+.mr-form > .mr-wide {
+  justify-self: start;
+}
+.mr-roadhead > p:last-child {
+  margin-block-end: 0;
+}
+.mr-sheet .mr-form {
+  gap: var(--mr-space-3);
+}
+.mr-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 650;
+}
+.mr-field :is(input, select) {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 400;
+}
+.mr-pair {
+  display: grid;
+  gap: var(--mr-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+.mr-choices {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: var(--mr-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.mr-choices legend {
+  margin-block-end: var(--mr-space-2);
+  padding: 0;
+  font-weight: 650;
+}
+.mr-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-3);
+  padding: var(--mr-space-4);
+  border: 2px solid var(--mr-rule);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  cursor: pointer;
+}
+.mr-choices label:has(:checked) {
+  border-color: var(--mr-accent);
+}
+.mr-choices label:has(:focus-visible) {
+  outline: 3px solid var(--mr-accent);
+  outline-offset: 3px;
+}
+.mr-choices input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: var(--mr-accent);
+}
+.mr-choices :is(strong, small) {
+  display: block;
+}
+.mr-choices small,
+.mr-note {
+  color: var(--mr-ink-soft);
+}
+.mr-note {
+  max-width: 62ch;
+  margin: 0;
+}
+.mr-making {
+  display: grid;
+  align-items: center;
+  gap: var(--mr-space-3);
+  justify-items: start;
+}
+.mr-making p {
+  margin: 0;
+}
+.mr-now {
+  font-size: var(--mr-text-large);
+  font-weight: 700;
+}
+.mr-meter {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--mr-sunken);
+}
+.mr-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--mr-accent);
+  transform-origin: left;
+  transition: transform 400ms var(--mr-ease);
+}
+[dir="rtl"] .mr-meter span {
+  transform-origin: right;
+}
+.mr-page > .mr-button {
+  justify-self: start;
+}
+.mr-sure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-3);
+}
+.mr-sure p {
+  width: 100%;
+  margin: 0;
+}
 .mr-outcomes {
   padding: clamp(24px, 4vw, 40px);
   border-radius: var(--mr-radius-large);

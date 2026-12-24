@@ -18,9 +18,7 @@ describe("generateJson", () => {
     expect(result.value).toEqual({ a: 1 });
   });
   it("refuses an answer that was cut off", () =>
-    expect(generateJson(replay([delta("{}", "length")]), request)).rejects.toThrow(
-      /stopped early/,
-    ));
+    expect(generateJson(replay([delta("{}", "length")]), request)).rejects.toThrow(/cut off/));
   it("passes on an error from the model", () =>
     expect(
       generateJson(replay([{ error: { message: "out of memory" } }]), request),

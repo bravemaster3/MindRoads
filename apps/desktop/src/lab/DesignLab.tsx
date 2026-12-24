@@ -24,7 +24,7 @@ const colours = [
   "info",
 ];
 const tones: Tone[] = ["info", "warning", "error", "good"];
-const states: StationState[] = ["done", "next", "todo"];
+const states: StationState[] = ["done", "next", "todo", "waiting"];
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mb-12">

@@ -7,9 +7,10 @@ import { coverColour } from "./Cover.tsx";
 import { stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
+import { RemoveRoadmap } from "./ProjectPage.tsx";
 import { StepSheet } from "./StepSheet.tsx";
 
-export const RoadmapPage = ({ content }: { content: Content }) => {
+export const RoadmapPage = ({ content, own }: { content: Content; own: boolean }) => {
   const { t } = useT();
   const progress = useProgress();
   const { roadmap, steps } = content;
@@ -70,9 +71,10 @@ export const RoadmapPage = ({ content }: { content: Content }) => {
         </ul>
         <Button onClick={() => void saveFile(content)}>{t("road.save")}</Button>
       </aside>
+      {own && <RemoveRoadmap id={roadmap.id} />}
       {open && (
         <StepSheet
-          content={content}
+          road={{ id: roadmap.id, links: roadmap.links, steps }}
           stepId={open.step}
           topicId={open.topic}
           onStep={(step) => setOpen({ step })}

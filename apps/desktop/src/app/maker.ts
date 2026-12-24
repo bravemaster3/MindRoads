@@ -1,0 +1,175 @@
+import {
+  contentOf,
+  isReady,
+  newProject,
+  nextJob,
+  plannedSteps,
+  runJob,
+  type Job,
+  type Project,
+  type Request,
+} from "@mindroads/engine";
+import { newId, type Content, type Id } from "@mindroads/format";
+import { generateJson } from "@mindroads/providers";
+import { useSyncExternalStore } from "react";
+import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
+
+/**
+ * Makes roadmaps, one job at a time, and saves after each one. It lives outside React, so it goes
+ * on while the learner is on another page.
+ */
+interface MakerState {
+  loaded: boolean;
+  projects: Project[];
+  /** The part of each project that can be learned already. */
+  contents: Record<Id, Content>;
+  running: Id | null;
+  job: Job | null;
+  /** What stopped the work, in the words of the computer. */
+  problem: { project: Id; reason: string } | null;
+  /** Milliseconds for each step that was made since the app opened. */
+  paces: number[];
+}
+
+const VERSION = "0.0.0";
+const KIND = "project";
+let state: MakerState = {
+  loaded: !inDesktopApp,
+  projects: [],
+  contents: {},
+  running: null,
+  job: null,
+  problem: null,
+  paces: [],
+};
+const listeners = new Set<() => void>();
+const change = (next: Partial<MakerState>) => {
+  state = { ...state, ...next };
+  for (const listener of listeners) listener();
+};
+export const useMaker = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => state,
+  );
+
+const find = (id: Id) => state.projects.find((p) => p.id === id);
+const keep = async (project: Project) => {
+  await documents.put(KIND, project.id, JSON.stringify(project));
+  const content = await contentOf(project, VERSION);
+  const { [project.id]: _, ...others } = state.contents;
+  change({
+    projects: find(project.id)
+      ? state.projects.map((p) => (p.id === project.id ? project : p))
+      : [project, ...state.projects],
+    contents: content ? { ...others, [project.id]: content } : others,
+  });
+};
+
+const load = async () => {
+  const projects = (await documents.list(KIND))
+    .flatMap((text) => {
+      try {
+        const project = JSON.parse(text) as Project;
+        return project.version === 1 ? [project] : [];
+      } catch {
+        return [];
+      }
+    })
+    // Ids begin with the time.
+    .sort((a, b) => (a.id < b.id ? 1 : -1));
+  const contents: Record<Id, Content> = {};
+  for (const p of projects) {
+    // One damaged project must not hide the others.
+    const content = await contentOf(p, VERSION).catch(() => null);
+    if (content) contents[p.id] = content;
+  }
+  change({ loaded: true, projects, contents });
+};
+if (inDesktopApp) void load().catch(() => change({ loaded: true }));
+
+/** Raised when the learner pauses, so that a late answer is not kept. */
+let turn = 0;
+let modelInUse: string | null = null;
+
+const services = {
+  fetcher: pageFetcher,
+  ask: async (request: Parameters<typeof generateJson>[1]) =>
+    (await generateJson(model, request)).value,
+};
+
+export const pause = async () => {
+  turn += 1;
+  modelInUse = null;
+  change({ running: null, job: null });
+  // This also frees the memory.
+  await model.stop();
+};
+
+export const run = async (id: Id) => {
+  if (state.running === id) return;
+  if (state.running) await pause();
+  const mine = (turn += 1);
+  change({ running: id, problem: null });
+  let started = 0;
+  try {
+    for (;;) {
+      const project = find(id);
+      const job = project ? nextJob(project) : null;
+      if (!project || !job) break;
+      change({ job });
+      if (job.kind !== "search" && modelInUse !== project.model) {
+        await model.start({ model: project.model, contextTokens: 16_384 });
+        if (mine !== turn) return;
+        modelInUse = project.model;
+      }
+      if (job.kind === "write") started = performance.now();
+      const result = await runJob(project, job, services);
+      if (mine !== turn) return;
+      // The learner may have chosen another step meanwhile.
+      await keep({ ...result, first: find(id)?.first ?? null });
+      if (mine !== turn) return;
+      if ("step" in job && started && isReady(result, job.step)) {
+        change({ paces: [...state.paces, performance.now() - started].slice(-6) });
+        started = 0;
+      }
+    }
+    await pause();
+  } catch (error) {
+    if (mine !== turn) return;
+    await pause().catch(() => undefined);
+    change({
+      problem: { project: id, reason: error instanceof Error ? error.message : String(error) },
+    });
+  }
+};
+
+export const create = async (request: Request, modelName: string): Promise<Id> => {
+  const project = newProject(newId(), request, modelName);
+  await keep(project);
+  void run(project.id);
+  return project.id;
+};
+/** Changes a project that no job is working on. */
+export const edit = async (id: Id, act: (p: Project) => Project) => {
+  const project = find(id);
+  if (project) await keep(act(project));
+};
+export const removeProject = async (id: Id) => {
+  if (state.running === id) await pause();
+  await documents.remove(KIND, id);
+  const { [id]: _, ...contents } = state.contents;
+  change({ projects: state.projects.filter((p) => p.id !== id), contents });
+};
+/** The next one after the step that is being written now. */
+export const writeNext = (id: Id, step: Id) => edit(id, (p) => ({ ...p, first: step }));
+
+export const minutesLeft = ({ paces }: MakerState, p: Project): number | null => {
+  if (paces.length === 0) return null;
+  const left = plannedSteps(p).filter((s) => !isReady(p, s.id) && !p.failed[s.id]).length;
+  const average = paces.reduce((a, b) => a + b, 0) / paces.length;
+  return Math.max(1, Math.round((left * average) / 60_000));
+};

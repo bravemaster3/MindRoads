@@ -2,6 +2,7 @@ import { contentProblems } from "@mindroads/format";
 import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
 import { newProject, plannedSteps, withoutStep, type Project } from "./project.ts";
+import { drawing, plan, scope, stages, step } from "./samples.ts";
 import { contentOf, isFinished, nextJob, runJob, tryAgain, type Services } from "./run.ts";
 
 const sentence = "A divider lowers the voltage in proportion to its two resistors.";
@@ -18,73 +19,9 @@ const fetcher: PageFetcher = {
     }),
 };
 
-const scope = {
-  risk: "none",
-  subject: "maths_science",
-  title: "Measure the world",
-  summary: "Build circuits that notice light and heat.",
-  outcomes: ["Read a sensor", "Choose a resistor", "Find a fault"],
-  assumedKnowledge: [],
-  queries: ["Voltage divider", "Resistor divider", "Voltage", "Resistors"],
-};
-const stages = {
-  stages: [
-    { title: "First light", goal: "Light a lamp" },
-    { title: "Read it", goal: "Read a sensor" },
-  ],
-};
-const plan = (first: number) => ({
-  steps: [0, 1].map((i) => ({
-    title: `Step number ${first + i}`,
-    goal: "Choose two resistors.",
-    minutes: 20,
-    // 60 does not exist and must be ignored.
-    needs: first + i === 1 ? [] : [first + i - 1, 60],
-    topics: [
-      { label: "Ratio", detail: "Two resistors share the voltage." },
-      { label: "Load", detail: "What you connect changes the result." },
-    ],
-    search: "Voltage divider",
-  })),
-});
-const step = {
-  title: "Dividers",
-  warning: "",
-  predict: { question: "What happens to the voltage?", reveal: "It is shared by the two." },
-  explanation: [
-    {
-      text: "A divider lowers the voltage, in proportion to its two resistors.",
-      facts: [
-        {
-          text: "A divider lowers the voltage in proportion to its resistors",
-          passage: 1,
-          quote: "lowers the voltage in proportion to its two resistors",
-        },
-      ],
-    },
-    { text: "People often forget what is connected behind the divider.", facts: [] },
-  ],
-  example: { problem: "Halve 10 V.", parts: ["Take two equal resistors.", "Measure 5 V."] },
-  practice: [
-    {
-      kind: "choice",
-      prompt: "Which pair halves the voltage?",
-      options: ["1k and 1k", "1k and 3k", "1k and 9k"],
-      explanation: "Equal resistors share equally.",
-      correctOption: 1,
-      hints: ["What is the ratio?", "Compare the two."],
-    },
-  ],
-  explainBack: { prompt: "Explain a divider.", mustMention: ["ratio", "resistors"] },
-  drawing: { type: "formula", shows: "The divider formula" },
-};
-const drawing = {
-  visual: { type: "formula", tex: "V_2 = V \\frac{R_2}{R_1 + R_2}" },
-  caption: "Watch the ratio.",
-  altText: "The formula of a voltage divider.",
-};
-
-type Answers = Partial<Record<"scope" | "step" | "verdict" | "option" | "drawing", unknown>>;
+type Answers = Partial<
+  Record<"scope" | "step" | "verdict" | "option" | "order" | "missing" | "drawing", unknown>
+>;
 /** Recognises each request by the shape it asks for. */
 const model = (answers: Answers = {}) => {
   let planned = 1;
@@ -107,11 +44,20 @@ const model = (answers: Answers = {}) => {
       if (keys.includes("explanation")) return say("step", answers.step ?? step);
       if (keys.includes("verdicts"))
         return say("verdicts", {
-          verdicts: [{ number: 1, verdict: answers.verdict ?? "supports" }],
+          verdicts: [
+            { number: 1, missing: answers.missing ?? "", verdict: answers.verdict ?? "supports" },
+          ],
         });
       if (keys.includes("answers"))
         return say("answers", {
-          answers: [{ number: 1, reasoning: "Equal ones.", option: answers.option ?? 1 }],
+          answers: [
+            {
+              number: 1,
+              reasoning: "Equal ones.",
+              option: answers.option ?? 1,
+              order: answers.order ?? [],
+            },
+          ],
         });
       return say("drawing", answers.drawing ?? drawing);
     },
@@ -183,6 +129,36 @@ describe("the chain of jobs", () => {
     const p = await finish(start(), model({ option: 2 }).services);
     expect(blocksOf(p)).not.toContain("practice");
   });
+  it("removes a wrong order, and keeps a right one", async () => {
+    const order = {
+      kind: "order",
+      prompt: "What comes first?",
+      explanation: "Measure, then round, then store.",
+      items: ["Measure", "Round", "Store"],
+      hints: ["What do you need first?", "Rounding needs a value."],
+    };
+    const answers = { step: { ...step, practice: [order] }, option: 0 };
+    // The items are shown as Round, Measure, Store.
+    const right = await finish(start(), model({ ...answers, order: [2, 1, 3] }).services);
+    expect(blocksOf(right)).toContain("practice");
+    const wrong = await finish(start(), model({ ...answers, order: [1, 2, 3] }).services);
+    expect(blocksOf(wrong)).not.toContain("practice");
+  });
+  it("does not call a fact supported while something is missing", async () => {
+    const p = await finish(start(), model({ missing: "the size of the change" }).services);
+    expect(Object.values(p.written)[0]!.step.claims[0]!.status).toBe("partly_supported");
+  });
+  it("refuses a program that would draw the picture", async () => {
+    const code = { type: "code", language: "python", source: "import matplotlib.pyplot as plt" };
+    const p = await finish(
+      start(),
+      model({
+        step: { ...step, drawing: { type: "code", shows: "The divider" } },
+        drawing: { ...drawing, visual: code },
+      }).services,
+    );
+    expect(blocksOf(p)).not.toContain("visual");
+  });
   it("keeps the step when the drawing fails", async () => {
     const p = await finish(start(), model({ drawing: { visual: { type: "plot" } } }).services);
     expect(isFinished(p)).toBe(true);
@@ -196,6 +172,13 @@ describe("the chain of jobs", () => {
     expect(nextJob(p)).toBeNull();
     expect(await contentOf(p, "test")).toBeNull();
     expect((await finish(tryAgain(p), model().services)).failed).toEqual({});
+  });
+  it("loses nothing when the model goes away in the middle", async () => {
+    const { services } = model();
+    const p = { ...(await finish(start(), services)), written: {} };
+    const gone = { ...services, ask: () => Promise.reject(new Error("connection closed")) };
+    await expect(runJob(p, nextJob(p)!, gone)).rejects.toThrow("connection closed");
+    expect(p.failed).toEqual({});
   });
   it("stops at a topic it must refuse", async () => {
     const p = await finish(start(), model({ scope: { ...scope, risk: "refuse" } }).services);

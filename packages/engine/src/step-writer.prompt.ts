@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/3";
+export const STEP_WRITER_VERSION = "step-writer/4";
 
 export interface StepWriterInput {
   title?: string;
@@ -32,11 +32,11 @@ Write so the learner does the thinking:
 - practice: 2 tasks that need the idea in a new situation, not repeating a sentence of the text. Use two different kinds.
   - choice: 3 or 4 options, and exactly one of them is right. Wrong options are mistakes that people really make. First explain which option is right and why, then give its number, counting from 1.
   - numeric: only when there is something to calculate. calculation: the sum that gives the answer, with numbers and + - * / ^ ( ) sqrt only. A program works it out, so do not give the result yourself. unit: may be empty.
-  - order: 3 to 6 items in the RIGHT order. A program mixes them.
+  - order: 3 to 6 items, for a process where only one order is right. First explain the order, then list the items in exactly that order, first one first. A program mixes them later.
   - do: something to do or make away from this text. checklist: 2 to 5 checks. success: how the learner sees that it worked.
 - Hints move from a question, to a pointer, to a nearly complete method. No hint states the answer.
 - explainBack: asks for the idea in the learner's own words. mustMention: 2 to 4 short points a good answer has.
-- drawing: the one picture that helps most. type "none" if words are enough. shows: what exactly to draw, with the names and values in it.
+- drawing: the one picture that helps most. type "none" if words are enough. shows: what exactly to draw, with the names and values in it. Choose code only when the learner has to read or write that very code.
 
 Accuracy:
 - facts: for each part of the explanation, 0 to 2 checkable statements that THIS part makes. text repeats that statement in your own words. Add the passage number and an exact quote of 5 to 20 words, copied character by character from one place in that passage. Never list something from a passage that the part does not say.

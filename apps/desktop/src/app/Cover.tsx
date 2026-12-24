@@ -7,12 +7,17 @@ const numberOf = (id: string) =>
 export const coverColour = (id: string) => `var(--mr-cover-${(numberOf(id) % 6) + 1})`;
 
 /** The road itself as the picture: one station per step, filled as far as the learner came. */
-export const RoadArt = ({ content }: { content: Content }) => {
-  const progress = useProgress();
-  const count = Object.keys(content.steps).length;
-  const done = doneCount(content, progress);
+export const RoadArt = ({ content }: { content: Content }) => (
+  <Stations
+    id={content.roadmap.id}
+    count={Object.keys(content.steps).length}
+    done={doneCount(content, useProgress())}
+  />
+);
+
+export const Stations = ({ id, count, done }: { id: string; count: number; done: number }) => {
   const shown = Math.min(count, 8);
-  const turn = numberOf(content.roadmap.id) >> 3;
+  const turn = numberOf(id) >> 3;
   const at = Array.from({ length: shown }, (_, i) => ({
     x: 30 + (260 * i) / Math.max(1, shown - 1),
     y: 60 + 34 * [0, -1, -1, 1, 0, 1, -1, 0][(i + turn) % 8]!,
@@ -25,7 +30,7 @@ export const RoadArt = ({ content }: { content: Content }) => {
       return `L${a} ${before.y}L${b} ${p.y}L${p.x} ${p.y}`;
     })
     .join("");
-  const filled = Math.round((done / count) * shown);
+  const filled = Math.round((done / Math.max(1, count)) * shown);
   return (
     <svg viewBox="0 0 320 120" aria-hidden="true" className="mr-road">
       <path

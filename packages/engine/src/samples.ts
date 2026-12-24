@@ -1,0 +1,66 @@
+/** What a well behaved model answers. For tests only. */
+export const scope = {
+  risk: "none",
+  subject: "maths_science",
+  title: "Measure the world",
+  summary: "Build circuits that notice light and heat.",
+  outcomes: ["Read a sensor", "Choose a resistor", "Find a fault"],
+  assumedKnowledge: [],
+  queries: ["Voltage divider", "Resistor divider", "Voltage", "Resistors"],
+};
+export const stages = {
+  stages: [
+    { title: "First light", goal: "Light a lamp" },
+    { title: "Read it", goal: "Read a sensor" },
+  ],
+};
+export const plan = (first: number) => ({
+  steps: [0, 1].map((i) => ({
+    title: `Step number ${first + i}`,
+    goal: "Choose two resistors.",
+    minutes: 20,
+    // 60 does not exist and must be ignored.
+    needs: first + i === 1 ? [] : [first + i - 1, 60],
+    topics: [
+      { label: "Ratio", detail: "Two resistors share the voltage." },
+      { label: "Load", detail: "What you connect changes the result." },
+    ],
+    search: "Voltage divider",
+  })),
+});
+export const step = {
+  title: "Dividers",
+  warning: "",
+  predict: { question: "What happens to the voltage?", reveal: "It is shared by the two." },
+  explanation: [
+    {
+      text: "A divider lowers the voltage, in proportion to its two resistors.",
+      facts: [
+        {
+          text: "A divider lowers the voltage in proportion to its resistors",
+          passage: 1,
+          quote: "lowers the voltage in proportion to its two resistors",
+        },
+      ],
+    },
+    { text: "People often forget what is connected behind the divider.", facts: [] },
+  ],
+  example: { problem: "Halve 10 V.", parts: ["Take two equal resistors.", "Measure 5 V."] },
+  practice: [
+    {
+      kind: "choice",
+      prompt: "Which pair halves the voltage?",
+      options: ["1k and 1k", "1k and 3k", "1k and 9k"],
+      explanation: "Equal resistors share equally.",
+      correctOption: 1,
+      hints: ["What is the ratio?", "Compare the two."],
+    },
+  ],
+  explainBack: { prompt: "Explain a divider.", mustMention: ["ratio", "resistors"] },
+  drawing: { type: "formula", shows: "The divider formula" },
+};
+export const drawing = {
+  visual: { type: "formula", tex: "V_2 = V \\frac{R_2}{R_1 + R_2}" },
+  caption: "Watch the ratio.",
+  altText: "The formula of a voltage divider.",
+};

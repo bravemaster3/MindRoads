@@ -1,7 +1,8 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import type { JobClock, ModelProcess } from "@mindroads/host";
+import type { DocumentStore, JobClock, ModelProcess, PageFetcher } from "@mindroads/host";
 import type { JobTick } from "./generated/JobTick.ts";
 import type { ModelReady } from "./generated/ModelReady.ts";
+import type { PageAnswer } from "./generated/PageAnswer.ts";
 
 /** The only file that talks to Tauri. */
 export const inDesktopApp = isTauri();
@@ -36,4 +37,17 @@ export const model: ModelProcess = {
 export const jobClock: JobClock = {
   run: ({ everyMs, ticks }, onTick) =>
     invoke("job_ticks", { everyMs, ticks, onTick: channel<JobTick>(onTick) }),
+};
+
+export const documents: DocumentStore = {
+  list: (kind) => invoke<string[]>("store_list", { kind }),
+  put: (kind, id, value) => invoke("store_put", { kind, id, value }),
+  remove: (kind, id) => invoke("store_remove", { kind, id }),
+};
+
+export const pageFetcher: PageFetcher = {
+  fetchPage: async (url) => ({
+    ...(await invoke<PageAnswer>("fetch_page", { url })),
+    fetchedAt: new Date().toISOString(),
+  }),
 };

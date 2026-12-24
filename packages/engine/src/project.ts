@@ -132,3 +132,19 @@ export const withoutStep = (p: Project, id: Id): Project => {
     .filter((stage) => stage.steps?.length !== 0);
   return { ...p, stages };
 };
+
+export const renameStep = (p: Project, id: Id, title: string): Project => {
+  const clean = title.trim().slice(0, 120);
+  if (!clean) return p;
+  const stages = (p.stages ?? []).map((stage) => ({
+    ...stage,
+    steps: stage.steps?.map((s) => (s.id === id ? { ...s, title: clean } : s)) ?? null,
+  }));
+  return { ...p, stages };
+};
+
+/** A step can be read when its facts are judged and its drawing is made or given up. */
+export const isReady = (p: Project, id: Id): boolean => {
+  const written = p.written[id];
+  return written !== undefined && written.judged && written.drawing === null;
+};

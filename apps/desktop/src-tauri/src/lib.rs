@@ -21,7 +21,11 @@ pub fn run() {
             store::store_remove,
         ])
         .setup(|app| {
-            let folder = app.path().app_local_data_dir()?;
+            // The second place is for tests, so that they never touch a learner's roadmaps.
+            let folder = match std::env::var_os("MINDROADS_DATA_DIR") {
+                Some(folder) => folder.into(),
+                None => app.path().app_local_data_dir()?,
+            };
             app.manage(store::Store::open(&folder)?);
             Ok(())
         })

@@ -35,9 +35,9 @@ export const Notice = ({ tone, children }: { tone: Tone; children: ReactNode }) 
   </div>
 );
 
-export type StationState = "done" | "next" | "todo";
+export type StationState = "done" | "next" | "todo" | "waiting";
 
-/** Finished: filled. Next: ring with a dot. Not started: empty ring. */
+/** Finished: filled. Next: ring with a dot. Not started: empty ring. Not written: dashes. */
 export const StationMark = ({ state, stage }: { state: StationState; stage: number }) => (
   <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" style={{ flex: "none" }}>
     <circle
@@ -45,6 +45,7 @@ export const StationMark = ({ state, stage }: { state: StationState; stage: numb
       cy="12"
       r="9"
       strokeWidth="4"
+      {...(state === "waiting" ? { strokeDasharray: "4 5.42" } : {})}
       stroke={lineColour(stage)}
       fill={state === "done" ? lineColour(stage) : "var(--mr-surface)"}
     />

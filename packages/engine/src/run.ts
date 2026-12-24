@@ -10,7 +10,7 @@ import {
   type Id,
   type Step,
 } from "@mindroads/format";
-import type { PageFetcher } from "@mindroads/host";
+import { UnusableAnswerError, type PageFetcher } from "@mindroads/host";
 import {
   chunksOf,
   extractPage,
@@ -46,6 +46,7 @@ import {
   stepsMessages,
 } from "./plan.prompt.ts";
 import {
+  isReady,
   plannedSteps,
   type PlannedStep,
   type Project,
@@ -68,7 +69,10 @@ export interface Message {
   content: string;
 }
 export interface Services {
-  /** Any model. It gets the words and the shape, and returns what it wrote. */
+  /**
+   * Any model. It gets the words and the shape, and returns what it wrote. UnusableAnswerError
+   * means that asking again may help. Any other error ends the job, and nothing is lost.
+   */
   ask(request: {
     messages: Message[];
     schema: object;
@@ -133,7 +137,8 @@ const insist = async <T>(
     try {
       answer = await services.ask({ messages: talk, schema, maxTokens, seed });
     } catch (error) {
-      reason = error instanceof Error ? error.message : String(error);
+      if (!(error instanceof UnusableAnswerError)) throw error;
+      reason = error.message;
       continue;
     }
     const result = read(answer);
@@ -347,10 +352,18 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
       return result.ok ? { ok: true, value: result } : result;
     },
   );
+  let drawing = built.drawing as Written["drawing"];
+  // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
+  if (
+    drawing?.type === "code" &&
+    p.scope!.subject !== "programming" &&
+    !textOf(built.step).includes("`")
+  )
+    drawing = { ...drawing, type: "concept_map" };
   return used(
     withWritten(project, id, {
       step: built.step,
-      drawing: built.drawing as Written["drawing"],
+      drawing,
       judged: false,
     }),
     STEP_WRITER_VERSION,
@@ -372,7 +385,12 @@ const judge = async (p: Project, step: Step, s: Services): Promise<Step> => {
     800,
     reading(VerdictDraft),
   );
-  const verdictOf = new Map(verdicts.map((v) => [open[v.number - 1]?.id, v.verdict]));
+  const verdictOf = new Map(
+    verdicts.map((v) => {
+      const unsure = v.verdict === "supports" && v.missing.trim().length > 3;
+      return [open[v.number - 1]?.id, unsure ? "partly" : v.verdict];
+    }),
+  );
   const claims = step.claims.map((c) =>
     c.evidence.length ? verdictStatus(c, verdictOf.get(c.id)) : c,
   );
@@ -387,14 +405,20 @@ const textOf = (step: Step) =>
 /** Removes questions whose marked answer a second look does not reach. */
 const solve = async (step: Step, s: Services): Promise<Step> => {
   const questions = step.blocks.flatMap((b) =>
-    b.type === "practice" && b.exercise.kind === "choice" ? [{ id: b.id, e: b.exercise }] : [],
+    b.type === "practice" && (b.exercise.kind === "choice" || b.exercise.kind === "order")
+      ? [{ id: b.id, e: b.exercise }]
+      : [],
   );
   if (questions.length === 0) return step;
   const { answers } = await insist(
     s,
     solveMessages(
       textOf(step),
-      questions.map(({ e }) => ({ prompt: e.prompt, options: e.data.options })),
+      questions.map(({ e }) => ({
+        prompt: e.prompt,
+        order: e.kind === "order",
+        options: e.kind === "order" ? e.data.items : e.data.options,
+      })),
     ),
     jsonSchemaOf(SolveDraft),
     1200,
@@ -404,7 +428,10 @@ const solve = async (step: Step, s: Services): Promise<Step> => {
     questions
       .filter(({ e }, i) => {
         const answer = answers.find((x) => x.number === i + 1);
-        return !answer || !e.answer.correct.includes(answer.option - 1);
+        if (!answer) return true;
+        return e.kind === "order"
+          ? answer.order.map((n) => n - 1).join() !== e.answer.order.join()
+          : !e.answer.correct.includes(answer.option - 1);
       })
       .map((q) => q.id),
   );
@@ -441,9 +468,16 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
     ),
     drawingSchema(type),
     2500,
-    reading(Answer, ({ visual }) =>
-      visual.type === type ? [] : [`the drawing must have the type ${type}`],
-    ),
+    reading(Answer, ({ visual }) => {
+      if (visual.type !== type) return [`the drawing must have the type ${type}`];
+      // Models that cannot draw like to write a program that would.
+      const paints = /matplotlib|pyplot|turtle|tkinter|graphviz/;
+      return visual.type === "code" &&
+        (/\bdrawing\b/i.test(visual.source) ||
+          (paints.test(visual.source) && !paints.test(textOf(step))))
+        ? ["show the code that the step teaches, not code about a picture"]
+        : [];
+    }),
   );
   return used(
     withWritten(p, id, {
@@ -455,7 +489,10 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
   );
 };
 
-/** Does one job and returns the project with its result. Never throws for a model's mistake. */
+/**
+ * Does one job and returns the project with its result. A model's mistakes are part of the
+ * result. It throws only when the job could not be done at all, such as when the model is gone.
+ */
 export const runJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
   try {
     switch (job.kind) {
@@ -510,7 +547,7 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
       const w = p.written[job.step]!;
       // Nobody could check the questions, so none is shown.
       const blocks = w.step.blocks.filter(
-        (b) => b.type !== "practice" || b.exercise.kind !== "choice",
+        (b) => b.type !== "practice" || !["choice", "order"].includes(b.exercise.kind),
       );
       return withWritten(p, job.step, { ...w, step: { ...w.step, blocks }, judged: true });
     }
@@ -527,8 +564,7 @@ export const tryAgain = (p: Project): Project => {
 
 /** The part that is ready, as a real roadmap: learning starts while the rest is being written. */
 export const contentOf = async (p: Project, appVersion: string): Promise<Content | null> => {
-  const ready = (id: Id) => p.written[id]?.judged && !p.written[id].drawing;
-  const steps = plannedSteps(p).filter((s) => ready(s.id));
+  const steps = plannedSteps(p).filter((s) => isReady(p, s.id));
   if (!p.scope || steps.length === 0) return null;
   const objects = Object.fromEntries(steps.map((s) => [s.id, p.written[s.id]!.step]));
   const cited = new Set(

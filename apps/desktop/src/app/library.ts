@@ -4,8 +4,8 @@ import { examples } from "../examples/index.ts";
 
 /**
  * Roadmaps on this device: the ones that come with the app, and opened files. Files are stored as
- * they came and checked again each time, so a damaged store cannot bring in bad content. The
- * database in the core replaces this in Phase 2.
+ * they came and checked again each time, so a damaged store cannot bring in bad content. Roadmaps
+ * that are made here live in the database of the core (maker.ts).
  */
 export interface Entry {
   content: Content;

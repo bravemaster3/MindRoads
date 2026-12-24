@@ -1,6 +1,6 @@
 /**
  * Everything the TypeScript side may ask of the computer it runs on (SPEC 4.4). Only abilities
- * that exist are listed. Storage, secrets and file dialogs join when their phase builds them.
+ * that exist are listed. Secrets and file dialogs join when their phase builds them.
  */
 export interface FetchedPage {
   /** Address after redirects. */
@@ -44,6 +44,11 @@ export interface JobTick {
 export interface JobClock {
   /** Wakes the caller from the core, because hidden windows slow down page timers. */
   run(options: { everyMs: number; ticks: number }, onTick: (tick: JobTick) => void): Promise<void>;
+}
+
+/** The model answered, but the answer is of no use. Asking again may help. */
+export class UnusableAnswerError extends Error {
+  override name = "UnusableAnswerError";
 }
 
 export class NetworkGuardError extends Error {

@@ -1,4 +1,4 @@
-import type { ModelProcess } from "@mindroads/host";
+import { UnusableAnswerError, type ModelProcess } from "@mindroads/host";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
@@ -72,10 +72,18 @@ export const generateJson = async (
       if (event.timings) measured = event.timings;
     },
   );
-  if (finish !== "stop")
-    throw new Error(`the model stopped early (${finish}) after ${text.length} characters`);
+  if (finish === "length")
+    throw new UnusableAnswerError(`the answer was cut off after ${text.length} characters`);
+  // Anything else means that the model program went away in the middle.
+  if (finish !== "stop") throw new Error(`the model stopped early (${finish})`);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new UnusableAnswerError("the answer was not valid JSON");
+  }
   return {
-    value: JSON.parse(text) as unknown,
+    value,
     text,
     finish,
     timings: {

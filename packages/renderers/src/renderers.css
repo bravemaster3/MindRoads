@@ -576,6 +576,9 @@
   color: var(--mr-ink-soft);
   font-size: var(--mr-text-small);
 }
+.mr-skill-step[data-state="waiting"] {
+  border-style: dashed;
+}
 .mr-skill-step[data-state="next"] {
   background: var(--mr-sun);
   color: var(--mr-on-sun);
