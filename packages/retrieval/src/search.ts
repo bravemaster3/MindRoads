@@ -1,6 +1,7 @@
 import type { PageFetcher } from "@mindroads/host";
 import { manuals } from "./manuals.ts";
 import { polite } from "./manners.ts";
+import { papers } from "./papers.ts";
 
 /** A page worth reading, before anybody has read it. */
 export interface Found {
@@ -8,7 +9,10 @@ export interface Found {
   url: string;
   publisher: string;
   licence: string;
-  kind: "encyclopedia" | "textbook" | "official" | "other";
+  kind: "encyclopedia" | "textbook" | "official" | "paper" | "other";
+  year?: number;
+  /** What the service sent with its answer. Then no page has to be read. */
+  text?: string;
 }
 export interface FoundPage extends Found {
   /** The same article in the learner's language, linked by the authors of the encyclopedia. */
@@ -90,4 +94,5 @@ export const openConnectors = (fetcher: PageFetcher): Connector[] => [
   wiki(fetcher, "wikiversity", "Wikiversity", "textbook"),
   wiki(fetcher, "wikipedia", "Wikipedia", "encyclopedia"),
   wiki(fetcher, "wikibooks", "Wikibooks", "textbook"),
+  papers(fetcher),
 ];

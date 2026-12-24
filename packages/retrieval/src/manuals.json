@@ -359,5 +359,291 @@
         "url": "https://www.sheldonbrown.com/saddles.html"
       }
     ]
+  },
+  {
+    "name": "Go documentation",
+    "about": ["go language", "golang", "go programming"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://go.dev/doc/"]
+  },
+  {
+    "name": "Learn Java",
+    "about": ["java"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://dev.java/learn/"]
+  },
+  {
+    "name": "Beej's Guide to C Programming",
+    "about": ["c programming", "c language", "programming in c"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://beej.us/guide/bgc/html/split/"]
+  },
+  {
+    "name": "PHP Manual",
+    "about": ["php"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://www.php.net/manual/en/langref.php"]
+  },
+  {
+    "name": "Django documentation",
+    "about": ["django"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://docs.djangoproject.com/en/stable/"]
+  },
+  {
+    "name": "Flask documentation",
+    "about": ["flask"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://flask.palletsprojects.com/en/stable/"]
+  },
+  {
+    "name": "Godot documentation",
+    "about": ["godot", "game development", "game programming"],
+    "kind": "official",
+    "licence": "CC BY 3.0",
+    "contents": ["https://docs.godotengine.org/en/stable/index.html"]
+  },
+  {
+    "name": "Blender manual",
+    "about": ["blender", "3d modelling", "3d modeling"],
+    "kind": "official",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://docs.blender.org/manual/en/latest/index.html"]
+  },
+  {
+    "name": "Dive into Deep Learning",
+    "about": ["deep learning", "neural network", "machine learning"],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://d2l.ai/"]
+  },
+  {
+    "name": "Learning the Shell",
+    "about": ["linux", "shell", "command line", "bash"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://linuxcommand.org/lc3_learning_the_shell.php"]
+  },
+  {
+    "name": "The American Yawp",
+    "about": [
+      "american history",
+      "history of the united states",
+      "us history",
+      "american civil war"
+    ],
+    "kind": "textbook",
+    "licence": "CC BY-SA 4.0",
+    "contents": ["https://www.americanyawp.com/"]
+  },
+  {
+    "name": "US Office of the Historian",
+    "about": ["diplomacy", "foreign relation", "cold war", "american history", "us history"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://history.state.gov/milestones/all"]
+  },
+  {
+    "name": "World Civilization, SUNY",
+    "about": [
+      "world history",
+      "ancient history",
+      "ancient",
+      "medieval",
+      "civilization",
+      "antiquity"
+    ],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://courses.lumenlearning.com/suny-hccc-worldcivilization/"]
+  },
+  {
+    "name": "Liberty, Equality, Fraternity",
+    "about": ["french revolution", "révolution française"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://revolution.chnm.org/exhibits/show/liberty--equality--fraternity/"]
+  },
+  {
+    "name": "Stanford Encyclopedia of Philosophy",
+    "about": ["philosophy", "ethics", "epistemology", "metaphysics", "stoicism", "philosophie"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": ["https://plato.stanford.edu/contents.html"]
+  },
+  {
+    "name": "Français interactif",
+    "about": ["french", "français"],
+    "kind": "textbook",
+    "licence": "CC BY 3.0",
+    "contents": ["https://www.laits.utexas.edu/fi/"]
+  },
+  {
+    "name": "Tae Kim's Guide to Japanese Grammar",
+    "about": ["japanese"],
+    "kind": "textbook",
+    "licence": "CC BY-NC-SA 3.0",
+    "contents": ["https://guidetojapanese.org/learn/grammar"]
+  },
+  {
+    "name": "Understanding Ingredients for the Canadian Baker",
+    "about": ["baking", "bread", "sourdough", "pastry", "boulangerie", "pain"],
+    "kind": "textbook",
+    "licence": "CC BY 4.0",
+    "contents": ["https://opentextbc.ca/ingredients/"]
+  },
+  {
+    "name": "National Center for Home Food Preservation",
+    "about": ["canning", "pickling", "food preservation", "fermenting", "jam"],
+    "kind": "official",
+    "licence": "",
+    "contents": ["https://nchfp.uga.edu/how"]
+  },
+  {
+    "name": "NC State Extension Gardener Handbook",
+    "about": ["gardening", "garden", "vegetable", "horticulture", "jardinage", "potager"],
+    "kind": "textbook",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "url": "https://content.ces.ncsu.edu/extension-gardener-handbook/1-soils-and-plant-nutrients",
+        "title": "Soils and Plant Nutrients, fertilizer"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/2-composting",
+        "title": "Composting"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/3-botany",
+        "title": "Botany, how plants grow"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/4-insects",
+        "title": "Insects"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/5-diseases-and-disorders",
+        "title": "Diseases and Disorders"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/6-weeds",
+        "title": "Weeds"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/8-integrated-pest-management-ipm",
+        "title": "Integrated Pest Management"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/9-lawns",
+        "title": "Lawns"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/13-propagation",
+        "title": "Propagation, seeds and cuttings"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/14-small-fruits",
+        "title": "Small Fruits, berries"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/15-tree-fruit-and-nuts",
+        "title": "Tree Fruit and Nuts"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/extension-gardener-handbook/16-vegetable-gardening",
+        "title": "Vegetable Gardening, planting and harvest"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/17-organic-gardening",
+        "title": "Organic Gardening"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/18-plants-grown-in-containers",
+        "title": "Plants Grown in Containers, pots and balcony"
+      },
+      {
+        "url": "https://content.ces.ncsu.edu/19-landscape-design",
+        "title": "Landscape Design"
+      }
+    ]
+  },
+  {
+    "name": "Photography Life",
+    "about": ["photography", "photographie", "fotografía", "fotografie"],
+    "kind": "other",
+    "licence": "",
+    "contents": ["https://photographylife.com/photography-basics"]
+  },
+  {
+    "name": "NASA Science",
+    "about": ["solar system", "astronomy", "planet", "astronomie"],
+    "kind": "official",
+    "licence": "",
+    "contents": [],
+    "pages": [
+      {
+        "url": "https://science.nasa.gov/solar-system/solar-system-facts/",
+        "title": "Solar System"
+      },
+      {
+        "url": "https://science.nasa.gov/sun/facts/",
+        "title": "Sun"
+      },
+      {
+        "url": "https://science.nasa.gov/moon/facts/",
+        "title": "Moon"
+      },
+      {
+        "url": "https://science.nasa.gov/mercury/facts/",
+        "title": "Mercury"
+      },
+      {
+        "url": "https://science.nasa.gov/venus/venus-facts/",
+        "title": "Venus"
+      },
+      {
+        "url": "https://science.nasa.gov/earth/facts/",
+        "title": "Earth"
+      },
+      {
+        "url": "https://science.nasa.gov/mars/facts/",
+        "title": "Mars"
+      },
+      {
+        "url": "https://science.nasa.gov/jupiter/jupiter-facts/",
+        "title": "Jupiter"
+      },
+      {
+        "url": "https://science.nasa.gov/saturn/facts/",
+        "title": "Saturn"
+      },
+      {
+        "url": "https://science.nasa.gov/uranus/facts/",
+        "title": "Uranus"
+      },
+      {
+        "url": "https://science.nasa.gov/neptune/neptune-facts/",
+        "title": "Neptune"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/stars/",
+        "title": "Stars"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/galaxies/",
+        "title": "Galaxies"
+      },
+      {
+        "url": "https://science.nasa.gov/universe/black-holes/",
+        "title": "Black Holes"
+      }
+    ]
   }
 ]

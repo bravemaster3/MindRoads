@@ -297,6 +297,14 @@ const mixed = (count: number): number[] => {
     : Array.from({ length: count }, (_, i) => count - 1 - i);
 };
 
+/** "A) ..., B) ...": the interface already numbers the options. Only when every one has its label. */
+const withoutLabels = (options: string[]): string[] => {
+  const label = (i: number) => new RegExp(`^\\(?(?:${"abcde"[i]}|${i + 1})[).:]\\s+(?=\\S)`, "i");
+  return options.every((o, i) => label(i).test(o))
+    ? options.map((o, i) => o.replace(label(i), ""))
+    : options;
+};
+
 /** Models like to say behind an option why it is right. That gives the answer away. */
 const withoutReasons = (options: string[]): string[] => {
   const short = options.map((o) => o.replace(/\s*\([^()]{20,}\)\s*$/, "").trim());
@@ -334,7 +342,7 @@ const exerciseOf = (p: z.infer<typeof Practice>): Exercise => {
       return {
         ...common,
         kind: "choice",
-        data: { options: withoutReasons(p.options) },
+        data: { options: withoutReasons(withoutLabels(p.options)) },
         answer: { correct: [...new Set(p.correctOptions)].sort((a, b) => a - b).map((n) => n - 1) },
       };
     case "match": {
@@ -478,7 +486,10 @@ export const buildStep = (
       body: draft.inShort.map((x) => `- ${withoutNotes(x).replace(/^[-*\s]+/, "")}`).join("\n"),
     },
     ...draft.explanation.flatMap((part, i): Block[] => {
-      const own = part.facts.filter((f) => saidIn(f.text, part.text)).map(claimOf);
+      const own = part.facts
+        // "Mistake: mixing up two types" names a mistake. There is nothing in it to prove.
+        .filter((f) => !/^\s*\p{L}+\s*:/u.test(f.text) && saidIn(f.text, part.text))
+        .map(claimOf);
       claims.push(...own);
       const marks = own.map((c) => `[[claim:${c.id}]]`).join(" ");
       return [

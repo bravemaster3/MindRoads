@@ -48,6 +48,10 @@ export const refusesAi = (html: string): boolean =>
     html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "),
   );
 
+/** A site can say in robots.txt that nothing on it may be given to a model. */
+export const refusesModels = (robots: string): boolean =>
+  /^\s*content-signal\s*:[^#\n]*\bai-input\s*=\s*no\b/im.test(robots);
+
 /** What each site said, for as long as the app runs. */
 const asked = new WeakMap<PageFetcher, Map<string, Promise<string>>>();
 
@@ -71,7 +75,9 @@ export const polite = (fetcher: PageFetcher): PageFetcher => {
           },
         );
       rules.set(origin, robots);
-      if (!mayRead(await robots, pathname + search)) throw new Error("the site does not allow it");
+      const said = await robots;
+      if (refusesModels(said) || !mayRead(said, pathname + search))
+        throw new Error("the site does not allow it");
       const page = await fetcher.fetchPage(address, signal);
       if (refusesAi(page.body)) throw new Error("the page may not be used with AI");
       return page;

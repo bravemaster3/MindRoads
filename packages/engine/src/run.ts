@@ -251,13 +251,15 @@ const collect = async (p: Project, query: string, s: Services) => {
   /** The page as it came, or nothing when it is of no use here. */
   const read = async (found: Found, wanted: string | null): Promise<string | null> => {
     if (have.has(found.url)) return null;
-    const page = await reader.fetchPage(found.url);
-    const { text } = extractPage(page.body);
+    const page = found.text
+      ? { body: "", fetchedAt: new Date().toISOString() }
+      : await reader.fetchPage(found.url);
+    const text = found.text ?? extractPage(page.body).text;
     if (text.length < 600 || (wanted !== null && !fits(wanted, found.title, text))) return null;
     have.add(found.url);
     makeRoom(p, pages);
     const id = newId();
-    const { licence, ...rest } = found;
+    const { licence, year, ...rest } = found;
     pages[id] = {
       text: text.slice(0, MAX_TEXT),
       source: {
@@ -266,6 +268,7 @@ const collect = async (p: Project, query: string, s: Services) => {
         title: rest.title,
         publisher: rest.publisher,
         ...(licence ? { licence } : {}),
+        ...(year ? { year } : {}),
         kind: rest.kind,
         accessed: page.fetchedAt,
       },
@@ -281,7 +284,12 @@ const collect = async (p: Project, query: string, s: Services) => {
   // "Ownership" alone finds laws about guns. With "Rust" it finds the right page.
   const known = new Set(wordsOf(query));
   const wanted = wordsOf(field).every((w) => known.has(w)) ? query : `${query} ${field}`;
-  const connectors = s.connectors ?? openConnectors(s.fetcher);
+  const subject = p.scope?.subject;
+  const connectors = (s.connectors ?? openConnectors(s.fetcher)).filter(
+    // "Rust" is a disease of wheat too. Papers only help where they are about the subject itself.
+    ({ id }) =>
+      id !== "papers" || (subject && ["maths_science", "knowledge", "craft"].includes(subject)),
+  );
   // Different servers, so they can be asked at the same time.
   const found = await Promise.all(
     connectors.map(async (connector) => {
@@ -291,8 +299,8 @@ const collect = async (p: Project, query: string, s: Services) => {
           about,
           plain: query,
         });
-        // Manuals say nothing when no manual fits, without asking anybody.
-        if (connector.id !== "manuals" || list.length) answered = true;
+        // These two know only some subjects. Finding nothing there says nothing.
+        if (!["manuals", "papers"].includes(connector.id) || list.length) answered = true;
         return list;
       } catch (error) {
         // One silent server must not stop the rest. Nothing at all is handled by the caller.

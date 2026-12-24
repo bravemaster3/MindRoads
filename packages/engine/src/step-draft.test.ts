@@ -194,6 +194,27 @@ describe("buildStep", () => {
     const result = buildStep({ ...base, practice: [count] }, "g", 5, passages, { noNumbers: true });
     expect(result.ok && result.dropped).toHaveLength(1);
   });
+  it("takes away letters before the options, when every option has its own", () => {
+    const base = draft([]);
+    const shown = (options: string[]) => {
+      const result = build({ ...base, practice: [{ ...base.practice[0], options }] });
+      const block = result.ok && result.step.blocks.find((b) => b.type === "practice");
+      return block && block.exercise.data;
+    };
+    expect(shown(["A) x = 1", "B) x > 1"])).toEqual({ options: ["x = 1", "x > 1"] });
+    expect(shown(["1. Mix", "2. Bake"])).toEqual({ options: ["Mix", "Bake"] });
+    expect(shown(["A. Einstein", "N. Bohr"])).toEqual({ options: ["A. Einstein", "N. Bohr"] });
+  });
+  it("does not call the name of a mistake a fact", () => {
+    const base = draft([]);
+    const text = "Mistake: the station keeps falling. Solution: look again.";
+    const facts = [{ ...claim("", 0), text: "Mistake: the station keeps falling" }];
+    const result = build({
+      ...base,
+      explanation: [{ ...base.explanation[0]!, text, facts }, base.explanation[1]],
+    });
+    expect(result.ok && result.step.claims).toEqual([]);
+  });
   it("does not give the answer away in the options", () => {
     const base = draft([]);
     const options = [

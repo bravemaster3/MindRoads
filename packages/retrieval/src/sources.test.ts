@@ -2,7 +2,8 @@ import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
 import { citedIn } from "./cited.ts";
 import { MANUALS, chaptersOf, manuals, manualsFor } from "./manuals.ts";
-import { mayRead, polite, refusesAi } from "./manners.ts";
+import { mayRead, polite, refusesAi, refusesModels } from "./manners.ts";
+import { papers } from "./papers.ts";
 import { openConnectors } from "./search.ts";
 import { mixed } from "./passages.ts";
 
@@ -54,6 +55,52 @@ it("finds pages that are named by hand, for topics in other languages too", asyn
     about: "cycling Réparer son vélo",
   });
   expect(found[0]!.url).toBe("https://www.sheldonbrown.com/tires.html");
+});
+
+it("takes the abstract of a review with the answer of the service", async () => {
+  const asked: string[] = [];
+  const paper = {
+    id: "36187981",
+    source: "MED",
+    title: "Yeasts in <i>sourdough</i>.",
+    pubYear: "2022",
+    abstractText: "<h4>Aim</h4>Bread rises.",
+  };
+  const fetcher: PageFetcher = {
+    fetchPage: (url) => {
+      asked.push(new URL(url).searchParams.get("query") ?? "");
+      const body = JSON.stringify({ resultList: { result: [paper, { ...paper, id: "../x" }] } });
+      return Promise.resolve({
+        url,
+        contentType: "application/json",
+        body,
+        fetchedAt: "2026-01-01T00:00:00.000Z",
+      });
+    },
+  };
+  const found = await papers(fetcher).search('sourdough" OR yeast', "en", 1);
+  expect(found).toEqual([
+    {
+      title: "Yeasts in sourdough",
+      url: "https://europepmc.org/article/MED/36187981",
+      publisher: "Europe PMC",
+      licence: "CC BY",
+      kind: "paper",
+      text: "Aim Bread rises.",
+      year: 2022,
+    },
+  ]);
+  expect(asked[0]).toContain('TITLE:("sourdough" AND "yeast")');
+  expect(await papers(fetcher).search("Bread", "en", 1)).toEqual([]);
+  expect(asked).toHaveLength(1);
+});
+
+it("follows a site that keeps its pages away from models", () => {
+  expect(refusesModels("User-agent: *\nContent-Signal: search=yes, ai-input=no\nAllow: /")).toBe(
+    true,
+  );
+  expect(refusesModels("Content-Signal: search=yes,ai-train=no,use=reference")).toBe(false);
+  expect(refusesModels("# Content-Signal: ai-input=no")).toBe(false);
 });
 
 describe("cited works", () => {

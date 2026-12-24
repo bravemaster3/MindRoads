@@ -10,12 +10,14 @@ Roadmaps must not rest on Wikipedia alone. Every search now asks these places at
 | ----------------------------------------------------------------- | ------------------------------------ | ----------------------------------------- |
 | Manuals and open textbooks, `packages/retrieval/src/manuals.json` | official, textbook                   | Their own table of contents, ranked by us |
 | Wikiversity, Wikibooks                                            | textbook                             | Their search                              |
+| Europe PMC, review articles with an open licence                  | paper                                | Its service for programs                  |
 | Wikipedia                                                         | encyclopedia                         | Its search                                |
 | Works that a Wikipedia article refers to                          | official for public bodies, or other | The list of references, ranked by us      |
 
 - A lesson gets at most two passages from one publisher, unless no other one has something to say.
 - Manuals and textbooks count a little more than encyclopedias, and those more than other pages.
 - Where a learner could get hurt, works from the references count only when a public body or a university published them.
+- Papers are asked only for science, knowledge and crafts. Only reviews in English under CC BY are used, never a single study, and we read the abstract that comes with the answer. The words of the question must all be in the title, so many questions find nothing. That is better than a paper about something else.
 - A new manual is one entry in the list: name, subjects, kind, licence, address. The licence is checked at its source, and stays empty when the site does not state it clearly.
 
 ## What it gave
@@ -35,6 +37,8 @@ A topic without a manual in the list still depends mostly on Wikimedia and its r
 
 - The app says who it is, with the address of this repository.
 - It follows robots.txt and asks each site for it once. The search addresses of Wikimedia are made for programs and are used directly.
+- The search of Europe PMC is made for programs, and its robots.txt leaves it open.
+- Some sites state in robots.txt what their pages may be used for (`Content-Signal`). Where it says `ai-input=no`, nothing is read. Many say only that nobody may train a model with them. We do not train, we quote a few words with a link, so those are read.
 - A page whose authors refuse use with AI is not used, whatever its licence says.
 
 ## Looked at and left out
