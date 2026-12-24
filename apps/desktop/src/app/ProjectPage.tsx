@@ -13,6 +13,7 @@ import {
 import type { Id } from "@mindroads/format";
 import type { Translator } from "@mindroads/i18n";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
+import { askedToWait } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
@@ -20,6 +21,7 @@ import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
+import { nameOf, useModels } from "./models.ts";
 import { Working } from "./Working.tsx";
 
 export const RemoveRoadmap = ({ id }: { id: Id }) => {
@@ -74,6 +76,31 @@ const PlanTools = ({ project, step }: { project: Project; step: PlannedStep }) =
         )}
       </div>
     </form>
+  );
+};
+
+/** Another model can take over at any point. What is written stays. */
+const WrittenBy = ({ project }: { project: Project }) => {
+  const { t } = useT();
+  const { installed } = useModels();
+  if (installed.length < 2 || !installed.includes(project.model)) return null;
+  return (
+    <label className="mr-field">
+      {t("new.model")}
+      <select
+        value={project.model}
+        onChange={(e) => {
+          const file = e.target.value;
+          void edit(project.id, (p) => ({ ...p, model: file }));
+        }}
+      >
+        {installed.map((m) => (
+          <option key={m} value={m}>
+            {nameOf(m)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 };
 
@@ -271,7 +298,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
       {failed > 0 && <Notice tone="warning">{t("make.failed", { count: failed })}</Notice>}
       {trouble && (
         <Notice tone="error">
-          <p>{t(`make.trouble.${trouble.kind}`)}</p>
+          <p>{t(`make.trouble.${askedToWait(trouble.message) ? "busy" : trouble.kind}`)}</p>
           {trouble.kind !== "refused" && (
             <div className="mr-sheet-actions">
               <Button kind="primary" onClick={() => goOn(tryAgain)}>
@@ -286,6 +313,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           )}
         </Notice>
       )}
+      {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {steps.length > 0 && (
         <LiveMap

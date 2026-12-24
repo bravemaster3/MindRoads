@@ -7,18 +7,31 @@
  *   node evals/desktop/drive.mjs <app.exe> writer <model.gguf>
  *   node evals/desktop/drive.mjs <app.exe> make <model name without .gguf>
  *   node evals/desktop/drive.mjs <app.exe> video <YouTube id>
+ *   node evals/desktop/drive.mjs <app.exe> get <model id> <file of that model>
  *   node evals/desktop/drive.mjs <app.exe> job <minutes>
  *
  * "make" plans a real roadmap, kills the app while it writes, opens it again and goes on.
+ *
+ * "get" starts without any model program, with a download that stopped 200 MB before its end. The
+ * app has to finish it, check the whole file and try the model.
  *
  * Set MINDROADS_RUNTIME_DIR to a folder with llama/ and models/ for the writer.
  */
 import { chromium } from "@playwright/test";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  truncateSync,
+} from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const [exe, mode, argument] = process.argv.slice(2);
 const port = await new Promise((resolve) => {
@@ -35,6 +48,14 @@ const env = {
   MINDROADS_DATA_DIR: folder(),
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
 };
+if (mode === "get") {
+  const runtime = folder();
+  mkdirSync(join(runtime, "models"));
+  const part = join(runtime, "models", `${basename(process.argv[5])}.part`);
+  copyFileSync(process.argv[5], part);
+  truncateSync(part, statSync(part).size - 200e6);
+  env.MINDROADS_RUNTIME_DIR = runtime;
+}
 // A web view that was just killed may still hold its folder, so each start gets a new one.
 const start = () =>
   spawn(exe, { stdio: "ignore", env: { ...env, WEBVIEW2_USER_DATA_FOLDER: folder() } });
@@ -197,6 +218,22 @@ try {
       return { origin: location.origin, heard };
     }, argument);
     if (process.argv[5]) await page.screenshot({ path: process.argv[5] });
+  } else if (mode === "get") {
+    await page.goto(`${new URL(page.url()).origin}/?lang=en#/models`);
+    await page.getByText("Suggested for this computer").waitFor();
+    report.computer = await page.locator(".mr-facts").innerText();
+    report.suggested = await page.locator(".mr-suggest").innerText();
+    const { models } = JSON.parse(readFileSync("apps/desktop/src/models.json", "utf8"));
+    const { name } = models.find((m) => m.id === argument);
+    const row = page.locator(".mr-models li").filter({ has: page.getByRole("heading", { name }) });
+    await row.getByRole("button", { name: /^Get / }).click();
+    await page.getByRole("progressbar").waitFor();
+    report.goesOnFrom = await page.locator(".mr-getting p").nth(1).innerText();
+    await row.getByText("Measured here:").waitFor({ timeout: 300_000 });
+    report.measured = await row.innerText();
+    report.files = readdirSync(env.MINDROADS_RUNTIME_DIR, { recursive: true }).filter((f) =>
+      /gguf|part$|llama-server\.|unpack|program$/.test(f),
+    );
   } else if (mode === "job") {
     const minutes = Number(argument);
     await open("job", `&minutes=${minutes}`);
@@ -215,13 +252,16 @@ try {
     const after = browser.contexts()[0].pages()[0];
     report.job = JSON.parse(await after.getByTestId("job").getAttribute("data-run"));
     report.finished = report.job.done === minutes * 60;
-  } else throw new Error("mode must be screens, learn, writer, make, video or job");
+  } else throw new Error("mode must be screens, learn, writer, make, video, get or job");
   report.problems = problems;
 } catch (error) {
   report.failed = String(error);
   process.exitCode = 1;
 } finally {
   app.kill();
+  // Gigabytes. Windows lets go of the files a moment after the app has ended.
+  if (mode === "get")
+    rmSync(env.MINDROADS_RUNTIME_DIR, { recursive: true, maxRetries: 20, retryDelay: 500 });
 }
 console.log(JSON.stringify(report, null, 2));
 process.exit();

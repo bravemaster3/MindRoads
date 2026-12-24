@@ -50,8 +50,8 @@ pub struct ModelReady {
     pub load_ms: u64,
 }
 
-/// Holds `llama/llama-server` and `models/*.gguf`. The page never supplies a path.
-fn runtime_dir(app: &AppHandle) -> Result<PathBuf, String> {
+/// Holds `llama-<build>/llama-server` and `models/*.gguf`. The page never supplies a path.
+pub fn runtime_dir(app: &AppHandle) -> Result<PathBuf, String> {
     if let Some(dir) = std::env::var_os("MINDROADS_RUNTIME_DIR") {
         return Ok(dir.into());
     }
@@ -107,7 +107,22 @@ pub async fn model_start(
         return Err("the context size is out of range".into());
     }
     state.kill_now();
+    // The graphics card is used when there is one. Some drivers cannot do it, then the processor
+    // does the work.
+    let (running, load_ms) = match load(&dir, &model, context_tokens, false).await {
+        Ok(ready) => ready,
+        Err(_) => load(&dir, &model, context_tokens, true).await?,
+    };
+    state.put(running);
+    Ok(ModelReady { load_ms })
+}
 
+async fn load(
+    dir: &Path,
+    model: &str,
+    context_tokens: u32,
+    processor_only: bool,
+) -> Result<(Running, u64), String> {
     let started = Instant::now();
     let port = TcpListener::bind(("127.0.0.1", 0))
         .and_then(|l| l.local_addr())
@@ -115,10 +130,14 @@ pub async fn model_start(
         .port();
     let key = random_key()?;
     let program = format!("llama-server{}", std::env::consts::EXE_SUFFIX);
-    let mut command = Command::new(dir.join("llama").join(program));
+    // Older downloads are in `llama`.
+    let folder = Some(crate::install::program_dir(dir))
+        .filter(|d| d.exists())
+        .unwrap_or_else(|| dir.join("llama"));
+    let mut command = Command::new(folder.join(program));
     command
         .arg("--model")
-        .arg(dir.join("models").join(&model))
+        .arg(dir.join("models").join(model))
         .args(["--host", "127.0.0.1", "--port", &port.to_string()])
         .args(["--ctx-size", &context_tokens.to_string(), "--parallel", "1"])
         .args(["--offline", "--no-ui"])
@@ -128,6 +147,9 @@ pub async fn model_start(
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true);
+    if processor_only {
+        command.args(["--device", "none"]);
+    }
     #[cfg(windows)]
     command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
 
@@ -157,10 +179,10 @@ pub async fn model_start(
         }
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
-    state.put(Running { child, port, key });
-    Ok(ModelReady {
-        load_ms: started.elapsed().as_millis() as u64,
-    })
+    Ok((
+        Running { child, port, key },
+        started.elapsed().as_millis() as u64,
+    ))
 }
 
 /// Forwards one chat request and passes back each event of the answer unchanged.

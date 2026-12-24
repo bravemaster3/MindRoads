@@ -699,3 +699,69 @@ button.mr-go {
     width: 100%;
   }
 }
+
+.mr-suggest,
+.mr-getting {
+  display: grid;
+  padding: clamp(20px, 4vw, 36px);
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+  gap: var(--mr-space-3);
+  justify-items: start;
+}
+.mr-suggest {
+  border: 3px solid var(--mr-sun);
+}
+.mr-suggest :is(h2, p),
+.mr-getting p {
+  max-width: 62ch;
+  margin: 0;
+}
+.mr-suggest h2 {
+  font-size: 1.8rem;
+  font-weight: 750;
+}
+.mr-facts {
+  display: grid;
+  margin: 0 0 var(--mr-space-4);
+  gap: var(--mr-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.mr-facts dt {
+  color: var(--mr-ink-soft);
+}
+.mr-facts dd {
+  margin: 0;
+  font-weight: 650;
+}
+.mr-facts dd span {
+  display: block;
+}
+.mr-models {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mr-models li {
+  display: grid;
+  padding-block: var(--mr-space-4);
+  border-block-start: 1px solid var(--mr-rule);
+  gap: var(--mr-space-2);
+  justify-items: start;
+}
+.mr-models :is(h3, p) {
+  max-width: 62ch;
+  margin: 0;
+}
+.mr-models h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.mr-page section > h2,
+.mr-row > h2 {
+  font-size: 1.35rem;
+  font-weight: 750;
+}
+.mr-brand {
+  margin-inline-end: auto;
+}

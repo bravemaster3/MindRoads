@@ -6,10 +6,16 @@ import { drawing, plan, scope, stages, step } from "../packages/engine/src/sampl
  * The create screens need the desktop core. Here Node plays the core: a store that survives a
  * reload, two web pages, and a model that recognises each request by the shape it asks for.
  */
-const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = {}) => {
+const core = async (
+  page: Page,
+  options: { offline?: boolean; hold?: RegExp; models?: string[]; card?: number } = {},
+) => {
   const store = new Map<string, string>();
   const waiting: (() => void)[] = [];
   const settings = { ...options };
+  let models = options.models ?? ["alpha.gguf", "beta.gguf"];
+  const GB = 1024 ** 3;
+  const hold = () => new Promise<void>((go) => waiting.push(go));
   let planned = 1;
   const answer = (schema: { properties: object }): unknown => {
     const keys = Object.keys(schema.properties);
@@ -26,7 +32,29 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
   await page.exposeFunction("playCore", async (command: string, args: Record<string, string>) => {
     switch (command) {
       case "model_list":
-        return ["alpha.gguf", "beta.gguf"];
+        return models;
+      case "computer_scan":
+        return {
+          memoryTotal: 15.7 * GB,
+          memoryFree: 9 * GB,
+          diskFree: 120e9,
+          threads: 8,
+          sharedMemory: false,
+          graphics: options.card
+            ? [{ name: "Card X", total: options.card * GB, free: (options.card - 9) * GB }]
+            : [],
+          supported: true,
+        };
+      case "model_install":
+        if (settings.hold?.test("install")) await hold();
+        models = [
+          ...models,
+          args["id"] === "gemma-4-e2b" ? "gemma-4-e2b-it-q4_k_m.gguf" : `${args["id"]}-q4_k_m.gguf`,
+        ];
+        return null;
+      case "model_remove":
+        models = models.filter((m) => !m.startsWith(args["id"]!));
+        return null;
       case "model_start":
         return { loadMs: 1 };
       case "store_list":
@@ -64,8 +92,7 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
           body: { response_format: { json_schema: { schema: { properties: object } } } };
         };
         const { schema } = body.response_format.json_schema;
-        if (settings.hold?.test(Object.keys(schema.properties).join()))
-          await new Promise<void>((go) => waiting.push(go));
+        if (settings.hold?.test(Object.keys(schema.properties).join())) await hold();
         return JSON.stringify(answer(schema));
       }
       default:
@@ -85,13 +112,27 @@ const core = async (page: Page, options: { offline?: boolean; hold?: RegExp } = 
         return last;
       },
       unregisterCallback: (id: number) => callbacks.delete(id),
-      invoke: async (command: string, args: { onEvent?: { id: number } }) => {
-        const { onEvent, ...rest } = args;
+      invoke: async (
+        command: string,
+        args: { onEvent?: { id: number }; onProgress?: { id: number } },
+      ) => {
+        const { onEvent, onProgress, ...rest } = args;
+        if (onProgress)
+          callbacks.get(onProgress.id)!({
+            index: 0,
+            message: { stage: "download", done: 1.2e9, total: 3.1e9 },
+          });
         const result = await w.playCore(command, rest);
         if (command !== "model_chat" || !onEvent) return result;
         const send = callbacks.get(onEvent.id)!;
         const choice = { delta: { content: result }, finish_reason: "stop" };
-        send({ index: 0, message: JSON.stringify({ choices: [choice] }) });
+        const timings = {
+          prompt_n: 1500,
+          prompt_per_second: 300,
+          predicted_n: 400,
+          predicted_per_second: 20,
+        };
+        send({ index: 0, message: JSON.stringify({ choices: [choice], timings }) });
         return null;
       },
     };
@@ -187,7 +228,7 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
   await page.getByRole("button", { name: "Delete roadmap" }).click();
   await expect(page.locator(".mr-card")).toHaveCount(4);
-  expect(fake.store.size).toBe(0);
+  expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toEqual([]);
 });
 
 test("pausing in the middle of a step keeps the plan and starts it again", async ({ page }) => {
@@ -198,6 +239,8 @@ test("pausing in the middle of a step keeps the plan and starts it again", async
   await expect(page.getByText("Writing: Step number 1")).toBeVisible();
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText("Paused.")).toBeVisible();
+  await page.getByLabel("Model that writes it").selectOption("beta");
+  await expect(page.getByLabel("Model that writes it")).toHaveValue("beta.gguf");
   // The late answer of the stopped model must not count.
   fake.letGo();
   await expect(page.getByText("0 of 4 steps written.")).toBeVisible();
@@ -260,6 +303,37 @@ test("changing the plan and a step with words, and adding a video", async ({ pag
   await expect(page.getByRole("link", { name: "Open in your browser" })).toBeVisible();
 });
 
+test("a computer without a model gets one that fits", async ({ page }) => {
+  const fake = await core(page, { models: [], hold: /install/ });
+  await ask(page);
+  await expect(page.getByText("Suggested for this computer")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plan my roadmap" })).toBeDisabled();
+  await check(page, "new-no-model");
+  await page.getByRole("button", { name: /^Get / }).click();
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "39");
+  await check(page, "getting");
+  fake.letGo();
+  // Tried once, so the time is measured and not a guess.
+  await expect(page.getByText("About 2 minutes for each lesson")).toBeVisible();
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Models" }).click();
+  await expect(page.getByText("Measured here:").first()).toBeVisible();
+  await check(page, "models");
+  await page.getByRole("button", { name: /^Remove / }).click();
+  await page.getByRole("button", { name: /^Remove it and free/ }).click();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+});
+
+test("a busy graphics card changes the suggestion", async ({ page }) => {
+  await core(page, { models: [], card: 16 });
+  await page.goto("/?lang=en#/models");
+  await expect(page.getByText("Card X, 7 GB free of 16 GB")).toBeVisible();
+  await expect(page.getByText(/writes better and fits too/)).toBeVisible();
+  await check(page, "models-card");
+});
+
 test("without internet it says so, and goes on only when told", async ({ page }) => {
   const fake = await core(page, { offline: true });
   await ask(page);
@@ -268,7 +342,7 @@ test("without internet it says so, and goes on only when told", async ({ page })
   await check(page, "offline");
   await page.getByRole("button", { name: "Go on without sources" }).click();
   await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
-  expect(fake.store.size).toBe(1);
+  expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toHaveLength(1);
 });
 
 test("the web version does not offer what it cannot do", async ({ page }) => {

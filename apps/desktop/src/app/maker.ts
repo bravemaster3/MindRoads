@@ -13,8 +13,10 @@ import {
 } from "@mindroads/engine";
 import { newId, type Content, type Id } from "@mindroads/format";
 import { generateJson } from "@mindroads/providers";
+import { patient } from "@mindroads/retrieval";
 import { useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
+import { learnSpeed, usable } from "./models.ts";
 
 /**
  * Makes roadmaps, one job at a time, and saves after each one. It lives outside React, so it goes
@@ -119,14 +121,16 @@ let turn = 0;
 let modelInUse: string | null = null;
 
 const services = {
-  fetcher: pageFetcher,
-  ask: async (request: Parameters<typeof generateJson>[1]) =>
-    (
-      await generateJson(model, request, (text) => {
-        const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
-        if (words !== pulse.words) beat({ words });
-      })
-    ).value,
+  fetcher: patient(pageFetcher),
+  ask: async (request: Parameters<typeof generateJson>[1]) => {
+    const file = modelInUse;
+    const { value, timings } = await generateJson(model, request, (text) => {
+      const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+      if (words !== pulse.words) beat({ words });
+    });
+    if (file) learnSpeed(file, timings);
+    return value;
+  },
 };
 
 export const pause = async () => {
@@ -152,7 +156,14 @@ export const run = async (id: Id) => {
       change({ job });
       if (job.kind !== "search" && modelInUse !== project.model) {
         beat({ loading: true });
-        await model.start({ model: project.model, contextTokens: 16_384 });
+        // Its own model may have been removed, or the roadmap came from another computer.
+        const file = await usable(project.model);
+        if (file !== project.model) {
+          await keep({ ...(find(id) ?? project), model: file });
+          if (mine !== turn) return;
+          continue;
+        }
+        await model.start({ model: file, contextTokens: 16_384 });
         if (mine !== turn) {
           // Paused while it was loading, and nobody else needs a model.
           if (!state.running) await model.stop();
@@ -179,6 +190,31 @@ export const run = async (id: Id) => {
     change({
       problem: { project: id, reason: error instanceof Error ? error.message : String(error) },
     });
+  }
+};
+
+/** A short try after a download. It never gets in the way of a roadmap that is being made. */
+export const tryModel = async (file: string) => {
+  if (state.running) return;
+  const mine = (turn += 1);
+  const stop = () => (mine === turn ? model.stop() : undefined);
+  try {
+    await model.start({ model: file, contextTokens: 4096 });
+    if (mine !== turn) return;
+    const line = "A voltage divider lowers a voltage in proportion to its two resistors. ";
+    const { timings } = await generateJson(model, {
+      messages: [{ role: "user", content: `${line.repeat(60)}\nExplain this in 150 words.` }],
+      schema: {
+        type: "object",
+        properties: { text: { type: "string" } },
+        required: ["text"],
+        additionalProperties: false,
+      },
+      maxTokens: 600,
+    });
+    learnSpeed(file, timings);
+  } finally {
+    await stop();
   }
 };
 

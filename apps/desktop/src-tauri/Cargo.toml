@@ -23,9 +23,11 @@ tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2"
 tokio = { version = "1", features = ["macros", "net", "process", "sync", "time"] }
 ts-rs = "12"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "gpu"] }
+sha2 = { version = "0.11.3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Performance"] }
 
 [profile.release]
 codegen-units = 1

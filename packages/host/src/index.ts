@@ -28,6 +28,32 @@ export interface ModelProcess {
   stop(): Promise<void>;
 }
 
+/** What the computer has, and what is free of it now. Sizes in bytes. */
+export interface Computer {
+  memoryTotal: number;
+  memoryFree: number;
+  diskFree: number | null;
+  threads: number;
+  /** The graphics card uses the memory of the computer. */
+  sharedMemory: boolean;
+  /** Cards with memory of their own. */
+  graphics: { name: string; total: number; free: number }[];
+  /** There is a ready model program for this kind of computer. */
+  supported: boolean;
+}
+
+export interface ModelLibrary {
+  scan(): Promise<Computer>;
+  /** Downloads a model by its id in the list of the app. Goes on where it stopped. */
+  install(
+    id: string,
+    onProgress: (p: { stage: "download" | "check"; done: number; total: number }) => void,
+  ): Promise<void>;
+  /** Makes the running install end with the error "stopped". */
+  stopInstall(): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
 /** Small documents by kind and id. Each one is written whole, or not at all. */
 export interface DocumentStore {
   list(kind: string): Promise<string[]>;

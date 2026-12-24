@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -23,13 +23,18 @@ const freePort = () =>
   });
 
 /** Starts llama-server like the desktop core does, and speaks to it like the core does. */
-export const startLocalModel = async (part: string) => {
+export const startLocalModel = async (part: string, processorOnly = false) => {
   const name = readdirSync(join(runtime, "models")).find((n) => n.includes(part));
   if (!name) throw new Error(`no model with "${part}" in its name in ${runtime}`);
   const port = await freePort();
   const key = randomBytes(16).toString("hex");
+  const { build } = JSON.parse(readFileSync("apps/desktop/src/models.json", "utf8")) as {
+    build: string;
+  };
+  const folder = [`llama-${build}`, "llama"].map((d) => join(runtime, d)).find(existsSync);
+  if (!folder) throw new Error("there is no model program. Run pnpm get:models <name>");
   const child = spawn(
-    join(runtime, "llama", process.platform === "win32" ? "llama-server.exe" : "llama-server"),
+    join(folder, process.platform === "win32" ? "llama-server.exe" : "llama-server"),
     [
       "--model",
       join(runtime, "models", name),
@@ -37,7 +42,10 @@ export const startLocalModel = async (part: string) => {
       "127.0.0.1",
       "--port",
       String(port),
-    ].concat(["--ctx-size", "16384", "--parallel", "1", "--offline", "--no-ui"]),
+    ].concat(
+      ["--ctx-size", "16384", "--parallel", "1", "--offline", "--no-ui"],
+      processorOnly ? ["--device", "none"] : [],
+    ),
     { stdio: "ignore", env: { ...process.env, LLAMA_API_KEY: key } },
   );
   const base = `http://127.0.0.1:${port}`;
@@ -55,6 +63,7 @@ export const startLocalModel = async (part: string) => {
   }
   return {
     name,
+    pid: child.pid,
     stop: () => void child.kill(),
     async chat(body: unknown, onEvent: (json: string) => void) {
       const response = await fetch(`${base}/v1/chat/completions`, {

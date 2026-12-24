@@ -1,5 +1,7 @@
 //! Thin desktop core (SPEC 4.4). It knows about files, processes and time, never about roadmaps.
+mod computer;
 mod fetch;
+mod install;
 mod jobs;
 mod model;
 mod store;
@@ -11,11 +13,16 @@ use tauri::{Manager, RunEvent};
 pub fn run() {
     tauri::Builder::default()
         .manage(model::ModelState::default())
+        .manage(install::InstallState::default())
         .invoke_handler(tauri::generate_handler![
             model::model_list,
             model::model_start,
             model::model_chat,
             model::model_stop,
+            computer::computer_scan,
+            install::model_install,
+            install::model_install_stop,
+            install::model_remove,
             jobs::job_ticks,
             fetch::fetch_page,
             fetch::open_link,

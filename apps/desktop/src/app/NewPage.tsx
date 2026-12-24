@@ -1,9 +1,10 @@
 import type { Request } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
 import { useEffect, useState, type FormEvent } from "react";
-import { model } from "../host.ts";
 import { useT } from "../i18n.tsx";
-import { create } from "./maker.ts";
+import { create, useMaker } from "./maker.ts";
+import { choiceOf, fitsOf, look, nameOf, useModels } from "./models.ts";
+import { Suggestion } from "./ModelsPage.tsx";
 
 const LANGUAGES = "en fr es pt de it nl sv pl tr ar hi bn zh ja ko vi id sw".split(" ");
 const LEVELS = ["starter", "intermediate", "advanced"] as const;
@@ -44,8 +45,11 @@ const Choices = <T extends string>({
 
 export const NewPage = ({ topic: asked }: { topic: string }) => {
   const { t, locale } = useT();
-  const [models, setModels] = useState<string[] | null>(null);
-  const [name, setName] = useState("");
+  const models = useModels();
+  const working = useMaker().running !== null;
+  const [chosen, setChosen] = useState("");
+  const name = models.installed.includes(chosen) ? chosen : (choiceOf(models) ?? "");
+  const fit = fitsOf(models).find((f) => f.model.file === name);
   const [problem, setProblem] = useState<string | null>(null);
   const [topic, setTopic] = useState(asked);
   const [purpose, setPurpose] = useState("");
@@ -56,14 +60,8 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
     return LANGUAGES.includes(own) ? own : "en";
   });
   useEffect(() => {
-    model.list().then(
-      (found) => {
-        setModels(found);
-        setName(found[0] ?? "");
-      },
-      (error: unknown) => setProblem(String(error)),
-    );
-  }, []);
+    void look(working);
+  }, [working]);
   const names = new Intl.DisplayNames([locale], { type: "language" });
 
   const submit = async (e: FormEvent) => {
@@ -88,7 +86,12 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
         {t("road.back")}
       </a>
       <h1 className="mr-display">{t("new.title")}</h1>
-      {models?.length === 0 && <Notice tone="warning">{t("new.noModel")}</Notice>}
+      {(models.installed.length === 0 || models.getting) && (
+        <>
+          <p>{t("new.noModel")}</p>
+          <Suggestion />
+        </>
+      )}
       {problem !== null && <Notice tone="error">{t("make.problem", { reason: problem })}</Notice>}
       <form className="mr-form" onSubmit={(e) => void submit(e)}>
         <label className="mr-field">
@@ -144,19 +147,28 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
               ))}
             </select>
           </label>
-          {models && models.length > 1 && (
+          {models.installed.length > 1 && (
             <label className="mr-field">
               {t("new.model")}
-              <select value={name} onChange={(e) => setName(e.target.value)}>
-                {models.map((m) => (
+              <select value={name} onChange={(e) => setChosen(e.target.value)}>
+                {models.installed.map((m) => (
                   <option key={m} value={m}>
-                    {m.replace(/\.gguf$/, "")}
+                    {nameOf(m)}
                   </option>
                 ))}
               </select>
             </label>
           )}
         </div>
+        {fit && (!fit.freeNow || !fit.place) && (
+          <Notice tone="warning">{t("new.full", { name: fit.model.name })}</Notice>
+        )}
+        {fit?.place && (
+          <p className="mr-note">
+            {t("new.time", { minutes: Math.max(1, Math.round(fit.seconds / 60)) })}{" "}
+            <a href="#/models">{t("new.models")}</a>
+          </p>
+        )}
         <p className="mr-note">{t("new.privacy")}</p>
         <Button
           type="submit"

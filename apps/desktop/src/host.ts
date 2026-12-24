@@ -1,5 +1,13 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
-import type { DocumentStore, JobClock, ModelProcess, PageFetcher } from "@mindroads/host";
+import type {
+  DocumentStore,
+  JobClock,
+  ModelLibrary,
+  ModelProcess,
+  PageFetcher,
+} from "@mindroads/host";
+import type { Computer } from "./generated/Computer.ts";
+import type { InstallProgress } from "./generated/InstallProgress.ts";
 import type { JobTick } from "./generated/JobTick.ts";
 import type { ModelReady } from "./generated/ModelReady.ts";
 import type { PageAnswer } from "./generated/PageAnswer.ts";
@@ -32,6 +40,14 @@ export const model: ModelProcess = {
     if (failure) throw failure;
   },
   stop: () => invoke("model_stop"),
+};
+
+export const modelLibrary: ModelLibrary = {
+  scan: () => invoke<Computer>("computer_scan"),
+  install: (id, onProgress) =>
+    invoke("model_install", { id, onProgress: channel<InstallProgress>(onProgress) }),
+  stopInstall: () => invoke("model_install_stop"),
+  remove: (id) => invoke("model_remove", { id }),
 };
 
 export const jobClock: JobClock = {

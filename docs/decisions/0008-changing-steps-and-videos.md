@@ -16,7 +16,7 @@ A job works on a copy of the project. What the learner changes meanwhile is join
 - Nothing is loaded from YouTube until the learner presses play. This is the one exception to "renderers never use the network". The app allows frames from `www.youtube-nocookie.com` and from nowhere else.
 - The way to the browser is always there, because the player can refuse, and some videos may not be shown elsewhere.
 - A pasted link is checked with the public oEmbed address of YouTube, which also gives the title and the channel.
-- The app does not search YouTube by itself. Its terms do not allow programs to read the search pages, and the official search needs a key from Google. The app opens a search in the browser instead. A search with the learner's own key can follow with the other keys.
+- The app does not search YouTube by itself. Its terms do not allow programs to read the search pages, and the official search needs a key from Google. The app opens a search in the browser instead. The owner decided on 2026-12-24 that nobody should have to arrange a key, so it stays that way.
 
 ## Links
 

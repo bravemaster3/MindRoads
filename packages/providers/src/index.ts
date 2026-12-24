@@ -1,5 +1,7 @@
 import { UnusableAnswerError, type ModelProcess } from "@mindroads/host";
 
+export * from "./suggest.ts";
+
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
   content: string;

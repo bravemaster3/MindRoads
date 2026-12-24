@@ -9,6 +9,7 @@ import "./app.css";
 import { Home } from "./Home.tsx";
 import { useLibrary, type Entry } from "./library.ts";
 import { useMaker } from "./maker.ts";
+import { ModelsPage } from "./ModelsPage.tsx";
 import { NewPage } from "./NewPage.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
 import { RoadmapPage } from "./RoadmapPage.tsx";
@@ -36,6 +37,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   if (content) return <RoadmapPage content={content} own={project !== undefined} />;
   if (inDesktopApp && hash.startsWith("#/new"))
     return <NewPage topic={decode(hash.slice("#/new/".length))} />;
+  if (inDesktopApp && hash === "#/models") return <ModelsPage />;
   return <Home entries={entries} />;
 };
 
@@ -83,6 +85,11 @@ const Shell = ({ hash }: { hash: string }) => {
           </svg>
           {APP_NAME}
         </a>
+        {inDesktopApp && (
+          <a href="#/models" className="mr-plain">
+            {t("models.title")}
+          </a>
+        )}
         <a href="#map" className="mr-plain">
           {t("app.checks")}
         </a>

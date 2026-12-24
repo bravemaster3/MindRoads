@@ -84,7 +84,9 @@ optional(
   ),
 );
 const dir = runtimeDir();
-const server = join(dir, "llama", platform === "win32" ? "llama-server.exe" : "llama-server");
+const program =
+  (existsSync(dir) ? readdirSync(dir) : []).find((name) => /^llama(-b\d+)?$/.test(name)) ?? "llama";
+const server = join(dir, program, platform === "win32" ? "llama-server.exe" : "llama-server");
 const models = existsSync(join(dir, "models"))
   ? readdirSync(join(dir, "models")).filter((name) => name.endsWith(".gguf"))
   : [];

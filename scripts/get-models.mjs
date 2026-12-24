@@ -1,6 +1,6 @@
 /**
  * Downloads llama-server and test models to where the desktop app looks for them.
- * For development only: the app will get its own download screen. Every file is pinned and its
+ * For development: people download inside the app. Every file is pinned and its
  * checksum is verified. A stopped model download continues where it was.
  *
  *   pnpm get:models                 lists the models
@@ -9,47 +9,17 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rename, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runtimeDir } from "./runtime-dir.mjs";
 
-const BUILD = "b13368";
-const SERVERS = {
-  "win32-x64": [
-    "win-cpu-x64.zip",
-    "6ddc1b22f4d41c191097cb1474e6ccc64d76f006c2b178cb04c61e64cddc103f",
-  ],
-  "win32-arm64": [
-    "win-cpu-arm64.zip",
-    "657c75770f99e64ad1be8714244af0889e68fa77cb12fc080867e497286c7598",
-  ],
-  "darwin-arm64": [
-    "macos-arm64.tar.gz",
-    "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c",
-  ],
-  "linux-x64": [
-    "ubuntu-x64.tar.gz",
-    "20bc773e5520fd593df1cd7f51d9845f4b7e565296fbda940db739727358ba83",
-  ],
-  "linux-arm64": [
-    "ubuntu-arm64.tar.gz",
-    "d8d87879ea308f4f3e6bfcd2ed2b913e39da20d1da890958607be6aa51494580",
-  ],
-};
-const MODELS = {
-  "qwen3.5-4b": {
-    file: "qwen3.5-4b-q4_k_m.gguf",
-    url: "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf",
-    size: 2740937888,
-    sha256: "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4",
-  },
-  "gemma-4-e4b": {
-    file: "gemma-4-e4b-it-q4_k_m.gguf",
-    url: "https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/resolve/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf",
-    size: 4977171584,
-    sha256: "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
-  },
-};
+/** The same list as the app uses. */
+const { build, programs, models } = JSON.parse(
+  await readFile(new URL("../apps/desktop/src/models.json", import.meta.url), "utf8"),
+);
+const MODELS = Object.fromEntries(models.map((m) => [m.id, m]));
+const SYSTEMS = { win32: "windows", darwin: "macos", linux: "linux" };
+const PROCESSORS = { x64: "x86_64", arm64: "aarch64" };
 
 const sizeOf = async (path) => (existsSync(path) ? (await stat(path)).size : 0);
 const checksum = async (path) => {
@@ -89,21 +59,16 @@ async function download(url, target, sha256, size) {
 }
 
 async function getServer(dir) {
-  const target = join(dir, "llama");
+  const target = join(dir, `llama-${build}`);
   if (existsSync(target)) return console.log(`llama-server: already in ${target}`);
-  const key = `${process.platform}-${process.arch}`;
-  const found = SERVERS[key];
-  if (!found) throw new Error(`llama.cpp ${BUILD} has no ready program for ${key}`);
-  const [name, sha256] = found;
-  console.log(`llama-server ${BUILD}`);
+  const key = `${SYSTEMS[process.platform]}-${PROCESSORS[process.arch]}`;
+  const found = programs[key];
+  if (!found) throw new Error(`llama.cpp ${build} has no ready program for ${key}`);
+  console.log(`llama-server ${build}`);
   const work = await mkdtemp(join(dir, "unpack-"));
   try {
-    const archive = join(work, name);
-    await download(
-      `https://github.com/ggml-org/llama.cpp/releases/download/${BUILD}/llama-${BUILD}-bin-${name}`,
-      archive,
-      sha256,
-    );
+    const archive = join(work, "program");
+    await download(found.url, archive, found.sha256);
     const out = join(work, "out");
     await mkdir(out);
     // Windows has its own tar that reads zip files. Another tar may come first in PATH.
