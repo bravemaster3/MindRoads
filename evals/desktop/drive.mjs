@@ -102,6 +102,7 @@ try {
   } else if (mode === "learn") {
     // The learner's screens, in the web view of the system: every example, every step.
     await page.goto(`${base}/?lang=en&all#/`);
+    await page.locator(".mr-card").first().waitFor();
     const roads = await page.locator(".mr-card h3 a").evaluateAll((all) => all.map((a) => a.hash));
     report.roadmaps = roads.length;
     report.steps = [];

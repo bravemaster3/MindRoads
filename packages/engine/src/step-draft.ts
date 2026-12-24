@@ -87,7 +87,7 @@ export const StepDraft = z.strictObject({
     problem: text(10, 400),
     parts: z.array(text(5, 300)).min(2).max(5),
   }),
-  practice: z.array(Practice).min(1).max(2),
+  practice: z.array(Practice).min(1).max(3),
   explainBack: z.strictObject({
     prompt: text(10, 300),
     mustMention: z.array(text(2, 120)).min(2).max(4),

@@ -2,7 +2,7 @@ import { languageName } from "./plan.prompt.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/4";
+export const STEP_WRITER_VERSION = "step-writer/5";
 
 export interface StepWriterInput {
   title?: string;
@@ -28,8 +28,8 @@ Write so the learner does the thinking:
 - predict: a question that a curious person could attempt before reading. It has a surprising or useful answer. reveal answers it.
 - explanation: 3 to 5 parts. One idea each, from a concrete case to the general rule. Cover every topic on the list. One part names the most common misunderstanding and shows why it fails.
 - Teach the subject itself, never the plan of the course. Be specific: real names, real values, real examples.
-- example: one worked problem, solved in 2 to 5 parts. Each part is one or two full sentences: the action and its reason.
-- practice: 2 tasks that need the idea in a new situation, not repeating a sentence of the text. Use two different kinds.
+- example: one worked problem, solved in 2 to 5 parts. Each part is one or two full sentences: the action and its reason. problem holds everything that is needed to solve it, such as the values or the line of code.
+- practice: 3 tasks that need the idea in a new situation, not repeating a sentence of the text. Use different kinds, and at least one that is not a choice.
   - choice: 3 or 4 options, and exactly one of them is right. Wrong options are mistakes that people really make. First explain which option is right and why, then give its number, counting from 1.
   - numeric: only when there is something to calculate. calculation: the sum that gives the answer, with numbers and + - * / ^ ( ) sqrt only. A program works it out, so do not give the result yourself. unit: may be empty.
   - order: 3 to 6 items, for a process where only one order is right. First explain the order, then list the items in exactly that order, first one first. A program mixes them later.

@@ -1,6 +1,6 @@
 # 0007 Roadmap engine
 
-Date: 2026-12-24. Status: accepted, measurements still to come.
+Date: 2026-12-24. Status: accepted, evaluation over many topics still to come.
 
 ## The next job follows from what is missing
 
@@ -32,6 +32,19 @@ Each of these came from reading real output:
 | A judge that says yes too easily                           | It must first write what is missing. If something is, "supported" becomes "partly supported"                                            |
 
 The second look uses the same model, so it can share a mistake with the first. A step can still contain a wrong sentence. Facts without a source are marked, not removed.
+
+## First measurements
+
+Gemma 4 E4B on the processor of a strong Windows computer, one topic each, so this shows that it works and not how good it is on average.
+
+|                                                      | Result                                                                                                         |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Release app, "Sensors and electronics", quick        | Plan of 6 steps after 121 s                                                                                    |
+| App killed while it wrote, opened again              | Same plan, went on                                                                                             |
+| First step ready, with the kill and the second start | 278 s                                                                                                          |
+| llama-server left running after the kill             | No                                                                                                             |
+| "Ownership and borrowing in Rust", without the app   | First step after 289 s                                                                                         |
+| "Everyday French", without the app                   | First step after 287 s. Its questions were all removed by the second look, so the writer now makes three tasks |
 
 ## Languages
 
