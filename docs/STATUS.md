@@ -41,7 +41,7 @@ The rest of Phase 2:
 - A minimised window keeps drawing and wastes battery. The core should tell the page when it is minimised (Phase 2).
 - On the large map, a line that turns to the next row can cross a step name. Fix in Phase 3.
 - The smallest model (Gemma 4 E2B) makes a lesson in about a minute and a half, in the language of the learner, but it is weak. In five lessons in French, Swedish, Spanish and German, none of 16 facts was fully supported by a source, and it took bread for a subject of programming. Some lessons end with only one or two questions that code can mark.
-- The model program broke off a few times during our tests with the smallest model, without an error. The app keeps its work and goes on. The cause is not known yet.
+- The model program broke off a few times during our tests with the smallest model, without an error. The app keeps its work, starts the model again and repeats that one job. If it breaks a second time, it says so. The cause is not known yet.
 - Facts with a supporting source: 24% to 58% in the comparison of models, 13 of 17 in five long lessons with the new sources, 9 of 10 in four short ones. Short lessons name fewer facts. The goal is 80%, on all topics.
 - Topics without a manual in the list still rest mostly on Wikipedia and its sister projects.
 - Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. It now names the address of this repository.

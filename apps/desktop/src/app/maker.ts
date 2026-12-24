@@ -145,6 +145,9 @@ const interrupt = async () => {
   await model.stop();
 };
 
+/** The job that broke last. Only the same one twice in a row stops the work. */
+let broken: string | null = null;
+
 /** Works through everything that waits, one job at a time, until nothing is left. */
 const work = async () => {
   if (state.running) return;
@@ -181,6 +184,7 @@ const work = async () => {
       if (job.kind === "write") started = performance.now();
       const result = await runJob(project, job, services);
       if (mine !== turn) return;
+      broken = null;
       // The learner may have changed something meanwhile.
       await keep(rebase(project, find(id) ?? project, result));
       if (mine !== turn) return;
@@ -192,7 +196,16 @@ const work = async () => {
     await interrupt();
   } catch (error) {
     if (mine !== turn) return;
+    const job = id + JSON.stringify(state.job);
     await interrupt().catch(() => undefined);
+    // The model program goes away now and then. Nobody should find a whole line waiting for that
+    // in the morning, so it is started again and the job gets one more try.
+    if (broken !== job) {
+      broken = job;
+      void work();
+      return;
+    }
+    broken = null;
     if (id)
       change({
         problem: { project: id, reason: error instanceof Error ? error.message : String(error) },

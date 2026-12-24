@@ -8,7 +8,13 @@ import { drawing, plan, scope, stages, step } from "../packages/engine/src/sampl
  */
 const core = async (
   page: Page,
-  options: { offline?: boolean; hold?: RegExp; models?: string[]; card?: number } = {},
+  options: {
+    offline?: boolean;
+    breaks?: number;
+    hold?: RegExp;
+    models?: string[];
+    card?: number;
+  } = {},
 ) => {
   const store = new Map<string, string>();
   const waiting: (() => void)[] = [];
@@ -92,6 +98,10 @@ const core = async (
         };
         const { schema } = body.response_format.json_schema;
         if (settings.hold?.test(Object.keys(schema.properties).join())) await hold();
+        if (settings.breaks && "explanation" in schema.properties) {
+          settings.breaks -= 1;
+          throw new Error("the model program went away");
+        }
         return JSON.stringify(answer(schema));
       }
       default:
@@ -229,6 +239,24 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await page.getByRole("button", { name: "Delete roadmap" }).click();
   await expect(page.locator(".mr-card")).toHaveCount(4);
   expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toEqual([]);
+});
+
+test("a model that breaks off once is started again, and twice is said", async ({ page }) => {
+  const fake = await core(page, { breaks: 1 });
+  await ask(page);
+  await page.getByRole("radio", { name: /^A first look/ }).check();
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await expect(page.locator('[data-state="waiting"]')).toHaveCount(0);
+  await expect(page.getByText("the model program went away")).toHaveCount(0);
+
+  fake.settings.breaks = 2;
+  await ask(page);
+  await page.getByRole("radio", { name: /^A first look/ }).check();
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByText("the model program went away")).toBeVisible();
 });
 
 test("pausing in the middle of a step keeps the plan and starts it again", async ({ page }) => {
