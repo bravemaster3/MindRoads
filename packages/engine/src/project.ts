@@ -1,4 +1,5 @@
-import type { Drawable, Id, Roadmap, Source, Step } from "@mindroads/format";
+import type { Id, Roadmap, Source, Step } from "@mindroads/format";
+import type { PictureKind } from "./pictures.ts";
 
 /**
  * Everything the engine knows about one roadmap that is being made. It is saved whole after every
@@ -55,7 +56,7 @@ export interface PlannedStage {
   steps: PlannedStep[] | null;
 }
 export interface Drawing {
-  type: Drawable;
+  type: PictureKind;
   shows: string;
   /** The block it stands behind. */
   after?: Id;
@@ -152,6 +153,9 @@ export const readProject = (text: string): Project | null => {
     return null;
   }
 };
+
+/** The field and the topic, in words. */
+export const aboutOf = (p: Project) => `${p.scope?.field ?? ""} ${p.request.topic}`;
 
 export const plannedSteps = (p: Project): PlannedStep[] =>
   (p.stages ?? []).flatMap((s) => s.steps ?? []);

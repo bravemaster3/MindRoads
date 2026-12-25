@@ -7,7 +7,8 @@ import {
   type Source,
   type Step,
 } from "@mindroads/format";
-import type { Project, Written } from "./project.ts";
+import { picturesFor } from "./pictures.ts";
+import { aboutOf, type Project, type Written } from "./project.ts";
 
 /** How a learner changes what was made: a wish becomes a new version, and the learner chooses. */
 const KEEP = 10;
@@ -26,17 +27,40 @@ export const wishFor = (p: Project, id: Id, text: string): Project => ({
 const LONG = 110;
 export const isLong = (step: Step): boolean =>
   step.blocks.some((b) => b.type === "text" && wordCount(b.body) > LONG);
+/** Prompts from "scope/9" on know what kind of subject a topic is. */
+export const hasSureSubject = (p: Project): boolean =>
+  p.prompts.some((x) => x.startsWith("scope/") && Number(x.slice(6)) >= 9);
+const INSTRUMENTS = ["keyboard", "fretboard", "music"] as const;
+/** Pianos in a lesson about maps: it was written for another subject. */
+const isMisdrawn = (p: Project, step: Step) => {
+  const fitting = p.scope && hasSureSubject(p) ? picturesFor(p.scope.subject, aboutOf(p)) : [];
+  const wrong = INSTRUMENTS.filter((x) => !fitting.includes(x));
+  return step.blocks.some((b) => b.type === "visual" && wrong.some((x) => x === b.visual.type));
+};
+
+/** Lessons that are worth writing again, and why. */
+export const worthRewriting = (p: Project): { reason: "long" | "misdrawn"; ids: Id[] } | null => {
+  const all = Object.entries(p.written).filter(([id]) => !p.drafts[id]);
+  if (all.some(([, w]) => isMisdrawn(p, w.step)))
+    return {
+      reason: "misdrawn",
+      // With the wrong subject the lessons without a picture were taught wrongly too.
+      ids: all
+        .filter(([, w]) => !hasSureSubject(p) || isMisdrawn(p, w.step) || isLong(w.step))
+        .map(([id]) => id),
+    };
+  const long = all.filter(([, w]) => isLong(w.step)).map(([id]) => id);
+  return long.length ? { reason: "long", ids: long } : null;
+};
 /** All of them at once, without asking for each. What was there stays an earlier version. */
-export const shortenAll = (p: Project): Project => ({
+export const rewriteAll = (p: Project): Project => ({
   ...p,
   paused: false,
   wishes: {
     ...p.wishes,
     ...Object.fromEntries(
-      Object.entries(p.written).flatMap(([id, w]) =>
-        isLong(w.step) && !p.drafts[id] && (!p.wishes[id] || p.wishes[id].failed)
-          ? [[id, { text: "", auto: true }]]
-          : [],
+      (worthRewriting(p)?.ids ?? []).flatMap((id) =>
+        !p.wishes[id] || p.wishes[id].failed ? [[id, { text: "", auto: true }]] : [],
       ),
     ),
   },

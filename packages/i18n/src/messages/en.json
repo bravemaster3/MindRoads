@@ -327,5 +327,7 @@
   "make.before": "Do this one first",
   "short.offer": "{count, plural, one {# lesson here is} other {# lessons here are}} still in the old, long form. Your computer can write them again: short, with pictures and a test at the end. You can go back to the old version of each.",
   "short.go": "Make them short",
-  "short.working": "{count, plural, one {# lesson is} other {# lessons are}} being made short. You can go on learning meanwhile."
+  "short.working": "{count, plural, one {# lesson here is} other {# lessons here are}} being written again. You can go on learning meanwhile.",
+  "again.offer": "Some pictures here belong to another subject, because an earlier version of the app misread the topic. Your computer can write {count, plural, one {this lesson} other {these # lessons}} again, with pictures that fit. You can go back to the old version of each.",
+  "again.go": "Write them again"
 }

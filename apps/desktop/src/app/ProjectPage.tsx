@@ -1,17 +1,17 @@
 import {
   canGoOn,
-  isLong,
   isReady,
   planAgain,
   planBefore,
   plannedSteps,
   renameStep,
-  shortenAll,
+  rewriteAll,
   tryAgain,
   withoutStep,
   type Job,
   type PlannedStep,
   type Project,
+  worthRewriting,
 } from "@mindroads/engine";
 import type { Id } from "@mindroads/format";
 import type { Translator } from "@mindroads/i18n";
@@ -107,21 +107,21 @@ const WrittenBy = ({ project }: { project: Project }) => {
   );
 };
 
-/** Roadmaps from before had long lessons. All of them can be made short with one press. */
+/** Lessons from before may be long, or have pictures of another subject. One press mends them all. */
 export const Shorten = ({ project }: { project: Project }) => {
   const { t } = useT();
   const waits = Object.values(project.wishes).filter((w) => w.auto && !w.failed).length;
-  const long = Object.values(project.written).filter((w) => isLong(w.step)).length;
+  const old = worthRewriting(project);
   if (waits > 0) return <Notice tone="info">{t("short.working", { count: waits })}</Notice>;
-  if (long === 0) return null;
+  if (!old) return null;
   return (
     <Notice tone="info">
-      <p>{t("short.offer", { count: long })}</p>
+      <p>{t(old.reason === "long" ? "short.offer" : "again.offer", { count: old.ids.length })}</p>
       <Button
         kind="primary"
-        onClick={() => void edit(project.id, shortenAll).then(() => run(project.id))}
+        onClick={() => void edit(project.id, rewriteAll).then(() => run(project.id))}
       >
-        {t("short.go")}
+        {t(old.reason === "long" ? "short.go" : "again.go")}
       </Button>
     </Notice>
   );

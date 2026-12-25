@@ -1,8 +1,9 @@
 import { languageName, reminder } from "./own-language.ts";
+import { GOOD_FOR, picturesFor } from "./pictures.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/15";
+export const STEP_WRITER_VERSION = "step-writer/16";
 
 export interface StepWriterInput {
   title?: string;
@@ -12,6 +13,8 @@ export interface StepWriterInput {
   nextGoal?: string;
   level: "starter" | "intermediate" | "advanced";
   subject?: Subject;
+  /** The field and the topic, to tell one instrument from another. */
+  about?: string;
   /** A learner could get hurt. */
   care?: boolean;
   /** A version that exists already, and what the learner wants to be different. */
@@ -30,10 +33,10 @@ The learner does not like to read. They want to see the idea, get it fast, and t
 
 The lesson. Short, and every word counts:
 - inShort: 2 to 4 sentences of at most 15 words that hold the whole step. A learner who reads nothing else still takes the point home.
-- explanation: 3 to 6 cards that together cover every topic on the list. One idea each, from a concrete case to the general rule. heading: 2 to 6 words that say the idea. text: 25 to 50 words, never more. Say what it is and why, with one concrete name, value or case. A list of 2 to 4 short lines that begin with "- " is often better than sentences. Leave out introductions, repetition and everything the picture already shows. One card names the most common mistake and what to do instead.
+- explanation: 3 to 6 cards that together cover every topic on the list. One idea each, from a concrete case to the general rule. heading: 2 to 6 words that say the idea. text: 25 to 50 words, never more. Say what it is and why, with one concrete name, value or case. A list of 2 to 4 short lines that begin with "- " is often better than sentences. Leave out introductions, repetition and everything the picture already shows. A list of what something can be used for teaches nothing: say how it behaves, in one case with real names and values. One card names the most common mistake and what to do instead.
 - Teach the subject itself, never the plan of the course. Be specific: real names, real values, real examples.
-- pictures: what the learner looks at first. Card 0 is one picture of the whole step, so that the learner sees how its parts belong together. A picture with the number of a card, counting from 1, shows what that card says. No two pictures are of the same type or show the same thing. shows: what exactly to draw, with the names and values in it.
-- example: one worked problem, solved in 2 to 5 parts. Each part is one short sentence: the action and its reason. problem holds everything that is needed to solve it.
+- pictures: what the learner looks at first. Card 0 is one picture of the whole step, so that the learner sees how its parts belong together. A picture with the number of a card, counting from 1, shows what that card says. No two pictures show the same thing, and none only repeats the headings in boxes. shows comes first: what the learner would see, with the names and values in it. Then type: the kind that can really show that.
+- example: one worked problem, solved in 2 to 5 parts. problem holds everything that is needed to solve it: real names and values. Each part is one short sentence that does the next piece of work with exactly those names and values, and says why. The last part states the result.
 - readMore: up to 2 passages whose page is worth reading in full, with its number. why: one short sentence that says what the learner finds there and starts with the thing itself, not with "this passage" or "this page".
 
 The test. It comes after the lesson, on its own screen:
@@ -59,11 +62,11 @@ Style: plain words, short sentences, active verbs, correct technical terms expla
 
 const BY_SUBJECT: Record<Subject, string> = {
   programming:
-    "This is programming. Each card has a snippet, and the snippet does the teaching: the real code, command, query or settings file for that idea, 3 to 20 lines, complete enough to type in and try, with the output in a last comment when there is one. Import everything that you use, from the module where it really is, and make the small data it needs in the snippet itself. Every snippet runs alone, from its first line. The snippet does the thing: it makes its data, calls the real functions and prints a result. Lines that only describe what code would do are not allowed. When something must be installed first, the first snippet that needs it says how in a comment. Prefer what is easy to install. Use only functions that exist, and prefer those in the passages. The snippets build on each other through the lesson. When files or folders matter, one snippet is the tree of the project with a short remark behind each file, and its language is text. language: the lower case name, such as python, sql, bash, javascript or rust. shows: one sentence that says what to notice. An empty code is allowed only when a card is not about code at all. The text explains the snippet and does not repeat it. The picture shows how things are arranged: the parts of the system, the layers, or the way the data takes. It is a flow, a concept map or a sequence, never code. Show code words in backticks. Questions ask what code prints, which line is wrong, or which word is missing in a line.",
+    "This is programming. Each card has a snippet, and the snippet does the teaching: the real code, command, query or settings file for that idea, 3 to 20 lines, complete enough to type in and try, with the output in a last comment when there is one. Import everything that you use, from the module where it really is, and make the small data it needs in the snippet itself. Every snippet runs alone, from its first line. The snippet does the thing: it makes its data, calls the real functions and prints a result. Lines that only describe what code would do are not allowed. When something must be installed first, the first snippet that needs it says how in a comment. Prefer what is easy to install. Use only functions that exist, and prefer those in the passages. The snippets build on each other through the lesson. When files or folders matter, one snippet is the tree of the project with a short remark behind each file, and its language is text. language: the lower case name, such as python, sql, bash, javascript or rust. shows: one sentence that says what to notice. An empty code is allowed only when a card is not about code at all. The text explains the snippet and does not repeat it. The picture shows how things are arranged: the parts of the system, the layers, or the way the data takes. When the code works on things with a place or a shape, such as maps, images, grids or layouts, card 0 is a sketch of that data and of what the code does to it, not boxes with names of functions. Show code words in backticks. Questions ask what code prints, which line is wrong, or which word is missing in a line.",
   language:
     "This is a human language. Teach real phrases that people say, with their meaning, and one pattern the learner can use again. One picture is a compare_table of phrases, and one is a sequence that shows a dialogue. Write foreign words exactly, and explain in the output language. Questions make the learner produce the language: match phrases, fill gaps, order a dialogue. No question is numeric.",
   maths_science:
-    "This is mathematics or science. Reason with numbers and units. A picture is a plot when two quantities depend on each other, otherwise a concept map or a formula. At least one question is numeric when the goal can be calculated.",
+    "This is mathematics or science. Reason with numbers and units. A picture is a plot when two quantities depend on each other, and a sketch when something has a shape or a place. Then card 0 is that sketch, not boxes with names. At least one question is numeric when the goal can be calculated.",
   music:
     "This is music. Name exact notes, fingers, beats and chords, and say what to listen for. A picture is keyboard when keys or chords on a piano matter, fretboard for guitar and other strings, and music for a melody, a rhythm or a scale that the learner can play back. One question is of the kind do: play, sing, clap or listen.",
   craft:
@@ -73,7 +76,11 @@ const BY_SUBJECT: Record<Subject, string> = {
 };
 
 const PICTURES =
-  "Give 3 pictures: card 0 for the whole step, and one each for the two cards that are easiest to understand by looking.";
+  "Give 2 or 3 pictures: card 0 for the whole step, and the others for the cards that are easiest to understand by looking. Leave the third one out rather than show something twice.";
+const kindsFor = (subject: Subject, about?: string) =>
+  `Kinds of pictures:\n${picturesFor(subject, about)
+    .map((x) => `- ${x}: ${GOOD_FOR[x]}`)
+    .join("\n")}`;
 
 /** A passage cannot close its own delimiter, whatever it contains. */
 const fence = (p: Passage, n: number) =>
@@ -85,7 +92,10 @@ export const stepWriterMessages = (input: StepWriterInput) => [
     content: [
       STEP_WRITER_GUIDE,
       ...(input.subject ? [BY_SUBJECT[input.subject]] : []),
-      ...(input.subject === "programming" ? ["Give 1 picture, for card 0."] : [PICTURES]),
+      ...(input.subject === "programming"
+        ? ["Give 1 or 2 pictures. The first is for card 0."]
+        : [PICTURES]),
+      kindsFor(input.subject ?? "knowledge", input.about),
       ...(input.care
         ? ["A learner could get hurt here. warning says how to stay safe in this step."]
         : ["warning is empty, unless the learner could get hurt in this step."]),

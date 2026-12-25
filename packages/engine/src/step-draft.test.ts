@@ -1,8 +1,9 @@
+import type { Subject } from "./project.ts";
 import { newId, wordCount } from "@mindroads/format";
 import { describe, expect, it } from "vitest";
 import { buildStep, stepWriterMessages, type StepDraft } from "./index.ts";
 import { indexPage } from "@mindroads/retrieval/quote";
-import { evidenceFor, stepDraftJsonSchema, withoutLongDashes } from "./step-draft.ts";
+import { evidenceFor, stepDraftJsonSchema, withoutFence, withoutLongDashes } from "./step-draft.ts";
 
 const passages = [
   { sourceId: newId(), title: "Orbit", text: "The station falls around the Earth all the time." },
@@ -115,6 +116,66 @@ describe("buildStep", () => {
     expect(place(1, shows)).toBe(2);
     expect(place(0, shows)).toBe(0);
     expect(place(1, "Something else altogether")).toBe(1);
+  });
+  it("sends an example back once when it does not solve its own problem", () => {
+    const example = {
+      problem: "A square has the corners (5,5), (10,5), (10,10) and (5,10). Close it.",
+      parts: ["Begin with the corner (0,0).", "Add the first corner at the end."],
+    };
+    const attempt = (parts: string[], strict: boolean) =>
+      buildStep({ ...draft([]), example: { ...example, parts } }, "Goal", 15, [], { strict });
+    expect(attempt(example.parts, true)).toMatchObject({ ok: false });
+    expect(attempt(example.parts, false).ok).toBe(true);
+    expect(attempt(["Begin with (5,5).", "End with (5,5) again."], true).ok).toBe(true);
+  });
+  it("sends questions back that all ask the same", () => {
+    const [one] = draft([]).practice;
+    const lesson = { ...draft([]), practice: [one, { ...one, options: ["A", "B"] }] };
+    const strict = buildStep(lesson, "Goal", 15, [], { strict: true });
+    expect(!strict.ok && strict.errors.join()).toContain("same prompt");
+    expect(build(lesson).ok).toBe(true);
+  });
+  it("gives back the line of code behind a new line that was written out", () => {
+    expect(withoutFence("# Add them\\nvalues = [1]\nprint('a\\nb')")).toBe(
+      "# Add them\nvalues = [1]\nprint('a\\nb')",
+    );
+  });
+  it("leaves out code that only claims a result", () => {
+    const base = draft([]);
+    const lesson = (code: string) => {
+      const [first, ...rest] = base.explanation;
+      const real = { language: "python", code: "x = 2\nprint(x)", shows: "It works." };
+      const snippet = { language: "python", code, shows: "The mean." };
+      const cards = [{ ...first!, snippet }, ...rest.map((x) => ({ ...x, snippet: real }))];
+      const result = build({ ...base, explanation: cards });
+      return result.ok && result.step.blocks.filter((b) => b.type === "visual").length;
+    };
+    expect(lesson("# Find the cells\n# Add them\n# Divide\nprint('Mean: 22.5')")).toBe(1);
+    expect(lesson("# Say hello\nprint('Hello')")).toBe(2);
+    expect(lesson("# One\n# Two\n# Three\nprint(sum([1, 2]))")).toBe(2);
+  });
+  it("leaves out a question about a passage", () => {
+    const [one] = draft([]).practice;
+    const asks = { ...one, prompt: "Quelle fonction est dans le passage 5 ?" };
+    const result = build({ ...draft([]), practice: [one, asks] });
+    expect(result.ok && result.dropped).toEqual(["practice.1: it asks about a passage"]);
+  });
+  it("offers only pictures that the subject has a use for", () => {
+    const kinds = (subject?: Subject) =>
+      JSON.stringify(
+        (stepDraftJsonSchema(subject) as unknown as { properties: { pictures: object } }).properties
+          .pictures,
+      );
+    expect(kinds("music")).toContain("keyboard");
+    for (const subject of ["programming", "maths_science", "craft", "knowledge"] as const) {
+      expect(kinds(subject)).toContain('"sketch"');
+      expect(kinds(subject)).not.toMatch(/keyboard|fretboard|music/);
+    }
+  });
+  it("reads a new line that was written out as a new line", () => {
+    expect(withoutLongDashes({ text: "One.\\n\nTwo $\\nu$" })).toEqual({
+      text: "One.\n\nTwo $\\nu$",
+    });
   });
   it("sends long texts back to the writer", () => {
     const base = draft([]);
@@ -229,7 +290,7 @@ describe("buildStep", () => {
     expect(shown(["A. Einstein", "N. Bohr"])).toEqual({ options: ["A. Einstein", "N. Bohr"] });
   });
   it("sends a lesson without facts back, when it is asked to", () => {
-    const frame = { wantsFacts: true };
+    const frame = { strict: true };
     const result = buildStep(draft([]), "Explain an orbit", 15, passages, frame);
     expect(result.ok ? "" : result.errors.join()).toContain("no facts");
     expect(buildStep(draft([claim("", 0)]), "Explain", 15, passages, frame).ok).toBe(true);
@@ -344,6 +405,6 @@ describe("snippets", () => {
   });
   it("are asked for only where the subject is code", () => {
     expect(JSON.stringify(stepDraftJsonSchema())).not.toContain("snippet");
-    expect(JSON.stringify(stepDraftJsonSchema(true))).toContain('"snippet"');
+    expect(JSON.stringify(stepDraftJsonSchema("programming"))).toContain('"snippet"');
   });
 });

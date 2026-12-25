@@ -8,12 +8,13 @@ import {
   MAX_QUOTE_WORDS,
   type Block,
   type Claim,
-  type Drawable,
   type Exercise,
   type Id,
   type Topic,
 } from "@mindroads/format";
 import { slidIntoEnglish } from "./own-language.ts";
+import { GOOD_FOR, picturesFor, type PictureKind } from "./pictures.ts";
+import type { Subject } from "./project.ts";
 import { wordsOf } from "@mindroads/retrieval/passages";
 import { indexPage, matchQuote, type PageIndex } from "@mindroads/retrieval/quote";
 
@@ -81,28 +82,18 @@ const Practice = z.discriminatedUnion("kind", [
     hints,
   }),
 ]);
-export const DRAWINGS = [
-  "concept_map",
-  "flow",
-  "mindmap",
-  "sequence",
-  "timeline",
-  "compare_table",
-  "code",
-  "formula",
-  "plot",
-  "keyboard",
-  "fretboard",
-  "music",
-] as const;
+const KINDS = Object.keys(GOOD_FOR) as [PictureKind, ...PictureKind[]];
+
+const KINDS_OF_TASK = Practice.options.map((x) => x.shape.kind.value);
 
 /** More pictures cost the learner's time and the computer's. */
 const MAX_DRAWINGS = 3;
 /** What to draw. Card 0 is the picture of the whole step. */
 const Picture = z.strictObject({
   card: z.int().min(0).max(6),
-  type: z.enum(DRAWINGS),
+  // Before the kind: first what there is to see, then what can show it.
   shows: text(5, 300),
+  type: z.enum(KINDS),
 });
 
 /** Code that belongs to one idea. The language is text for a tree of folders and files. */
@@ -143,6 +134,8 @@ export type StepDraft = z.infer<typeof StepDraft>;
 
 export const jsonSchemaOf = (schema: z.ZodType) => {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, {
+    // What the model writes, before code tidies it.
+    io: "input",
     target: "draft-2020-12",
     override: ({ jsonSchema }) => {
       const { prefixItems } = jsonSchema;
@@ -158,8 +151,14 @@ export const jsonSchemaOf = (schema: z.ZodType) => {
   });
   return rest;
 };
-/** Lessons about programming show a snippet on every card, and the others get more pictures. */
-export const stepDraftJsonSchema = (withCode = false) => {
+/**
+ * Lessons about programming show a snippet on every card, and the others get more pictures. No
+ * number is forced: a model that needs one more draws the same again.
+ */
+export const stepDraftJsonSchema = (subject: Subject = "knowledge", about = "") => {
+  const withCode = subject === "programming";
+  const [kind, ...kinds] = picturesFor(subject, about);
+  const pictures = Picture.extend({ type: z.enum([kind!, ...kinds]) }).array();
   const part = StepDraft.shape.explanation.element;
   const parts = (
     withCode ? part.required({ snippet: true }) : part.omit({ snippet: true })
@@ -167,20 +166,23 @@ export const stepDraftJsonSchema = (withCode = false) => {
   return jsonSchemaOf(
     StepDraft.extend({
       explanation: parts.min(3).max(6),
-      pictures: withCode
-        ? StepDraft.shape.pictures.length(1)
-        : StepDraft.shape.pictures.length(MAX_DRAWINGS),
+      pictures: pictures.min(withCode ? 1 : 2).max(MAX_DRAWINGS),
       practice: StepDraft.shape.practice.min(5),
     }),
   );
 };
 
 /** A comment that says what code would do teaches nobody to write it. */
-const onlyRemarks = ({ language, code }: z.infer<typeof Snippet>) =>
-  language !== "text" &&
-  withoutFence(code)
+const onlyRemarks = ({ language, code }: z.infer<typeof Snippet>) => {
+  if (language === "text") return false;
+  const lines = withoutFence(code)
     .split("\n")
-    .every((x) => /^\s*(?:$|#(?!include|\[|!)|\/\/|--|\/?\*|<!--)/.test(x));
+    .filter((x) => x.trim());
+  const real = lines.filter((x) => !/^\s*(?:#(?!include|\[|!)|\/\/|--|\/?\*|<!--)/.test(x));
+  // Printing a result that nothing worked out is a remark too, unless printing is the lesson.
+  const claimed = real.every((x) => /^\s*print\((["'])[^"']*\1\)\s*$/.test(x));
+  return real.length === 0 || (claimed && lines.length - real.length >= 3);
+};
 /** One or two of them are left out later. If most are like that, the writer has to try again. */
 const fewLines = (draft: StepDraft) => {
   const given = draft.explanation.flatMap((x) => (x.snippet?.code.trim() ? [x.snippet] : []));
@@ -220,7 +222,7 @@ export type BuildResult =
       /** Tasks that could not be used, with the reason. */
       dropped: string[];
       /** What to draw, the picture of the whole step first. */
-      drawings: { type: Drawable; shows: string; after: Id }[];
+      drawings: { type: PictureKind; shows: string; after: Id }[];
     }
   | { ok: false; errors: string[] };
 
@@ -231,9 +233,11 @@ export const describeIssues = (error: z.ZodError) =>
  * Models write \theta with one backslash, and then JSON reads \t as a tab. Inside a formula such
  * a character can only be the start of a command.
  */
-const withFormulas = (key: string, value: unknown): unknown => {
+const withFormulas = (key: string, given: unknown): unknown => {
   // A tab in code is a tab, and a dollar sign is no formula.
-  if (typeof value !== "string" || key === "code") return value;
+  if (typeof given !== "string" || key === "code") return given;
+  // Some models write the sign for a new line out, next to a real one.
+  const value = given.replace(/\\n(?=\s|$)/g, "\n");
   const mend = (formula: string) =>
     formula
       .replace(/\t(?=[a-z])/g, "\\t")
@@ -277,9 +281,42 @@ export const stuckText = (value: unknown, key = ""): string | null => {
   return null;
 };
 
+/** The numbers in a text, without the zeros that change nothing. */
+const numbersIn = (text: string) =>
+  (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", "."));
+/**
+ * What makes a lesson poor, but not useless. The writer hears it once. A second time it would cost
+ * the learner the whole lesson.
+ */
+const weakSpots = (draft: StepDraft, language: string) => {
+  const { problem, parts } = draft.example;
+  const given = new Set(numbersIn(problem));
+  const used = numbersIn(parts.join(" "));
+  const prompts = draft.practice.map((p) => p.prompt.trim().toLowerCase());
+  const most = Math.max(
+    ...KINDS_OF_TASK.map((k) => draft.practice.filter((p) => p.kind === k).length),
+  );
+  return [
+    ...slidIntoEnglish(language, [problem, ...parts]).map((x) => `example: ${x}`),
+    ...(given.size > 1 && !used.some((n) => given.has(n))
+      ? ["example.parts do not solve example.problem. Use the numbers of the problem in them"]
+      : []),
+    ...(new Set(prompts).size < prompts.length
+      ? ["two questions have the same prompt. Ask something else, and say in each what it is about"]
+      : []),
+    ...(draft.practice.some((p) => PASSAGE.test(JSON.stringify(p)))
+      ? ["a question names a passage. The learner sees only the lesson"]
+      : []),
+    ...(most > 3 ? ["practice has too many questions of one kind. Use at least 4 kinds"] : []),
+  ];
+};
+
 /** The learner never sees the passages, so a remark about them means nothing to anybody. */
 const withoutNotes = (text: string) =>
   text.replace(/\s*[([]\s*passages?\s+\d+[^()[\]]*(?:\([^()]*\)[^()[\]]*)*[)\]]/gi, "").trim();
+
+/** "In passage 5": a question about something the learner cannot see. */
+const PASSAGE = /\bpassages?\s+(?:n[o°]\s*)?\d/i;
 
 /** The part of a long quote that says most of what the fact says. */
 const shortened = (quote: string, fact: string): string => {
@@ -358,6 +395,8 @@ export const withoutFence = (code: string) =>
   code
     .replace(/^\s*```[^\n]*\n/, "")
     .replace(/\n?```\s*$/, "")
+    // A new line that was written out at the end of a remark hides the line of code behind it.
+    .replace(/^(\s*(?:#|\/\/|--)[^\n"'`]*?)\\n(?=\S)/gm, "$1\n")
     .trimEnd();
 
 const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
@@ -459,8 +498,11 @@ export interface StepFrame {
   noNumbers?: boolean;
   /** BCP 47 tag. Left out where the lesson may be full of English, because it teaches it. */
   language?: string;
-  /** Sends a lesson back that names nothing to check, although there is something to check it with. */
-  wantsFacts?: boolean;
+  /**
+   * For the first attempt. Sends a lesson back that names nothing to check although there is
+   * something to check it with, or that has other weak spots.
+   */
+  strict?: boolean;
 }
 
 /**
@@ -486,9 +528,10 @@ export const buildStep = (
       ...draft.inShort,
       ...draft.explanation.map((x) => x.text),
     ]),
-    ...(frame.wantsFacts && passages.length && !draft.explanation.some((x) => x.facts.length)
+    ...(frame.strict && passages.length && !draft.explanation.some((x) => x.facts.length)
       ? ["there are no facts. Give 1 or 2 for every card that states something a passage proves"]
       : []),
+    ...(frame.strict ? weakSpots(draft, frame.language ?? "en") : []),
     ...tooLong(draft),
     ...fewLines(draft),
   ];
@@ -522,6 +565,7 @@ export const buildStep = (
   const dropped: string[] = [];
   const exercises = draft.practice.flatMap((p, i) => {
     try {
+      if (PASSAGE.test(JSON.stringify(p))) throw new Error("it asks about a passage");
       if (p.kind === "numeric" && frame.noNumbers)
         throw new Error("a number says nothing about this subject");
       return [exerciseOf(p)];

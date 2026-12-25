@@ -327,5 +327,7 @@
   "make.before": "Faire celle-ci d'abord",
   "short.offer": "{count, plural, one {# leçon est} other {# leçons sont}} encore dans l'ancienne forme longue. Votre ordinateur peut les réécrire : courtes, avec des images et un test à la fin. Vous pourrez revenir à l'ancienne version de chacune.",
   "short.go": "Les raccourcir",
-  "short.working": "{count, plural, one {# leçon est} other {# leçons sont}} en train d'être raccourcies. Vous pouvez continuer à apprendre pendant ce temps."
+  "short.working": "{count, plural, one {# leçon est} other {# leçons sont}} en cours de réécriture. Vous pouvez continuer à apprendre pendant ce temps.",
+  "again.offer": "Certaines images ici appartiennent à un autre sujet, car une version précédente de l'application avait mal compris le thème. Votre ordinateur peut réécrire {count, plural, one {cette leçon} other {ces # leçons}} avec des images adaptées. Vous pourrez revenir à l'ancienne version de chacune.",
+  "again.go": "Les réécrire"
 }

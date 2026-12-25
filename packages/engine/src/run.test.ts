@@ -10,10 +10,13 @@ import {
   planAgain,
   planBefore,
   rebase,
-  shortenAll,
+  rewriteAll,
+  worthRewriting,
   wishFor,
 } from "./improve.ts";
+import type { PictureKind } from "./pictures.ts";
 import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
+import { picturesFor } from "./pictures.ts";
 import { drawing, plan, scope, stages, step } from "./samples.ts";
 import {
   contentOf,
@@ -27,6 +30,7 @@ import {
   around,
   drawingSchema,
   formulaProblems,
+  isInPieces,
   fits,
 } from "./run.ts";
 
@@ -46,7 +50,16 @@ const fetcher: PageFetcher = {
 
 type Answers = Partial<
   Record<
-    "scope" | "step" | "verdict" | "proof" | "numbers" | "words" | "missing" | "drawing",
+    | "same"
+    | "name"
+    | "scope"
+    | "step"
+    | "verdict"
+    | "proof"
+    | "numbers"
+    | "words"
+    | "missing"
+    | "drawing",
     unknown
   >
 >;
@@ -62,7 +75,17 @@ const model = (answers: Answers = {}) => {
         asked.push(name);
         return Promise.resolve(value);
       };
-      if (keys.includes("risk")) return say("scope", answers.scope ?? scope);
+      if (keys.includes("risk")) {
+        // Sometimes only its first fields are asked for.
+        const whole = Object.entries(answers.scope ?? scope);
+        return say("scope", Object.fromEntries(whole.filter(([key]) => keys.includes(key))));
+      }
+      // Asked for every roadmap, so only a "no" is worth noting.
+      if (keys.includes("same")) {
+        const fit = { topicIsAbout: "sensors", textIsAbout: "it", same: answers.same ?? "yes" };
+        return answers.same ? say("fit", fit) : Promise.resolve(fit);
+      }
+      if (keys.join() === "title,summary") return say("name", answers.name);
       if (keys.includes("stages")) return say("stages", stages);
       if (keys.includes("steps")) {
         const value = plan(planned);
@@ -168,7 +191,7 @@ describe("improving", () => {
     const long = p.written[id]!;
     const text = { id: "01LONG", type: "text" as const, body: "Many words to read. ".repeat(40) };
     const old = { ...long, step: { ...long.step, blocks: [text, ...long.step.blocks] } };
-    const asked = shortenAll({ ...p, written: { ...p.written, [id]: old } });
+    const asked = rewriteAll({ ...p, written: { ...p.written, [id]: old } });
     expect(Object.keys(asked.wishes)).toEqual([id]);
     const done = await finish(asked, model().services);
     expect(done.wishes).toEqual({});
@@ -384,12 +407,170 @@ describe("the chain of jobs", () => {
   it("draws music that can be played, and refuses notes without a key", async () => {
     const withMusic = (abc: string) =>
       model({
+        scope: { ...scope, subject: "playing_music" },
         step: { ...step, pictures: [{ card: 0, type: "music", shows: "The scale" }] },
         drawing: { ...drawing, visual: { type: "music", abc } },
       }).services;
     const good = await finish(start(), withMusic("X:1\nM:4/4\nL:1/4\nQ:1/4=90\nK:C\nC D E F |]"));
     expect(blocksOf(good)).toContain("visual");
     expect(blocksOf(await finish(start(), withMusic("C D E F")))).not.toContain("visual");
+  });
+  it("asks again for a subject from an early prompt, and never draws a piano for it", async () => {
+    const good = await finish(start(), model().services);
+    const [first] = plannedSteps(good);
+    const { step: lesson } = good.written[first!.id]!;
+    const music = {
+      id: "01MUSIC",
+      type: "visual" as const,
+      visual: { type: "music" as const, abc: "X:1" },
+      caption: "",
+      altText: "Two districts",
+    };
+    const old: Project = {
+      ...good,
+      scope: { ...good.scope!, subject: "music" },
+      prompts: ["scope/5", "step-writer/12"],
+      written: {
+        ...good.written,
+        [first!.id]: {
+          ...good.written[first!.id]!,
+          step: { ...lesson, blocks: [...lesson.blocks, music] },
+        },
+      },
+    };
+    // The others were taught as music too.
+    expect(worthRewriting(old)).toMatchObject({ reason: "misdrawn" });
+    expect(worthRewriting(old)!.ids).toHaveLength(4);
+    expect(worthRewriting(good)).toBeNull();
+    const pictures = [{ card: 0, type: "music", shows: "Two districts" }];
+    const { services, asked } = model({ step: { ...step, pictures } });
+    const done = await finish(rewriteAll(old), services);
+    expect(asked.filter((a) => a === "scope")).toHaveLength(1);
+    expect(done.scope!.subject).toBe("maths_science");
+    expect(JSON.stringify(done.written)).not.toContain("X:1");
+    expect(done.earlier[first!.id]!.at(-1)!.blocks).toContainEqual(music);
+    expect(worthRewriting(done)).toBeNull();
+  });
+  it("gives a roadmap a new name when its title is about something else", async () => {
+    const name = { title: "Build with sensors", summary: "Let a circuit notice light." };
+    const { services, asked } = model({ same: "no", name });
+    const p = await finish(start(), services);
+    expect(p.scope).toMatchObject({ ...name, outcomes: scope.outcomes });
+    expect(asked.slice(0, 4)).toEqual(["scope", "fit", "name", "stages"]);
+    expect(asked.filter((a) => a === "fit")).toHaveLength(1);
+
+    // Saved before titles were looked at, with lessons still to write.
+    const [first] = plannedSteps(p);
+    const { [first!.id]: _, ...written } = p.written;
+    const cut = "Sensors and circuits: how to measure, how to read and how to manipul.";
+    const old = { ...p, written, prompts: ["scope/10"], scope: { ...p.scope!, title: cut } };
+    expect((await finish(old, model({ name }).services)).scope).toMatchObject(name);
+
+    // A model that cannot name it must not stop the lessons.
+    const stuck = await finish(start(), model({ same: "no", name: {} }).services);
+    expect(stuck.trouble).toBeNull();
+    expect(stuck.scope!.title).toBe(scope.title);
+  });
+  it("offers no guitar to somebody who learns the piano", async () => {
+    expect(picturesFor("music", "piano Mastering all keys")).not.toContain("fretboard");
+    expect(picturesFor("music", "piano Mastering all keys")).toContain("keyboard");
+    expect(picturesFor("music", "guitar First chords")).not.toContain("keyboard");
+    expect(picturesFor("music", "music theory")).toEqual(
+      expect.arrayContaining(["keyboard", "fretboard"]),
+    );
+    const good = await finish(start(), model().services);
+    const [first] = plannedSteps(good);
+    const lesson = good.written[first!.id]!;
+    const neck = {
+      id: "01NECK",
+      type: "visual" as const,
+      visual: {
+        type: "fretboard" as const,
+        strings: [],
+        firstFret: 1,
+        frets: 4,
+        dots: [],
+        muted: [],
+      },
+      caption: "",
+      altText: "Three white keys",
+    };
+    const piano: Project = {
+      ...good,
+      scope: { ...good.scope!, subject: "music", field: "piano" },
+      written: {
+        ...good.written,
+        [first!.id]: { ...lesson, step: { ...lesson.step, blocks: [...lesson.step.blocks, neck] } },
+      },
+    };
+    expect(worthRewriting(piano)).toEqual({ reason: "misdrawn", ids: [first!.id] });
+  });
+  it("turns a sketch into an illustration, and shows boxes only once", async () => {
+    const pictures = ["sketch", "concept_map", "mindmap"].map((type, card) => ({
+      card,
+      type,
+      shows: "The ratio",
+    }));
+    const visual = {
+      type: "sketch",
+      plan: "One place inside the zone.",
+      width: 6,
+      height: 4,
+      grid: [],
+      areas: [
+        {
+          label: "Zone",
+          corners: [
+            [1, 1],
+            [5, 1],
+            [3, 3],
+          ],
+        },
+      ],
+      circles: [],
+      lines: [],
+      points: [{ label: "Place", at: [3, 2] }],
+      relations: [{ a: "Place", is: "inside", b: "Zone" }],
+    };
+    const { services, asked } = model({
+      step: { ...step, pictures },
+      drawing: { ...drawing, visual },
+    });
+    const p = await finish(start(), services);
+    const { blocks } = Object.values(p.written)[0]!.step;
+    expect(blocks.flatMap((b) => (b.type === "visual" ? [b.visual.type] : []))).toEqual([
+      "illustration",
+    ]);
+    // One sketch, and three tries at the only concept map, for each of four lessons.
+    expect(asked.filter((a) => a === "drawing")).toHaveLength(16);
+  });
+  it("asks for values where the picture is a grid", async () => {
+    const pictures = [{ card: 0, type: "sketch", shows: "A raster of pixels under a zone" }];
+    const visual = {
+      type: "cells",
+      plan: "Temperatures under one zone.",
+      grid: Array.from({ length: 3 }, () => ["12", "13", "15", "18"]),
+      areas: [
+        {
+          label: "Zone",
+          corners: [
+            [0, 0],
+            [2, 0],
+            [2, 2],
+            [0, 2],
+          ],
+        },
+      ],
+      points: [],
+      relations: [],
+    };
+    const answers = { step: { ...step, pictures }, drawing: { ...drawing, visual } };
+    const text = JSON.stringify((await finish(start(), model(answers).services)).written);
+    expect(text).toContain('"type":"illustration"');
+    expect(text).toContain(">18</text>");
+    const empty = { ...visual, grid: [["", "", "", ""]] };
+    const none = { ...answers, drawing: { ...drawing, visual: empty } };
+    expect(blocksOf(await finish(start(), model(none).services))).not.toContain("visual");
   });
   it("puts each picture behind its own words", async () => {
     const pictures = [2, 0, 1].map((card) => ({ card, type: "formula", shows: "The ratio" }));
@@ -547,8 +728,14 @@ it("draws a concept map where the model has no formula to show", async () => {
   await finish(start(), { ...services, ask });
   expect(types.slice(0, 4)).toEqual(["formula", "formula", "formula", "concept_map"]);
 });
+it("notices boxes that nothing connects", () => {
+  const nodes = ["a", "b", "c"].map((key) => ({ key }));
+  const edge = (from: string, to: string) => ({ from, to });
+  expect(isInPieces({ nodes, edges: [edge("a", "b"), edge("c", "b")] })).toBe(false);
+  expect(isInPieces({ nodes, edges: [edge("a", "b")] })).toBe(true);
+});
 it("describes every drawing in words that the model program understands", () => {
-  for (const type of Object.keys(drawable) as (keyof typeof drawable)[]) {
+  for (const type of [...Object.keys(drawable), "sketch", "cells"] as PictureKind[]) {
     const schema = JSON.stringify(drawingSchema(type));
     expect(schema, type).not.toMatch(/prefixItems|"items":(?:false|true)/);
   }

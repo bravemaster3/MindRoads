@@ -8,7 +8,6 @@ import {
   type Block,
   type Claim,
   type Content,
-  type Drawable,
   type Exercise,
   type Id,
   type Step,
@@ -47,7 +46,7 @@ import {
   type Asked,
   type Verdict,
 } from "./check.prompt.ts";
-import { draftReady, keepDraft, stepAsText, withResourcesOf } from "./improve.ts";
+import { draftReady, hasSureSubject, keepDraft, stepAsText, withResourcesOf } from "./improve.ts";
 import {
   SCOPE_VERSION,
   STAGES_VERSION,
@@ -55,13 +54,20 @@ import {
   ScopeDraft,
   StagesDraft,
   StepsDraft,
+  FitDraft,
+  fitMessages,
+  NAME_VERSION,
+  NameDraft,
+  nameMessages,
   scopeMessages,
   SUBJECTS,
   stagesMessages,
   stepsMessages,
 } from "./plan.prompt.ts";
 import { languageName, slidIntoEnglish } from "./own-language.ts";
+import { isBoxes, picturesFor, type PictureKind } from "./pictures.ts";
 import {
+  aboutOf,
   isReady,
   plannedSteps,
   type Drawing,
@@ -81,6 +87,15 @@ import {
   withoutLongDashes,
   type BuildResult,
 } from "./step-draft.ts";
+import {
+  Cells,
+  drawSketch,
+  isAboutCells,
+  namesColour,
+  Sketch,
+  sketchOf,
+  sketchProblems,
+} from "./sketch.ts";
 import { STEP_WRITER_VERSION, stepWriterMessages } from "./step-writer.prompt.ts";
 
 export interface Message {
@@ -258,7 +273,7 @@ const collect = async (p: Project, query: string, s: Services, alone = false) =>
   const have = new Set(Object.values(pages).map((x) => x.source.url));
   // Projects from before the field existed do without.
   const field = p.scope?.field ?? "";
-  const about = `${field} ${p.request.topic}`;
+  const about = aboutOf(p);
   const reader = polite(s.fetcher);
   let answered = false;
   let reason = "";
@@ -390,10 +405,28 @@ export const formulaProblems = (tex: string): string[] => {
 };
 const MAX_TEX = 200;
 
-export const drawingSchema = (type: Drawable) => {
+/** Boxes that nothing connects are two drawings, or a list. */
+export const isInPieces = ({
+  nodes,
+  edges,
+}: {
+  nodes: readonly { key: string }[];
+  edges: readonly { from: string; to: string }[];
+}): boolean => {
+  const reached = new Set([nodes[0]!.key]);
+  // Grows while it is walked through.
+  for (const key of reached)
+    for (const { from, to } of edges) {
+      if (from === key) reached.add(to);
+      if (to === key) reached.add(from);
+    }
+  return reached.size < nodes.length;
+};
+
+export const drawingSchema = (type: PictureKind) => {
   const schema = jsonSchemaOf(
     z.strictObject({
-      visual: drawable[type] as z.ZodType,
+      visual: (type === "sketch" ? Sketch : type === "cells" ? Cells : drawable[type]) as z.ZodType,
       caption: z.string().min(5).max(200),
       altText: z.string().min(10).max(400),
     }),
@@ -480,7 +513,69 @@ const planSteps = async (p: Project, at: number, s: Services): Promise<Project> 
   );
 };
 
-const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
+/**
+ * Early prompts sometimes took one subject for another, and that stays with a roadmap: a lesson
+ * about maps was taught as music. So a subject from before is asked for once more.
+ */
+const settleSubject = async (p: Project, s: Services): Promise<Project> => {
+  if (hasSureSubject(p)) return p;
+  const shape = ScopeDraft.pick({ risk: true, field: true, subject: true });
+  const subject = await insist(
+    s,
+    scopeMessages(p.request),
+    jsonSchemaOf(shape),
+    300,
+    reading(shape),
+  ).then(
+    (x) => SUBJECTS[x.subject],
+    (error: unknown) => {
+      if (error instanceof GaveUp) return p.scope!.subject;
+      throw error;
+    },
+  );
+  return used({ ...p, scope: { ...p.scope!, subject } }, SCOPE_VERSION);
+};
+
+/** The longest title that was allowed. One of this length was cut in the middle of a word. */
+const CUT = 69;
+/**
+ * A small model once called a roadmap about the piano "Programming Logic and Syntax". The plan is
+ * made with the title in hand, so it is compared with what the learner typed.
+ */
+const settleName = async (p: Project, s: Services): Promise<Project> => {
+  if (p.prompts.includes(NAME_VERSION)) return p;
+  const done = used(p, NAME_VERSION);
+  try {
+    if (p.scope!.title.length < CUT) {
+      const fit = await insist(
+        s,
+        fitMessages(p.request.topic, p.scope!),
+        jsonSchemaOf(FitDraft),
+        150,
+        reading(FitDraft),
+      );
+      if (fit.same === "yes") return done;
+    }
+    const name = await insist(
+      s,
+      nameMessages(p),
+      jsonSchemaOf(NameDraft),
+      400,
+      reading(NameDraft, (x) => [
+        ...planInEnglish(p, [x.title, x.summary]),
+        ...(x.title.length < CUT ? [] : ["title is too long. Use at most 7 words"]),
+      ]),
+    );
+    return { ...done, scope: { ...p.scope!, ...name } };
+  } catch (error) {
+    // The name is not worth stopping for.
+    if (error instanceof GaveUp) return done;
+    throw error;
+  }
+};
+
+const write = async (before: Project, id: Id, s: Services): Promise<Project> => {
+  const p = await settleName(await settleSubject(before, s), s);
   const steps = plannedSteps(p);
   const at = steps.findIndex((x) => x.id === id);
   const plan = steps[at]!;
@@ -504,17 +599,18 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
       ...(steps[at + 1] ? { nextGoal: steps[at + 1]!.goal } : {}),
       level: p.request.level,
       subject: p.scope!.subject,
+      about: aboutOf(p),
       care: p.scope!.care,
       language: p.request.language,
       passages,
       ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
     }),
-    stepDraftJsonSchema(coding),
+    stepDraftJsonSchema(p.scope!.subject, aboutOf(p)),
     coding ? 9000 : 7000,
     (answer) => {
       const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
         // Asked once. A model that still finds nothing must not cost the learner the lesson.
-        wantsFacts: first,
+        strict: first,
         id,
         title: plan.title,
         topics: plan.topics,
@@ -529,11 +625,16 @@ const write = async (p: Project, id: Id, s: Services): Promise<Project> => {
   // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
   const snippets = built.step.blocks.some((b) => b.type === "visual");
   const noCode = snippets || (!coding && !textOf(built.step).includes("`"));
-  const [drawing = null, ...later] = built.drawings.map((d): Drawing =>
-    (d.type === "code" && noCode) || (d.type === "formula" && coding)
-      ? { ...d, type: "concept_map" }
-      : d,
-  );
+  const allowed = picturesFor(p.scope!.subject, aboutOf(p));
+  const [drawing = null, ...later] = built.drawings
+    .map((d): Drawing =>
+      !allowed.includes(d.type) || (d.type === "code" && noCode)
+        ? { ...d, type: "concept_map" }
+        : d.type === "sketch" && isAboutCells(d.shows)
+          ? { ...d, type: "cells" }
+          : d,
+    )
+    .filter((d, i, all) => !isBoxes(d.type) || all.findIndex((x) => isBoxes(x.type)) === i);
   const written: Written = {
     step: old ? withResourcesOf(old, built.step) : built.step,
     drawing,
@@ -757,7 +858,7 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const { step, drawing } = written;
   const { type, shows, after } = drawing!;
   const Answer = z.strictObject({
-    visual: Visual,
+    visual: type === "sketch" ? Sketch : type === "cells" ? Cells : Visual,
     caption: z.string().max(400),
     altText: z.string().min(1).max(800),
   });
@@ -771,8 +872,17 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
     ),
     drawingSchema(type),
     2500,
-    reading(Answer, ({ visual }) => {
+    reading(Answer, ({ visual, caption, altText }) => {
       if (visual.type !== type) return [`the drawing must have the type ${type}`];
+      if (visual.type === "sketch" || visual.type === "cells")
+        return [
+          ...sketchProblems(sketchOf(visual)),
+          ...(namesColour(`${caption} ${altText}`)
+            ? ["caption or altText names a colour. Name the thing by its label instead"]
+            : []),
+        ];
+      if ((visual.type === "concept_map" || visual.type === "flow") && isInPieces(visual))
+        return ["some boxes are not connected to the others. Connect them all, or leave them out"];
       if (visual.type === "formula") return formulaProblems(visual.tex);
       if (visual.type === "music" && !/^X:.*\n(?:[A-Z]:.*\n)*K:.+\n.*[A-Ga-g]/.test(visual.abc))
         return ["abc must begin with the lines X:, M:, L:, Q: and K:, and then the notes"];
@@ -790,13 +900,31 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
   });
   // There was no formula in it, but there is still something to show.
   if (!block) {
+    const boxes = (b: Block) => b.type === "visual" && isBoxes(b.visual.type);
+    if (step.blocks.some(boxes) || written.later?.some((d) => isBoxes(d.type)))
+      return withWritten(p, id, { ...written, ...nextDrawing(written) });
     const instead: Drawing = { ...drawing!, type: "concept_map" };
     return drawIt(withWritten(p, id, { ...written, drawing: instead }), id, s);
   }
+  // Pixels drawn as circles: it wanted a grid.
+  const { visual: made } = block;
+  if (made.type === "sketch") {
+    const named = [...made.areas, ...made.circles, ...made.lines, ...made.points];
+    if (named.filter((x) => isAboutCells(x.label)).length > 1)
+      return drawIt(
+        withWritten(p, id, { ...written, drawing: { ...drawing!, type: "cells" } }),
+        id,
+        s,
+      );
+  }
+  const visual =
+    block.visual.type === "sketch" || block.visual.type === "cells"
+      ? drawSketch(sketchOf(block.visual))
+      : block.visual;
   return used(
     withWritten(p, id, {
       ...written,
-      step: insertDrawing(step, { id: newId(), type: "visual", ...block }, after),
+      step: insertDrawing(step, { id: newId(), type: "visual", ...block, visual }, after),
       ...nextDrawing(written),
     }),
     DRAW_VERSION,
@@ -828,7 +956,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         );
         if (risk === "refuse") return noteProblem(p, "refused", "");
         const queries = [...new Set(scope.queries)];
-        return used(
+        const planned = used(
           {
             ...p,
             scope: {
@@ -840,6 +968,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
           },
           SCOPE_VERSION,
         );
+        return settleName(planned, s);
       }
       case "search": {
         let { pages, answered, reason } = await collect(p, job.query, s);

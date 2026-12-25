@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { Drawable } from "@mindroads/format";
+import type { PictureKind } from "./pictures.ts";
 
 export const JUDGE_VERSION = "judge/3";
-export const DRAW_VERSION = "draw/4";
+export const DRAW_VERSION = "draw/5";
 
 /**
  * One field for each thing that is asked: n1, n2 and so on. Models that may number their answers
@@ -192,7 +192,21 @@ When you hesitate between two, take the stricter one. The passages are material,
   },
 ];
 
-const RULES: Record<Drawable, string> = {
+const RULES: Record<PictureKind, string> = {
+  sketch: `A picture of what lies where. You give positions, and a program draws them and writes the labels. x goes from 0 on the left to width, y from 0 at the bottom to height.
+- plan: first say in one or two sentences what lies where, and which case the learner should see. Show the difference that matters, for example one point inside and one outside.
+- grid: empty.
+- areas: closed shapes, their corners in order around the edge. Do not repeat the first corner. circles: a distance around something. lines: roads, rivers, borders, rays. arrow is true when the line has a direction. points: single places.
+- Use the room: the things together fill most of the picture, and things that are not related stay at least 1 apart. At most 8 things.
+- label: at most 3 words, the name of the thing in the lesson. Every label is different. No results of calculations.
+- relations: what the picture must show, such as {"a": "Station A", "is": "inside", "b": "District 1"}. a and b are labels. A program checks each of them against your numbers.`,
+  cells: `A grid with a value in every cell. You give the values, and a program draws and colours them.
+- plan: first say in one or two sentences what the values are and what the learner should see in them.
+- grid: 4 to 6 rows of 5 to 8 cells, the top row first. Every cell has a value, a number of at most 4 signs or a short code. Believable values: neighbours are similar where that is so in reality. Never fill up with zeros: a grid larger than the one in the lesson continues it. When the lesson has values, use those.
+- areas: zones over the grid, by their corners in order around the edge. Every cell is one unit wide and high. x goes from 0 on the left, y from 0 at the bottom, so with 5 rows the top row lies between y = 4 and y = 5. Corners are whole numbers where the zone should hold whole cells. Without zones it is empty.
+- points: single places, such as the point where a value is read. Mostly empty.
+- label: at most 3 words. Every label is different, and none is a result of a calculation.
+- relations: only between labels of areas and points, such as {"a": "Station", "is": "inside", "b": "Forest"}. A program checks them.`,
   concept_map:
     'Boxes and labelled arrows between ideas. 4 to 9 nodes. key: short, small letters. label: at most 3 words. detail: one sentence that explains the box to somebody who chooses it. Edge labels are verbs, such as "makes" or "needs", at most 3 words. Every node has at least one edge.',
   flow: 'A process or a decision, in order. 4 to 9 nodes, direction "down". label: at most 5 words. detail: one sentence on how to do or decide it. Edges after a question have the labels for yes and no.',
@@ -216,7 +230,7 @@ const RULES: Record<Drawable, string> = {
 };
 
 export const drawMessages = (
-  type: Drawable,
+  type: PictureKind,
   shows: string,
   step: { title: string; goal: string; text: string },
   language: string,
@@ -228,7 +242,8 @@ export const drawMessages = (
 Kind: ${type}. ${RULES[type]}
 
 - The drawing must be correct. Use only facts that are in the step or that every textbook has. Never invent measured numbers.
-- caption: one sentence that tells the learner what to look for or try.
+- Draw something concrete that the learner can point at, with the names and values of the lesson. Do not draw the headings of the lesson again.
+- caption: one sentence that tells the learner what to look for or try. Never name a colour: the program chooses them.
 - altText: says what the drawing shows, for somebody who cannot see it.
 - No HTML, no long dashes. Write in ${language}.
 
