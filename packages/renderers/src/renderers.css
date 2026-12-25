@@ -131,7 +131,7 @@
 }
 /* Words and their picture are one card: side by side where there is room. */
 .mr-lesson[data-shows] {
-  overflow: hidden;
+  overflow: clip;
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
 }
@@ -142,8 +142,14 @@
 @media (min-width: 900px) {
   .mr-lesson[data-shows] {
     display: grid;
-    align-items: center;
+    /* The words begin at the top, next to the top of their picture, however tall it is. */
+    align-items: start;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+  /* Beside a snippet and a picture, the words stay in sight. */
+  .mr-lesson[data-shows] .mr-block[data-block="text"] {
+    position: sticky;
+    inset-block-start: 64px;
   }
   .mr-lesson[data-shows] .mr-block[data-block="visual"] {
     grid-column: 2;
