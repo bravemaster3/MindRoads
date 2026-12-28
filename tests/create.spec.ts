@@ -264,6 +264,43 @@ test("a learner who is faster than the writing sees what comes next", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Step number 2");
 });
 
+test("one wish changes every step, on the plan, on the map and in a lesson", async ({ page }) => {
+  const fake = await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByText("Change all steps").click();
+  await page.getByLabel("What should be different in every step?").fill("No R, please");
+  await page.getByRole("button", { name: "Use it for all steps" }).click();
+  await expect(page.getByRole("button", { name: "Take out No R, please" })).toBeVisible();
+  await check(page, "all-plan");
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+
+  // An idea only fills the line, and nothing is written again before the learner says so.
+  await page.getByText("Change all steps").click();
+  await page.getByRole("button", { name: "More examples" }).click();
+  await expect(page.getByLabel("What should be different in every step?")).toHaveValue(
+    "More examples",
+  );
+  fake.settings.hold = /explanation/;
+  await page.getByRole("button", { name: "Rewrite all 4 lessons" }).click();
+  const stop = page.getByRole("button", { name: "Leave the others as they are" });
+  await expect(stop).toBeVisible();
+  await check(page, "all-map");
+  await stop.click();
+  await expect(stop).toHaveCount(0);
+  fake.letGo();
+
+  await page.getByRole("link", { name: /^Start: / }).click();
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByRole("button", { name: "All steps" }).click();
+  await check(page, "all-lesson");
+  await page.getByLabel("What should be different in every step?").fill("Use a water tank");
+  await page.getByRole("button", { name: "Rewrite all 4 lessons" }).click();
+  await expect(page.getByText("1 earlier version")).toBeVisible();
+  await expect(stop).toHaveCount(0);
+});
+
 test("a model that breaks off once is started again, and twice is said", async ({ page }) => {
   const fake = await core(page, { breaks: 1 });
   await ask(page);

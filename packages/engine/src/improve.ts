@@ -8,7 +8,7 @@ import {
   type Step,
 } from "@mindroads/format";
 import { picturesFor } from "./pictures.ts";
-import { aboutOf, type Project, type Written } from "./project.ts";
+import { aboutOf, plannedSteps, type Project, type Written } from "./project.ts";
 
 /** How a learner changes what was made: a wish becomes a new version, and the learner chooses. */
 const KEEP = 10;
@@ -23,6 +23,55 @@ export const wishFor = (p: Project, id: Id, text: string): Project => ({
   drafts: without(p.drafts, id),
   wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, 500) } },
 });
+const MAX_RULES = 6;
+/**
+ * One wish for all steps. New versions take the place of the old ones by themselves, because
+ * nobody wants to choose twelve times. A step that the learner is changing already gets both
+ * wishes, and there they still choose.
+ */
+export const wishForAll = (p: Project, text: string): Project => {
+  const rule = text.trim().slice(0, 500);
+  if (!rule) return p;
+  const wishes = { ...p.wishes };
+  const drafts = { ...p.drafts };
+  for (const { id } of plannedSteps(p)) {
+    if (!p.written[id]) continue;
+    const open = p.wishes[id]?.failed ? undefined : p.wishes[id];
+    // One without words is written from the start, and follows the rules anyway.
+    if (open?.auto && !open.text) continue;
+    // The learner asked the same for this step alone, before asking it for all.
+    if (open?.text === rule) continue;
+    wishes[id] = open
+      ? { ...open, text: `${open.text.replace(/[.\s]+$/, "")}. ${rule}` }
+      : { text: rule, auto: true };
+    delete drafts[id];
+  }
+  const rules = [...p.rules.filter((x) => x !== rule), rule].slice(-MAX_RULES);
+  return { ...p, rules, wishes, drafts };
+};
+/** Steps that are written from now on no longer follow it. Those that are written stay. */
+export const dropRule = (p: Project, rule: string): Project => ({
+  ...p,
+  rules: p.rules.filter((x) => x !== rule),
+});
+const autoWishes = (p: Project, failed: boolean) =>
+  Object.keys(p.wishes).filter((id) => p.wishes[id]!.auto && !!p.wishes[id]!.failed === failed);
+export const rewritesOf = (p: Project) => ({
+  waiting: autoWishes(p, false),
+  failed: autoWishes(p, true),
+});
+/** The steps that wait for their new version stay as they are. */
+export const stopRewriting = (p: Project): Project => autoWishes(p, false).reduce(dropWish, p);
+export const rewriteFailed = (p: Project): Project => ({
+  ...p,
+  wishes: {
+    ...p.wishes,
+    ...Object.fromEntries(
+      autoWishes(p, true).map((id) => [id, { text: p.wishes[id]!.text, auto: true }]),
+    ),
+  },
+});
+
 /** Lessons from before were long. This is for one that is worth making short. */
 const LONG = 110;
 export const isLong = (step: Step): boolean =>
@@ -149,6 +198,21 @@ export const withResourcesOf = (old: Step, next: Step): Step => {
     .filter((b) => b.type === "resource" && !has.has(b.sourceId))
     .reduce<Block[]>(insertResource, next.blocks);
   return { ...next, blocks };
+};
+
+/** What the other lessons are written in, the most used first. */
+export const codeLanguages = (p: Project, except: Id): string[] => {
+  const lessons = new Map<string, number>();
+  for (const { id } of plannedSteps(p)) {
+    if (id === except) continue;
+    const used = (p.written[id]?.step.blocks ?? []).flatMap((b) =>
+      b.type === "visual" && b.visual.type === "code" && b.visual.language !== "text"
+        ? [b.visual.language]
+        : [],
+    );
+    for (const x of new Set(used)) lessons.set(x, (lessons.get(x) ?? 0) + 1);
+  }
+  return [...lessons].sort((a, b) => b[1] - a[1]).map(([x]) => x);
 };
 
 /** The words of a step, for a model that has to change it. */

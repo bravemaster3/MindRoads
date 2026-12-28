@@ -46,7 +46,14 @@ import {
   type Asked,
   type Verdict,
 } from "./check.prompt.ts";
-import { draftReady, hasSureSubject, keepDraft, stepAsText, withResourcesOf } from "./improve.ts";
+import {
+  codeLanguages,
+  draftReady,
+  hasSureSubject,
+  keepDraft,
+  stepAsText,
+  withResourcesOf,
+} from "./improve.ts";
 import {
   SCOPE_VERSION,
   STAGES_VERSION,
@@ -603,6 +610,8 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
       care: p.scope!.care,
       language: p.request.language,
       passages,
+      rules: p.rules,
+      ...(coding ? { languages: codeLanguages(p, id) } : {}),
       ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
     }),
     stepDraftJsonSchema(p.scope!.subject, aboutOf(p)),

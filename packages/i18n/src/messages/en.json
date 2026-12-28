@@ -333,5 +333,20 @@
   "short.go": "Make them short",
   "short.working": "{count, plural, one {# lesson here is} other {# lessons here are}} being written again. You can go on learning meanwhile.",
   "again.offer": "Some pictures here belong to another subject, because an earlier version of the app misread the topic. Your computer can write {count, plural, one {this lesson} other {these # lessons}} again, with pictures that fit. You can go back to the old version of each.",
-  "again.go": "Write them again"
+  "again.go": "Write them again",
+  "all.title": "Change all steps",
+  "all.which": "What to change",
+  "all.one": "Only this step",
+  "all.every": "All steps",
+  "all.introPlan": "Say what every lesson should be like. All of them are then written that way.",
+  "all.introSome": "{count, plural, one {The lesson that is ready is} other {The # lessons that are ready are}} written again, and the others follow your wish from the start. You can go back to the old version of each.",
+  "all.intro": "{count, plural, one {The lesson is} other {All # lessons are}} written again. You can go back to the old version of each.",
+  "all.time": "That takes about {minutes, plural, one {# minute} other {# minutes}}.",
+  "all.own": "What should be different in every step?",
+  "all.ownExample": "Use examples from cooking",
+  "all.goPlan": "Use it for all steps",
+  "all.go": "{count, plural, one {Rewrite the lesson} other {Rewrite all # lessons}}",
+  "all.stop": "Leave the others as they are",
+  "all.failed": "{count, plural, one {# lesson could not be changed. It is} other {# lessons could not be changed. They are}} as before.",
+  "all.rules": "Every new version follows this"
 }

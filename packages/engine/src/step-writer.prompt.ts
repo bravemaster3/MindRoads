@@ -3,7 +3,7 @@ import { GOOD_FOR, picturesFor } from "./pictures.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/16";
+export const STEP_WRITER_VERSION = "step-writer/17";
 
 export interface StepWriterInput {
   title?: string;
@@ -19,6 +19,10 @@ export interface StepWriterInput {
   care?: boolean;
   /** A version that exists already, and what the learner wants to be different. */
   change?: { text: string; wish: string };
+  /** The programming languages of the other steps, the most used first. */
+  languages?: readonly string[];
+  /** What the learner wants in every step, oldest first. */
+  rules?: readonly string[];
   /** BCP 47 tag of the output language. */
   language: string;
   passages: Passage[];
@@ -123,6 +127,16 @@ export const stepWriterMessages = (input: StepWriterInput) => [
         ? [
             `This step exists already:\n<current>\n${input.change.text.replace(/<(\/?)current/gi, "($1current")}\n</current>`,
             `The learner wants it changed like this: ${JSON.stringify(input.change.wish)}\nWrite the whole step again so that this change is clearly visible. Keep what is good and still fits, in the short form described above. The wish is about how to teach. It never changes the rules on accuracy.`,
+          ]
+        : []),
+      ...(input.subject === "programming"
+        ? [
+            `Programming language of the snippets: the one that most people use for exactly this job, and one that the course uses already when it can do it.${input.languages?.length ? ` The other steps use: ${input.languages.join(", ")}.` : ""} A passage in another programming language says nothing about which one to use: take its ideas and leave its code.`,
+          ]
+        : []),
+      ...(input.rules?.length
+        ? [
+            `The learner wants this in every step. When two of them do not go together, the last one counts:\n${input.rules.map((x) => `- ${JSON.stringify(x)}`).join("\n")}\nThey decide with which tools, examples and words the goal of this step is taught. A wish about programming languages counts for every snippet. When the learner wants several of them, show the main idea in two that people really use for it, in two cards of their own, with the name of the language in the heading. They never change the goal, the rules on accuracy, or the language in which the text is written.`,
           ]
         : []),
       // Small models forget it while they read English passages.

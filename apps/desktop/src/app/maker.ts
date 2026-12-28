@@ -282,9 +282,11 @@ export const removeProject = async (id: Id) => {
 /** The next one after the step that is being written now. */
 export const writeNext = (id: Id, step: Id) => edit(id, (p) => ({ ...p, first: step }));
 
-export const minutesLeft = ({ paces }: MakerState, p: Project): number | null => {
-  if (paces.length === 0) return null;
+export const minutesFor = ({ paces }: MakerState, steps: number): number | null =>
+  paces.length === 0
+    ? null
+    : Math.max(1, Math.round((steps * paces.reduce((a, b) => a + b, 0)) / paces.length / 60_000));
+export const minutesLeft = (maker: MakerState, p: Project): number | null => {
   const left = plannedSteps(p).filter((s) => !isReady(p, s.id) && !p.failed[s.id]).length;
-  const average = paces.reduce((a, b) => a + b, 0) / paces.length;
-  return Math.max(1, Math.round((left * average) / 60_000));
+  return minutesFor(maker, left);
 };

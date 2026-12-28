@@ -333,5 +333,20 @@
   "short.go": "Les raccourcir",
   "short.working": "{count, plural, one {# leçon est} other {# leçons sont}} en cours de réécriture. Vous pouvez continuer à apprendre pendant ce temps.",
   "again.offer": "Certaines images ici appartiennent à un autre sujet, car une version précédente de l'application avait mal compris le thème. Votre ordinateur peut réécrire {count, plural, one {cette leçon} other {ces # leçons}} avec des images adaptées. Vous pourrez revenir à l'ancienne version de chacune.",
-  "again.go": "Les réécrire"
+  "again.go": "Les réécrire",
+  "all.title": "Modifier toutes les étapes",
+  "all.which": "Ce qu'il faut modifier",
+  "all.one": "Seulement cette étape",
+  "all.every": "Toutes les étapes",
+  "all.introPlan": "Dites comment doit être chaque leçon. Elles seront toutes écrites ainsi.",
+  "all.introSome": "{count, plural, one {La leçon déjà prête sera réécrite} other {Les # leçons déjà prêtes seront réécrites}}, et les autres suivront votre demande dès le début. Vous pourrez revenir à l'ancienne version de chacune.",
+  "all.intro": "{count, plural, one {La leçon sera réécrite} other {Les # leçons seront réécrites}}. Vous pourrez revenir à l'ancienne version de chacune.",
+  "all.time": "Cela prend environ {minutes, plural, one {# minute} other {# minutes}}.",
+  "all.own": "Que faut-il changer dans chaque étape ?",
+  "all.ownExample": "Prenez des exemples de cuisine",
+  "all.goPlan": "Appliquer à toutes les étapes",
+  "all.go": "{count, plural, one {Réécrire la leçon} other {Réécrire les # leçons}}",
+  "all.stop": "Laisser les autres comme avant",
+  "all.failed": "{count, plural, one {# leçon n'a pas pu être modifiée. Elle est} other {# leçons n'ont pas pu être modifiées. Elles sont}} comme avant.",
+  "all.rules": "Chaque nouvelle version suit ceci"
 }

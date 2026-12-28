@@ -13,6 +13,12 @@ import {
   rewriteAll,
   worthRewriting,
   wishFor,
+  codeLanguages,
+  wishForAll,
+  dropRule,
+  rewriteFailed,
+  rewritesOf,
+  stopRewriting,
 } from "./improve.ts";
 import type { PictureKind } from "./pictures.ts";
 import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
@@ -203,6 +209,84 @@ describe("improving", () => {
     const done = await finish(wishFor(p, id, "Shorter"), model({ step: { title: "no" } }).services);
     expect(done.wishes[id]!.failed).toBeTruthy();
     expect(done.written[id]).toEqual(p.written[id]);
+  });
+  it("changes every step with one wish, also those that are written later", async () => {
+    const { p } = await ready();
+    const [first, second, ...others] = plannedSteps(p).map((s) => s.id);
+    // The last one is not written yet, and the second one is being changed already.
+    const last = others.at(-1)!;
+    const { [last]: _, ...written } = p.written;
+    const asked = wishForAll(wishFor({ ...p, written }, second!, "Shorter."), " Use a water tank ");
+    expect(asked.rules).toEqual(["Use a water tank"]);
+    expect(asked.wishes[first!]).toEqual({ text: "Use a water tank", auto: true });
+    expect(asked.wishes[second!]).toEqual({ text: "Shorter. Use a water tank" });
+    expect(asked.wishes[last]).toBeUndefined();
+
+    const { services } = model();
+    const told: string[] = [];
+    const listening: Services = {
+      ...services,
+      ask: (request) => {
+        if (JSON.stringify(request.schema).includes("explanation"))
+          told.push(request.messages.at(-1)!.content);
+        return services.ask(request);
+      },
+    };
+    const done = await finish(asked, listening);
+    expect(told).toHaveLength(plannedSteps(p).length);
+    for (const words of told) expect(words).toContain("every step. When two");
+    for (const words of told) expect(words).toContain('- "Use a water tank"');
+    expect(done.earlier[first!]).toEqual([p.written[first!]!.step]);
+    expect(done.written[last]).toBeDefined();
+    // Here the learner still chooses.
+    expect(Object.keys(done.wishes)).toEqual([second]);
+    expect(draftReady(done, second!)).not.toBeNull();
+    // Another wish before the choice: both are in the next version.
+    const more = wishForAll(done, "More examples");
+    expect(more.drafts).toEqual({});
+    expect(more.wishes[second!]!.text).toBe("Shorter. Use a water tank. More examples");
+    expect(dropRule(more, "Use a water tank").rules).toEqual(["More examples"]);
+  });
+  it("knows the programming languages of the other steps", async () => {
+    const { p } = await ready();
+    const [first, second, third] = plannedSteps(p).map((s) => s.id);
+    const code = (language: string) => ({
+      id: `01${language}`,
+      type: "visual" as const,
+      visual: { type: "code" as const, language, source: "x" },
+      caption: "",
+      altText: "",
+    });
+    const withCode = (id: string, ...languages: string[]) => ({
+      ...p.written[id]!,
+      step: { ...p.written[id]!.step, blocks: languages.map(code) },
+    });
+    const written = {
+      [first!]: withCode(first!, "r"),
+      [second!]: withCode(second!, "sql", "python", "text"),
+      [third!]: withCode(third!, "python"),
+    };
+    expect(codeLanguages({ ...p, written }, first!)).toEqual(["python", "sql"]);
+  });
+  it("stops a change of all steps, and tries the failed ones again", async () => {
+    const { p } = await ready();
+    const asked = wishForAll(p, "Simpler");
+    expect(rewritesOf(asked).waiting).toHaveLength(plannedSteps(p).length);
+    expect(stopRewriting(asked)).toMatchObject({ wishes: {}, written: p.written });
+    expect(wishForAll(p, "  ")).toBe(p);
+    // Asked for one step first, and the new version is ready: it stays, for the learner to choose.
+    const id = plannedSteps(p)[0]!.id;
+    const one = await finish(wishFor(p, id, "Simpler"), model().services);
+    expect(wishForAll(one, "Simpler").drafts[id]).toBe(one.drafts[id]);
+
+    const failed = await finish(asked, model({ step: { title: "no" } }).services);
+    expect(failed.written).toEqual(p.written);
+    expect(rewritesOf(failed).failed).toHaveLength(plannedSteps(p).length);
+    expect((await finish(rewriteFailed(failed), model().services)).wishes).toEqual({});
+
+    // Saved by a version that knew no rules.
+    const { rules: _, ...old } = p;
+    expect(readProject(JSON.stringify(old))!.rules).toEqual([]);
   });
   it("plans again with the wish, and can take the old plan back", async () => {
     const { services } = model();

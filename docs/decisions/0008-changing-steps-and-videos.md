@@ -21,3 +21,12 @@ A job works on a copy of the project. What the learner changes meanwhile is join
 ## Links
 
 Every link to the outside opens in the browser of the learner, through one command of the core that accepts public http and https addresses only.
+
+## One wish for all steps
+
+Added on 2026-12-25. The learner can say once what should be different in every step: on the plan, on the map, and in a lesson.
+
+- **It is kept with the roadmap** (`rules`, at most 6), so lessons that are written later follow it too. It is never part of a shared file. Taking it out changes nothing that is written.
+- **New versions take the place of the old ones by themselves.** Choosing twelve times would be a burden. Each old version stays, and the rest can be stopped at any time. A step that the learner was changing already gets both wishes, and there they still choose.
+- **It changes lessons, not the plan.** The steps and their goals stay. Once the lessons are being written, the plan cannot be made again.
+- **Programming language.** A lesson on Leaflet was written in R, because one of its pages was about R. Lessons are now told which languages the other steps use, and that a page never decides it.

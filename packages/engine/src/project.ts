@@ -100,6 +100,8 @@ export interface Project {
    * new version takes the place of the old one by itself, and the old one stays an earlier version.
    */
   wishes: Record<Id, { text: string; failed?: string; auto?: boolean }>;
+  /** What the learner wants in every step, oldest first. Steps that are written later follow it too. */
+  rules: string[];
   /** New versions of steps that wait for the learner to choose. */
   drafts: Record<Id, Written>;
   /** Versions from before, oldest first. */
@@ -133,6 +135,7 @@ export const newProject = (
   first: null,
   written: {},
   wishes: {},
+  rules: [],
   drafts: {},
   earlier: {},
   earlierPlan: null,

@@ -14,10 +14,9 @@ import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
+import { ChangeAll, IDEAS } from "./ChangeAll.tsx";
 import { edit, editNow, run, useMaker } from "./maker.ts";
 import { Working } from "./Working.tsx";
-
-const IDEAS = ["shorter", "simpler", "deeper", "examples", "practice"] as const;
 
 /** The old and the new version, one press apart. Nothing changes until the learner chooses. */
 export const VersionBar = ({
@@ -242,11 +241,20 @@ const Links = ({ project, step }: { project: Project; step: Step }) => {
 export const StepTools = ({ project, step }: { project: Project; step: Step }) => {
   const { t } = useT();
   const earlier = project.earlier[step.id] ?? [];
+  const [all, setAll] = useState(false);
   return (
     <aside id="change" className="mr-tools" tabIndex={-1} aria-label={t("change.title")}>
       <section>
-        <h2>{t("change.title")}</h2>
-        <Change project={project} step={step} />
+        <h2>{t(all ? "all.title" : "change.title")}</h2>
+        <div className="mr-switch" role="group" aria-label={t("all.which")}>
+          <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
+            {t("all.one")}
+          </button>
+          <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
+            {t("all.every")}
+          </button>
+        </div>
+        {all ? <ChangeAll project={project} /> : <Change project={project} step={step} />}
       </section>
       <section>
         <h2>{t("links.title")}</h2>

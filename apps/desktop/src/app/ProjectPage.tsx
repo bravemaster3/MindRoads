@@ -20,6 +20,7 @@ import { askedToWait } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
+import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
@@ -355,6 +356,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
       <Shorten project={project} />
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
+      {planned && <ChangeAllSection key={`all-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}
@@ -380,9 +382,9 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           road={road}
           stepId={open.step}
           topicId={open.topic}
+          next={next}
           onStep={(step) => setOpen({ step })}
           onClose={() => setOpen(null)}
-          next={next}
         >
           {isReady(project, open.step) ? undefined : !approved ? (
             planned && (

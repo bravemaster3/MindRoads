@@ -4,6 +4,7 @@ import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
+import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
@@ -65,6 +66,7 @@ export const RoadmapPage = ({
         {done > 0 && next && <p className="mr-finished">{t("home.progress", { done, total })}</p>}
       </header>
       {project && <Shorten project={project} />}
+      {project && <ChangeAllSection project={project} />}
       <SkillMap
         stages={stages}
         links={roadmap.links}
@@ -86,9 +88,9 @@ export const RoadmapPage = ({
           road={{ id: roadmap.id, links: roadmap.links, steps }}
           stepId={open.step}
           topicId={open.topic}
+          next={next?.step}
           onStep={(step) => setOpen({ step })}
           onClose={() => setOpen(null)}
-          next={next?.step}
         />
       )}
     </main>
