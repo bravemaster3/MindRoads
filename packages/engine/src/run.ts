@@ -86,6 +86,7 @@ import {
   type Trouble,
   type Written,
 } from "./project.ts";
+import { mendCode } from "./python.ts";
 import {
   buildStep,
   describeIssues,
@@ -810,7 +811,7 @@ const review = async (p: Project, step: Step, s: Services): Promise<Step> => {
     blocks: step.blocks.map((b) => {
       const source = mended.get(b.id);
       return source !== undefined && b.type === "visual" && b.visual.type === "code"
-        ? { ...b, visual: { ...b.visual, source } }
+        ? { ...b, visual: { ...b.visual, source: mendCode(b.visual.language, source) } }
         : b;
     }),
   };

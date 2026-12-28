@@ -47,7 +47,6 @@ The rest of Phase 2:
 - Wikipedia allows 10 questions a minute to programs that do not say how to reach their maker, and 200 to others. The app waits when it is asked to. It now names the address of this repository.
 - Snippets in lessons are looked at twice by the model, but never run. One of the 12 in the long lessons did not work. All 7 in the short ones did.
 - Code checks where things lie in a sketch, but not sums that a model writes into a box or a table. One of the rewritten lessons on zonal statistics says that the mean of 10, 15, 20 and 25 is 15. It is 17.5.
-- Some Python snippets have a line break inside a string in single quotes, where the model meant `\n`. Python refuses that.
 - Translated lessons and converted snippets were tried with Gemma 4 12B only: Swedish and Arabic, and three snippets. One of the three, from Python to R, was wrong.
 - The interface itself is in English and French only, also around a lesson in another language.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.

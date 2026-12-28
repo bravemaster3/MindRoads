@@ -14,6 +14,7 @@ import {
 } from "@mindroads/format";
 import { slidIntoEnglish } from "./own-language.ts";
 import { GOOD_FOR, picturesFor, type PictureKind } from "./pictures.ts";
+import { mendCode } from "./python.ts";
 import type { Subject } from "./project.ts";
 import { wordsOf } from "@mindroads/retrieval/passages";
 import { indexPage, matchQuote, type PageIndex } from "@mindroads/retrieval/quote";
@@ -406,7 +407,7 @@ const snippetOf = (s: z.infer<typeof Snippet> | undefined): Block[] => {
   const visual = {
     type: "code" as const,
     language: /^[a-z0-9+#-]{1,20}$/.test(language) ? language : "text",
-    source,
+    source: mendCode(language, source),
   };
   const caption = s.shows.trim();
   return [{ id: newId(), type: "visual", visual, caption, altText: caption || visual.language }];

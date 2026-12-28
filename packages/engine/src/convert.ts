@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { REVIEW_VERSION, reviewDraft, reviewMessages } from "./check.prompt.ts";
 import { languageName } from "./own-language.ts";
+import { mendCode } from "./python.ts";
 import { GaveUp, insist, reading, type Services } from "./run.ts";
 import { jsonSchemaOf, withoutFence } from "./step-draft.ts";
 import { CONVERT_VERSION, convertMessages } from "./translate.prompt.ts";
@@ -78,7 +79,11 @@ export const convertSnippet = async (
         throw error;
       },
     );
-    return { source: mended, note, prompts: [CONVERT_VERSION, REVIEW_VERSION] };
+    return {
+      source: mendCode(job.toKey, mended),
+      note,
+      prompts: [CONVERT_VERSION, REVIEW_VERSION],
+    };
   } catch (error) {
     if (error instanceof GaveUp) return null;
     throw error;

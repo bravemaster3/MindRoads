@@ -1,5 +1,6 @@
 import type { Id, Roadmap, Source, Step } from "@mindroads/format";
 import type { PictureKind } from "./pictures.ts";
+import { mendStep } from "./python.ts";
 
 /**
  * Everything the engine knows about one roadmap that is being made. It is saved whole after every
@@ -161,7 +162,19 @@ export const readProject = (text: string): Project | null => {
     if (saved.version !== 1) return null;
     const base = newProject(saved.id, saved.request, saved.model, saved.created);
     // From before pausing was written down. Nobody knows, so the learner decides.
-    return Object.assign(base, { paused: true }, saved);
+    const project: Project = Object.assign(base, { paused: true }, saved);
+    const mended = (all: Record<Id, Written>) =>
+      Object.fromEntries(
+        Object.entries(all).map(([id, w]) => [id, { ...w, step: mendStep(w.step) }]),
+      );
+    return {
+      ...project,
+      written: mended(project.written),
+      drafts: mended(project.drafts),
+      earlier: Object.fromEntries(
+        Object.entries(project.earlier).map(([id, steps]) => [id, steps.map(mendStep)]),
+      ),
+    };
   } catch {
     return null;
   }
