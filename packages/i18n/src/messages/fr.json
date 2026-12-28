@@ -519,5 +519,10 @@
   "give.failed.scan": "Il n'y a pas de texte dans ce fichier. C'est peut-être une numérisation, et l'application ne sait pas lire les images de texte.",
   "give.asked": "{count, plural, one {# question d'examen y a été trouvée} other {# questions d'examen y ont été trouvées}}",
   "give.exam": "Ce que les examens demandent",
-  "give.times": "{count, plural, one {# question} other {# questions}}"
+  "give.times": "{count, plural, one {# question} other {# questions}}",
+  "all.rulesPlan": "Chaque leçon suivra ceci",
+  "all.rulesHow": "Tiré de ce que vous avez écrit. Modifiez-le avant que les leçons soient écrites, ou retirez-le.",
+  "all.ruleChangeOne": "Modifier : {rule}",
+  "all.ruleWords": "Ce que chaque leçon doit suivre",
+  "all.ruleSave": "Enregistrer"
 }

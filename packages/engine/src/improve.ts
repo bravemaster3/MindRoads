@@ -32,10 +32,10 @@ export const wishFor = (p: Project, id: Id, text: string): Project => ({
   drafts: without(p.drafts, id),
   wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, LONGEST_WISH) } },
 });
-const MAX_RULES = 6;
+const MAX_RULES = 12;
 /** All rules go into every lesson, and the model has to read the sources too. */
 const RULES_ROOM = 4000;
-const withRule = (rules: readonly string[], rule: string): string[] => {
+export const withRule = (rules: readonly string[], rule: string): string[] => {
   let room = RULES_ROOM;
   return [...rules.filter((x) => x !== rule), rule]
     .slice(-MAX_RULES)
@@ -72,6 +72,12 @@ export const dropRule = (p: Project, rule: string): Project => ({
   ...p,
   rules: p.rules.filter((x) => x !== rule),
 });
+/** The same for its new words. It keeps its place, because the last one counts most. */
+export const changeRule = (p: Project, rule: string, text: string): Project => {
+  const next = text.trim().slice(0, LONGEST_WISH);
+  if (!next) return dropRule(p, rule);
+  return { ...p, rules: [...new Set(p.rules.map((x) => (x === rule ? next : x)))] };
+};
 const autoWishes = (p: Project, failed: boolean) =>
   Object.keys(p.wishes).filter((id) => p.wishes[id]!.auto && !!p.wishes[id]!.failed === failed);
 export const rewritesOf = (p: Project) => ({

@@ -57,6 +57,7 @@ import {
   replace,
   stepAsText,
   withResourcesOf,
+  withRule,
 } from "./improve.ts";
 import {
   DIGEST_VERSION,
@@ -105,6 +106,7 @@ import {
   type Trouble,
   type Written,
 } from "./project.ts";
+import { heardIn, LISTEN_VERSION, ListenDraft, listenMessages, unheard } from "./listen.ts";
 import { checkedExample, EXAMPLE_VERSION } from "./example.ts";
 import {
   areasOf,
@@ -914,6 +916,35 @@ const settleSubject = async (p: Project, s: Services): Promise<Project> => {
   return used({ ...p, scope: { ...p.scope!, subject } }, SCOPE_VERSION);
 };
 
+/** Takes the wishes for every lesson out of what the learner said about the course. */
+const listen = async (p: Project, s: Services): Promise<Project> => {
+  const texts = unheard(p);
+  let { rules } = p;
+  for (const text of texts) {
+    let strict = true;
+    try {
+      const { everyLesson } = await insist(
+        s,
+        listenMessages(text),
+        jsonSchemaOf(ListenDraft),
+        800,
+        reading(ListenDraft, (x) => {
+          const wrong = strict ? x.everyLesson.filter((y) => wordsInText(y, text) === null) : [];
+          strict = false;
+          return wrong.map((y) => `these words are not in the text: ${y.slice(0, 80)}`);
+        }),
+      );
+      rules = heardIn(text, everyLesson).reduce(withRule, rules);
+    } catch (error) {
+      // The learner can still say it on the plan.
+      if (!(error instanceof GaveUp)) throw error;
+    }
+  }
+  return texts.length
+    ? used({ ...p, rules, heard: [...(p.heard ?? []), ...texts] }, LISTEN_VERSION)
+    : p;
+};
+
 /** The longest title that was allowed. One of this length was cut in the middle of a word. */
 const CUT = 69;
 /**
@@ -1433,8 +1464,9 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         return { ...p, pages, searched };
       }
       case "stages": {
-        const { stages } = await planStages(p, s);
-        return used({ ...p, stages }, STAGES_VERSION);
+        const ready = await listen(p, s);
+        const { stages } = await planStages(ready, s);
+        return used({ ...ready, stages }, STAGES_VERSION);
       }
       case "steps":
         return await planSteps(p, job.stage, s);

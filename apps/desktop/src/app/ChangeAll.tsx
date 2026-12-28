@@ -1,5 +1,7 @@
 import {
+  changeRule,
   checkExamples,
+  LONGEST_WISH,
   dropRule,
   examplesOf,
   giveMaterials,
@@ -13,6 +15,7 @@ import {
   type Project,
 } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
+import { useState } from "react";
 import { useT } from "../i18n.tsx";
 import { AskForm, GivenList, useAsk } from "./Ask.tsx";
 import { edit, editNow, minutesFor, run, useMaker } from "./maker.ts";
@@ -64,12 +67,86 @@ const CheckExamples = ({ project }: { project: Project }) => {
   );
 };
 
+const Rule = ({ project, rule }: { project: Project; rule: string }) => {
+  const { t } = useT();
+  const [text, setText] = useState<string | null>(null);
+  if (text === null)
+    return (
+      <li>
+        <span>{rule}</span>
+        <button
+          type="button"
+          className="mr-link"
+          aria-label={t("all.ruleChangeOne", { rule })}
+          onClick={() => setText(rule)}
+        >
+          {t("change.open")}
+        </button>
+        <button
+          type="button"
+          className="mr-link"
+          aria-label={t("links.removeOne", { title: rule })}
+          onClick={() => void edit(project.id, (p) => dropRule(p, rule))}
+        >
+          {t("links.remove")}
+        </button>
+      </li>
+    );
+  return (
+    <li>
+      <form
+        className="mr-askform"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setText(null);
+          void edit(project.id, (p) => changeRule(p, rule, text));
+        }}
+      >
+        <label className="mr-field">
+          {t("all.ruleWords")}
+          <textarea
+            autoFocus
+            rows={2}
+            maxLength={LONGEST_WISH}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <div className="mr-sheet-actions">
+          <Button type="submit" disabled={!text.trim()}>
+            {t("all.ruleSave")}
+          </Button>
+          <Button onClick={() => setText(null)}>{t("change.cancel")}</Button>
+        </div>
+      </form>
+    </li>
+  );
+};
+/** What every lesson has to follow, from the first words of the learner or said later. */
+export const Rules = ({ project }: { project: Project }) => {
+  const { t } = useT();
+  const { rules, approved } = project;
+  if (rules.length === 0) return null;
+  const title = `rules-${project.id}`;
+  return (
+    <section className="mr-rules" aria-labelledby={title}>
+      <h3 id={title}>{t(approved ? "all.rules" : "all.rulesPlan")}</h3>
+      {!approved && <p className="mr-note">{t("all.rulesHow")}</p>}
+      <ul className="mr-list">
+        {rules.map((rule) => (
+          <Rule key={rule} project={project} rule={rule} />
+        ))}
+      </ul>
+    </section>
+  );
+};
+
 /** One wish for every step, whether it is written already or not. */
 export const ChangeAll = ({ project }: { project: Project }) => {
   const { t } = useT();
   const maker = useMaker();
   const ask = useAsk();
-  const { id, rules } = project;
+  const { id } = project;
   const written = plannedSteps(project).filter((s) => project.written[s.id]).length;
   const open = plannedSteps(project).some((s) => !isReady(project, s.id));
   const minutes = minutesFor(maker, written);
@@ -129,26 +206,8 @@ export const ChangeAll = ({ project }: { project: Project }) => {
           </Button>
         </Notice>
       )}
-      {rules.length > 0 && (
-        <>
-          <h3>{t("all.rules")}</h3>
-          <ul className="mr-list">
-            {rules.map((rule) => (
-              <li key={rule}>
-                {rule}{" "}
-                <button
-                  type="button"
-                  className="mr-link"
-                  aria-label={t("links.removeOne", { title: rule })}
-                  onClick={() => void edit(id, (p) => dropRule(p, rule))}
-                >
-                  {t("links.remove")}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {/* On a plan they stand open above this. */}
+      {project.approved && <Rules project={project} />}
       <CheckExamples project={project} />
       <GivenList project={project} />
     </>

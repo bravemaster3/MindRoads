@@ -25,7 +25,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { Speaking, useT } from "../i18n.tsx";
 import { AddSteps } from "./AddSteps.tsx";
 import { AskForm, useAsk } from "./Ask.tsx";
-import { ChangeAllSection } from "./ChangeAll.tsx";
+import { ChangeAllSection, Rules } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
@@ -389,6 +389,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
       )}
       <Shorten project={project} />
       {!running && <WrittenBy project={project} />}
+      {planned && !approved && <Rules project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {planned && <ChangeAllSection key={`all-${id}`} project={project} />}
       {approved && <AddSteps key={`add-${id}`} project={project} />}

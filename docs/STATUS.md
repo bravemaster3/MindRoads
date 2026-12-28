@@ -21,6 +21,7 @@ Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks withou
 - Worked examples are solved a second time before anybody sees them, and lessons from before can be checked on request ([record](decisions/0016-checked-examples-and-the-words-around-a-lesson.md)).
 - Requests can hold links and long texts ([record](decisions/0015-links-and-course-plans.md)). The app reads a link as soon as it is typed or pasted, shows what it read, and does not start before every page was read or left out. The model takes the points out of a curriculum, with the words of the page as proof.
 - Files can be uploaded, and the files behind a link are offered: PDF, Word, PowerPoint and plain text. Old exams are read question by question, with their official answers, and what they ask most gets the most lessons ([record](decisions/0017-files-and-old-exams.md)).
+- What the learner says at the start about the lessons themselves ("give the French word in brackets") is found by the model, copied word for word, and shown with the plan as wishes for every lesson. They can be changed or taken out before anything is written.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next
@@ -71,6 +72,7 @@ The rest of Phase 2:
 - Pages that need a login and scans without text cannot be read. Of a link that page is read and the files that it links to, not the other pages of the site ([record](decisions/0017-files-and-old-exams.md)).
 - A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
+- When a written roadmap is planned again, wishes about the lessons in that request only shape the plan. For the lessons there is "Change all steps".
 - A link in a wish that was made before links could be read is still only an address. It has to be given again.
 - pnpm keeps linked folders in its store. On Windows, CI does not cache them, because they come back unreadable.
 - pnpm warns that `enableGlobalVirtualStore` gets a new name in pnpm 13.

@@ -43,6 +43,10 @@ const core = async (
     if (keys.includes("fits"))
       return { fits: "yes", code: 'print("from R")', note: "R needs no import here." };
     if (keys.includes("risk")) return scope;
+    if (keys.includes("everyLesson"))
+      return {
+        everyLesson: asked.includes("cartoons") ? ["use cartoons", "start with a joke"] : [],
+      };
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
     if (keys.some((x) => /^q\d+$/.test(x)))
       return Object.fromEntries(
@@ -876,4 +880,32 @@ test("old exams behind a link and from the computer shape the plan", async ({ pa
   await page.getByText("What the exams ask for").click();
   await expect(page.getByText(/^Circuits, Dividers: how a q\d divider works/)).toBeVisible();
   await check(page, "exam-points");
+});
+
+test("what the learner said about the lessons stands with the plan", async ({ page }) => {
+  await core(page);
+  await page.goto("/?lang=en#/new");
+  await page.getByLabel("Topic", { exact: true }).fill("Sensors");
+  await page
+    .getByLabel(/^What do you want to do with it/)
+    .fill("I need this for work. In each lesson use cartoons and start with a joke.");
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  const rules = page.getByRole("region", { name: "Every lesson will follow this" });
+  await expect(rules.getByRole("listitem")).toHaveCount(2);
+  await rules.getByRole("button", { name: "Take out start with a joke" }).click();
+  await expect(rules.getByRole("listitem")).toHaveCount(1);
+  await rules.getByRole("button", { name: "Change: use cartoons" }).click();
+  const box = rules.getByLabel("What every lesson should follow");
+  await expect(box).toBeFocused();
+  await box.fill("use drawings of cats");
+  await check(page, "plan-rules");
+  await rules.getByRole("button", { name: "Save" }).click();
+  await expect(rules.getByText("use drawings of cats")).toBeVisible();
+  // Still there after the app was closed, and once the lessons are written.
+  await page.reload();
+  await expect(rules.getByText("use drawings of cats")).toBeVisible();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await page.getByText("Change all steps").click();
+  await expect(page.getByText("Every new version follows this")).toBeVisible();
+  await expect(page.getByText("use drawings of cats")).toBeVisible();
 });

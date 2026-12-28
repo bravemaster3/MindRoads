@@ -519,5 +519,10 @@
   "give.failed.scan": "There is no text in this file. It may be a scan, and the app cannot read pictures of text.",
   "give.asked": "{count, plural, one {# exam question was found in it} other {# exam questions were found in it}}",
   "give.exam": "What the exams ask for",
-  "give.times": "{count, plural, one {# question} other {# questions}}"
+  "give.times": "{count, plural, one {# question} other {# questions}}",
+  "all.rulesPlan": "Every lesson will follow this",
+  "all.rulesHow": "Taken from what you wrote. Change it before the lessons are written, or take it out.",
+  "all.ruleChangeOne": "Change: {rule}",
+  "all.ruleWords": "What every lesson should follow",
+  "all.ruleSave": "Save"
 }

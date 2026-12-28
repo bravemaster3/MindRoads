@@ -484,6 +484,20 @@ button.mr-go {
 .mr-given strong {
   overflow-wrap: anywhere;
 }
+.mr-rules .mr-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--mr-space-3);
+}
+.mr-rules .mr-list li > span {
+  min-width: 0;
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+.mr-rules .mr-list form {
+  width: 100%;
+}
 .mr-exam {
   margin-block-start: var(--mr-space-4);
 }

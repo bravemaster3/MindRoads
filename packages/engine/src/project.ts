@@ -132,6 +132,8 @@ export interface Project {
   wishes: Record<Id, { text: string; failed?: string; auto?: boolean }>;
   /** What the learner wants in every step, oldest first. Steps that are written later follow it too. */
   rules: string[];
+  /** What the learner said about the course that was searched for such wishes already. */
+  heard?: string[];
   /** New versions of steps that wait for the learner to choose. */
   drafts: Record<Id, Written>;
   /** Versions from before, oldest first. */
