@@ -25,6 +25,7 @@ import {
   minutesFor,
   pause,
   readIn,
+  showTermsIn,
   resume,
   run,
   useMaker,
@@ -58,7 +59,7 @@ const useRows = () => {
     const names = new Map(projects.map((p) => [p.id, named(p)]));
     const stepTitle = (p: Project | undefined, id: Id | undefined) =>
       (p && plannedSteps(p).find((s) => s.id === id)?.title) ?? "";
-    const { wishes, texts } = waitingPieces(asides, projects, contents);
+    const { wishes, texts, terms } = waitingPieces(asides, projects, contents);
     const rows: Row[] = [];
     const taskRow = (group: Task[], current: boolean): Row => {
       const { roadmap, kind, auto } = group[0]!;
@@ -149,6 +150,16 @@ const useRows = () => {
         movable: false,
       });
     }
+    if (terms)
+      rows.push({
+        key: "terms",
+        roadmap: terms.roadmap,
+        title: t("queue.terms", { language: languageIn(locale)(terms.language) }),
+        steps: terms.parts.map((x) => x.title),
+        lessons: 0,
+        act: { label: t("queue.leave"), run: () => void showTermsIn(terms.roadmap, null) },
+        movable: false,
+      });
     let group: Task[] = [];
     const close = () => {
       if (group.length) rows.push(taskRow(group, false));

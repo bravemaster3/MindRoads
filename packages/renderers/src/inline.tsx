@@ -1,4 +1,4 @@
-import type { Claim } from "@mindroads/format";
+import { placeOf, type Claim } from "@mindroads/format";
 import { Fragment, createContext, use, useEffect, useState, type ReactNode } from "react";
 import type { Say } from "./labels.ts";
 
@@ -13,7 +13,9 @@ export type Span =
   | { kind: "strong"; children: Span[] }
   | { kind: "em"; children: Span[] }
   | { kind: "link"; href: string; children: Span[] }
-  | { kind: "claim"; id: string };
+  | { kind: "claim"; id: string }
+  /** A word in another language, after the term it belongs to. */
+  | { kind: "gloss"; text: string };
 export type Paragraph =
   { kind: "paragraph"; children: Span[] } | { kind: "list"; ordered: boolean; items: Span[][] };
 
@@ -60,6 +62,47 @@ export const parseInline = (text: string): Paragraph[] => {
   }
   return result;
 };
+
+/** The words that a reader knows from another language. They are shown and never saved. */
+export interface KnownWords {
+  words: readonly (readonly [term: string, word: string])[];
+  lang: string;
+  dir: "ltr" | "rtl";
+}
+export const Words = createContext<KnownWords | null>(null);
+
+/** Puts each word in brackets after the first place of its term. Code and formulas stay alone. */
+export const withWords = (all: readonly Span[], text: string, words: KnownWords["words"]) => {
+  // A text that has the word already does not need it twice.
+  let left = words.filter(([term, word]) => placeOf(text, term) >= 0 && placeOf(text, word) < 0);
+  const inside = (spans: readonly Span[]): Span[] =>
+    spans.flatMap((s): Span[] => {
+      if (s.kind === "strong" || s.kind === "em" || s.kind === "link")
+        return [{ ...s, children: inside(s.children) }];
+      if (s.kind !== "text") return [s];
+      const parts: Span[] = [];
+      let rest = s.text;
+      for (;;) {
+        // The first in the text, and of two that begin there the longer one.
+        const [next] = left
+          .map((x) => ({ x, at: placeOf(rest, x[0]) }))
+          .filter(({ at }) => at >= 0)
+          .sort((a, b) => a.at - b.at || b.x[0].length - a.x[0].length);
+        if (!next) break;
+        const end = next.at + next.x[0].length;
+        parts.push({ kind: "text", text: rest.slice(0, end) }, { kind: "gloss", text: next.x[1] });
+        rest = rest.slice(end);
+        left = left.filter((x) => x !== next.x);
+      }
+      return rest ? [...parts, { kind: "text", text: rest }] : parts;
+    });
+  return inside(all);
+};
+
+const glossesIn = (spans: readonly Span[]): string[] =>
+  spans.flatMap((s) =>
+    s.kind === "gloss" ? [s.text] : "children" in s ? glossesIn(s.children) : [],
+  );
 
 /** Which claims the text around may refer to, and what happens when a mark is chosen. */
 export const Claims = createContext<{
@@ -117,11 +160,25 @@ const Maths = ({ tex, wide }: { tex: string; wide: boolean }) => {
   return <span dangerouslySetInnerHTML={{ __html: html }} />;
 };
 
+const Gloss = ({ text }: { text: string }) => {
+  const words = use(Words);
+  return (
+    <span className="mr-gloss">
+      {" ("}
+      <bdi lang={words?.lang} dir={words?.dir}>
+        {text}
+      </bdi>
+      )
+    </span>
+  );
+};
+
 const show = (spans: readonly Span[]): ReactNode =>
   spans.map((s, i) => {
     if (s.kind === "text") return <Fragment key={i}>{s.text}</Fragment>;
     if (s.kind === "code") return <code key={i}>{s.text}</code>;
     if (s.kind === "maths") return <Maths key={i} tex={s.tex} wide={s.wide} />;
+    if (s.kind === "gloss") return <Gloss key={i} text={s.text} />;
     if (s.kind === "claim") return <ClaimMark key={i} id={s.id} />;
     if (s.kind === "strong") return <strong key={i}>{show(s.children)}</strong>;
     if (s.kind === "em") return <em key={i}>{show(s.children)}</em>;
@@ -133,14 +190,34 @@ const show = (spans: readonly Span[]): ReactNode =>
   });
 
 /** Words inside a line, such as a table cell. Lists and paragraphs run together. */
-export const InlineText = ({ text }: { text: string }) => <>{show(parseSpans(text))}</>;
+export const InlineText = ({ text }: { text: string }) => {
+  const known = use(Words);
+  const spans = parseSpans(text);
+  return <>{show(known ? withWords(spans, text, known.words) : spans)}</>;
+};
 
-export const RichText = ({ text }: { text: string }) => (
-  <div className="mr-prose">
-    {parseInline(text).map((p, i) => {
-      if (p.kind === "paragraph") return <p key={i}>{show(p.children)}</p>;
-      const items = p.items.map((spans, j) => <li key={j}>{show(spans)}</li>);
-      return p.ordered ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>;
-    })}
-  </div>
-);
+export const RichText = ({ text }: { text: string }) => {
+  const known = use(Words);
+  // A term gets its word once in the whole text, not once in every line.
+  const said = new Set<string>();
+  const add = (spans: Span[]) => {
+    if (!known) return spans;
+    const next = withWords(
+      spans,
+      text,
+      known.words.filter(([term]) => !said.has(term)),
+    );
+    for (const word of glossesIn(next))
+      for (const [term, x] of known.words) if (x === word) said.add(term);
+    return next;
+  };
+  return (
+    <div className="mr-prose">
+      {parseInline(text).map((p, i) => {
+        if (p.kind === "paragraph") return <p key={i}>{show(add(p.children))}</p>;
+        const items = p.items.map((spans, j) => <li key={j}>{show(add(spans))}</li>);
+        return p.ordered ? <ol key={i}>{items}</ol> : <ul key={i}>{items}</ul>;
+      })}
+    </div>
+  );
+};

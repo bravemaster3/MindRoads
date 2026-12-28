@@ -40,6 +40,11 @@ const core = async (
   const answer = (schema: { properties: object }, asked: string): unknown => {
     const keys = Object.keys(schema.properties);
     if (keys.includes("results")) return solution;
+    if (keys.includes("terms")) {
+      const lesson = asked.slice(asked.lastIndexOf("<lesson>") + 8);
+      const found = [...new Set(lesson.match(/\b[a-z]{7,}\b/g))].slice(0, 5);
+      return { terms: found.map((term) => ({ term, word: `mot ${term.toUpperCase()}` })) };
+    }
     if (keys.includes("fits"))
       return { fits: "yes", code: 'print("from R")', note: "R needs no import here." };
     if (keys.includes("risk")) return scope;
@@ -908,4 +913,36 @@ test("what the learner said about the lessons stands with the plan", async ({ pa
   await page.getByText("Change all steps").click();
   await expect(page.getByText("Every new version follows this")).toBeVisible();
   await expect(page.getByText("use drawings of cats")).toBeVisible();
+});
+
+test("the terms of a lesson are shown in a language the learner knows", async ({ page }) => {
+  const fake = await core(page);
+  await page.goto("/?lang=en#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).click();
+  fake.settings.hold = /^terms$/;
+  await page.getByLabel("Show terms also in").selectOption("fr");
+  await expect(page.getByText(/^In each lesson, the important terms/)).toBeVisible();
+  await check(page, "terms-map");
+  await page.getByRole("link", { name: /^Start: / }).click();
+  await expect(page.getByText(/^Finding the words in French/)).toBeVisible();
+  const words = page.locator("article .mr-gloss");
+  await expect(words).toHaveCount(0);
+  fake.letGo();
+  await expect(words.first()).toHaveText(/^ \(mot [A-Z]+\)$/);
+  await expect(words.first().locator("bdi")).toHaveAttribute("lang", "fr");
+  await expect(page.getByText(/^The words in brackets come from/)).toBeVisible();
+  await check(page, "terms-lesson");
+  // Kept after the app was closed, and gone with one choice.
+  await page.reload();
+  await expect(words.first()).toBeVisible();
+  await page.getByRole("button", { name: "Start the test" }).click();
+  await expect(page.getByRole("heading", { name: /^Question 1/ })).toBeVisible();
+  await expect(words).toHaveCount(0);
+  await page
+    .getByRole("button", { name: /lesson/i })
+    .first()
+    .click();
+  await expect(words.first()).toBeVisible();
+  await page.getByLabel("Show terms also in").selectOption("");
+  await expect(words).toHaveCount(0);
 });

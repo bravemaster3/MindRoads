@@ -21,6 +21,8 @@ import { useMemo, useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
 import {
   chooseCode,
+  chooseTerms,
+  retryTerms,
   choose,
   dropCode,
   isFirst,
@@ -47,7 +49,7 @@ interface MakerState {
   /** The file of the model that works now, once it is ready. */
   model: string | null;
   /** A translation or a snippet that is being made, for the roadmap in "running". */
-  aside: { kind: "texts" | "code"; done: number; total: number } | null;
+  aside: { kind: "texts" | "terms" | "code"; done: number; total: number } | null;
   /** The roadmap that the learner put before the others. */
   ahead: Id | null;
   /** What stopped the work, in the words of the computer. */
@@ -304,8 +306,23 @@ export const readIn = async (roadmap: Id, language: string | null) => {
   choose(roadmap, language);
   change({ problem: null });
   // The part that is being translated is no longer wanted.
-  if (state.running === roadmap && state.aside?.kind === "texts") await interrupt();
+  await leaveTexts(roadmap);
   void work();
+};
+const leaveTexts = async (roadmap: Id) => {
+  const kind = state.aside?.kind;
+  if (state.running === roadmap && (kind === "texts" || kind === "terms")) await interrupt();
+};
+/** Shows the terms of the lessons in one more language, or with null only as they are. */
+export const showTermsIn = async (roadmap: Id, language: string | null) => {
+  chooseTerms(roadmap, language);
+  change({ problem: null });
+  if (state.aside?.kind === "terms") await leaveTexts(roadmap);
+  void work();
+};
+export const findTermsAgain = async (...lesson: Parameters<typeof retryTerms>) => {
+  await retryTerms(...lesson);
+  resume();
 };
 export const translateAgain = async (roadmap: Id) => {
   await retryKept(roadmap);

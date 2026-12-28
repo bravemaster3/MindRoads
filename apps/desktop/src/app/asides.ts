@@ -1,5 +1,10 @@
 import {
   contentInto,
+  findTerms,
+  hasTerms,
+  knownTerms,
+  newTerms,
+  type Terms,
   convertSnippet,
   missingIn,
   newTranslation,
@@ -21,6 +26,7 @@ import {
 import type { Content, Id, Step } from "@mindroads/format";
 import {
   createTranslator,
+  directionOf,
   hasCatalogue,
   lessonTexts,
   translatorWith,
@@ -57,6 +63,10 @@ interface Asides {
   layers: Record<string, Translation>;
   /** The language that a roadmap is read in, where it is not its own. */
   reading: Record<Id, string>;
+  /** The language that somebody wants the terms of a roadmap in as well. */
+  termsIn: Record<Id, string>;
+  /** By roadmap, language of the lessons and language of the terms. */
+  terms: Record<string, Terms>;
   code: Record<Id, CodeBook>;
   wishes: CodeWish[];
   /** Wishes that the model did not manage, by snippet and language. */
@@ -75,10 +85,12 @@ const wordsIn = (language: string): Translation => {
     : { ...newTranslation(WORDS, language), prompt: WORDS_VERSION };
 };
 const CODE = "snippets";
+const TERMS = "terms";
 const READING = "mindroads.reading";
-const readChoice = (): Record<Id, string> => {
+const TERMS_IN = "mindroads.terms";
+const readChoice = (key: string): Record<Id, string> => {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(READING) ?? "{}");
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
     if (typeof value === "object" && value !== null)
       return Object.fromEntries(
         Object.entries(value).filter((x): x is [string, string] => typeof x[1] === "string"),
@@ -88,7 +100,15 @@ const readChoice = (): Record<Id, string> => {
   }
   return {};
 };
-let state: Asides = { layers: {}, reading: readChoice(), code: {}, wishes: [], failed: [] };
+let state: Asides = {
+  layers: {},
+  reading: readChoice(READING),
+  termsIn: readChoice(TERMS_IN),
+  terms: {},
+  code: {},
+  wishes: [],
+  failed: [],
+};
 const listeners = new Set<() => void>();
 const change = (next: Partial<Asides>) => {
   state = { ...state, ...next };
@@ -104,6 +124,7 @@ export const useAsides = () =>
   );
 
 const keyOf = (roadmap: Id, language: string) => `${roadmap} ${language}`;
+const termsKey = (roadmap: Id, from: string, to: string) => `${roadmap} ${from} ${to}`;
 export const snippetKey = ({ language, source }: Snippet) => `${language}\n${source}`;
 const madeKey = (snippet: Snippet, to: string) => `${to}\n${snippetKey(snippet)}`;
 
@@ -117,16 +138,23 @@ export const loadAsides = async () => {
         return [];
       }
     });
-  const [layers, code] = await Promise.all([read<Translation>(LAYER), read<CodeBook>(CODE)]);
+  const [layers, code, terms] = await Promise.all([
+    read<Translation>(LAYER),
+    read<CodeBook>(CODE),
+    read<Terms>(TERMS),
+  ]);
   change({
+    terms: Object.fromEntries(terms.map((x) => [termsKey(x.roadmap, x.from, x.to), x])),
     layers: Object.fromEntries(layers.map((t) => [keyOf(t.roadmap, t.language), t])),
     code: Object.fromEntries(code.map((c) => [c.roadmap, c])),
   });
 };
 export const removeAsides = async (roadmap: Id) => {
   const mine = Object.values(state.layers).filter((t) => t.roadmap === roadmap);
+  const terms = Object.entries(state.terms).filter(([, x]) => x.roadmap === roadmap);
   const { [roadmap]: _, ...code } = state.code;
   change({
+    terms: Object.fromEntries(Object.entries(state.terms).filter(([, x]) => x.roadmap !== roadmap)),
     layers: Object.fromEntries(
       Object.entries(state.layers).filter(([, t]) => t.roadmap !== roadmap),
     ),
@@ -134,8 +162,10 @@ export const removeAsides = async (roadmap: Id) => {
     wishes: state.wishes.filter((w) => w.roadmap !== roadmap),
   });
   choose(roadmap, null);
+  chooseTerms(roadmap, null);
   await Promise.all([
     ...mine.map((t) => documents.remove(LAYER, keyOf(t.roadmap, t.language))),
+    ...terms.map(([key]) => documents.remove(TERMS, key)),
     documents.remove(CODE, roadmap),
   ]);
 };
@@ -151,16 +181,32 @@ const keepBook = async (book: CodeBook) => {
   await documents.put(CODE, book.roadmap, JSON.stringify(book));
 };
 
-/** Null is the language of the roadmap itself. */
-export const choose = (roadmap: Id, language: string | null) => {
-  const { [roadmap]: _, ...others } = state.reading;
-  const reading = language ? { ...others, [roadmap]: language } : others;
-  change({ reading });
+const chosen = (key: string, before: Record<Id, string>, roadmap: Id, language: string | null) => {
+  const { [roadmap]: _, ...others } = before;
+  const now = language ? { ...others, [roadmap]: language } : others;
   try {
-    localStorage.setItem(READING, JSON.stringify(reading));
+    localStorage.setItem(key, JSON.stringify(now));
   } catch {
     // It then lasts until the window closes.
   }
+  return now;
+};
+/** Null is the language of the roadmap itself. */
+export const choose = (roadmap: Id, language: string | null) =>
+  change({ reading: chosen(READING, state.reading, roadmap, language) });
+/** Null shows no other words. */
+export const chooseTerms = (roadmap: Id, language: string | null) =>
+  change({ termsIn: chosen(TERMS_IN, state.termsIn, roadmap, language) });
+const keepTerms = async (x: Terms) => {
+  const key = termsKey(x.roadmap, x.from, x.to);
+  change({ terms: { ...state.terms, [key]: x } });
+  await documents.put(TERMS, key, JSON.stringify(x));
+};
+export const retryTerms = async (roadmap: Id, from: string, step: Id) => {
+  const made = state.terms[termsKey(roadmap, from, state.termsIn[roadmap] ?? "")];
+  if (!made) return;
+  const { [step]: _, ...steps } = made.steps;
+  await keepTerms({ ...made, steps });
 };
 /** What the model could not translate is tried once more. */
 export const retryKept = async (roadmap: Id) => {
@@ -183,7 +229,7 @@ export const lookAt = (next: Focus) => {
 /** For a program that works through everything that is asked for, one piece at a time. */
 export interface Piece {
   roadmap: Id;
-  kind: "texts" | "code";
+  kind: "texts" | "terms" | "code";
   /** Texts that are there already, of all that belong to this part. */
   done: number;
   total: number;
@@ -331,6 +377,51 @@ const textPiece = (...[focus, project, ready]: Parameters<typeof textsLeft>): Pi
     },
   };
 };
+const baseOf = (language: string) => new Intl.Locale(language).language;
+/** The open lessons that have no words in the other language yet, as they are read. */
+const termsLeft = (
+  { content, steps }: Focus,
+  project: Project | undefined,
+  ready: Content | undefined,
+) => {
+  const now = ready ?? content;
+  const roadmap = project?.id ?? now?.roadmap.id;
+  const to = roadmap && state.termsIn[roadmap];
+  if (!now || !roadmap || !to) return null;
+  const from = state.reading[roadmap] ?? project?.request.language ?? now.roadmap.language;
+  if (baseOf(from) === baseOf(to)) return null;
+  const layer = layerOf(state, roadmap);
+  const made = state.terms[termsKey(roadmap, from, to)];
+  const left = steps.flatMap((id) => {
+    const step = now.steps[id];
+    const read = step && (state.reading[roadmap] ? layer && stepInto(step, layer) : step);
+    return read && !hasTerms(made, read) ? [read] : [];
+  });
+  return left.length > 0 ? { roadmap, from, to, left, title: now.roadmap.title } : null;
+};
+const termsPiece = (...[focus, project, ready]: Parameters<typeof termsLeft>): Piece | null => {
+  const found = termsLeft(focus, project, ready);
+  if (!found) return null;
+  const { roadmap, from, to, title } = found;
+  const step = found.left[0]!;
+  const latest = () => state.terms[termsKey(roadmap, from, to)] ?? newTerms(roadmap, from, to);
+  return {
+    roadmap,
+    kind: "terms",
+    done: 0,
+    total: 1,
+    model: project?.model,
+    run: async (services, model) => {
+      const known = knownTerms(latest(), step.id);
+      const about = `${title}, ${step.title}`;
+      const result = await findTerms({ step, from, to, about, known }, services);
+      return () => {
+        const now = latest();
+        return keepTerms({ ...now, steps: { ...now.steps, [step.id]: { ...result, model } } });
+      };
+    },
+  };
+};
 /** What is asked for beside the lessons, in the order in which it is made. */
 export const waitingPieces = (
   { wishes }: Asides,
@@ -339,8 +430,10 @@ export const waitingPieces = (
 ) => {
   const project = projects.find((p) => p.id === focus?.project?.id);
   const texts = focus && textsLeft(focus, project, project && contents[project.id]);
+  const terms = focus && termsLeft(focus, project, project && contents[project.id]);
   return {
     wishes,
+    terms: terms && { roadmap: terms.roadmap, language: terms.to, parts: terms.left },
     texts: texts?.left.length
       ? {
           roadmap: texts.roadmap,
@@ -365,7 +458,8 @@ export const nextPiece = (
   if (wish) return codePiece(wish, projectOf(wish.roadmap));
   if (!focus) return null;
   const project = projectOf(focus.project?.id);
-  return textPiece(focus, project, project && contents[project.id]);
+  const page = [focus, project, project && contents[project.id]] as const;
+  return textPiece(...page) ?? termsPiece(...page);
 };
 
 const layerOf = ({ layers, reading }: Pick<Asides, "layers" | "reading">, roadmap: Id) =>
@@ -415,6 +509,26 @@ export const useWords = (roadmap: Id, own: string): Translator => {
       ? createTranslator(language)
       : translatorWith(language, texts ?? {}, app);
   }, [app, language, texts]);
+};
+/** The words in the other language for one lesson, as it is read now. */
+export const useTerms = (roadmap: Id, own: string, step: Step | null | undefined) => {
+  const { reading, termsIn, terms } = useAsides();
+  const from = reading[roadmap] ?? own;
+  const wanted = termsIn[roadmap];
+  // Somebody who reads in that language already has the words.
+  const to = wanted && baseOf(wanted) !== baseOf(from) ? wanted : null;
+  const book = to ? terms[termsKey(roadmap, from, to)] : undefined;
+  return useMemo(() => {
+    const made = step ? book?.steps[step.id] : undefined;
+    return {
+      from,
+      to,
+      made,
+      ready: step ? hasTerms(book, step) : false,
+      words:
+        to && made?.terms.length ? { words: made.terms, lang: to, dir: directionOf(to) } : null,
+    };
+  }, [from, to, book, step]);
 };
 /** The same for a list of projects, and for the title of any roadmap. */
 export const useProjectNames = () => {

@@ -524,5 +524,13 @@
   "all.rulesHow": "Taken from what you wrote. Change it before the lessons are written, or take it out.",
   "all.ruleChangeOne": "Change: {rule}",
   "all.ruleWords": "What every lesson should follow",
-  "all.ruleSave": "Save"
+  "all.ruleSave": "Save",
+  "terms.title": "Show terms also in",
+  "terms.none": "No other language",
+  "terms.later": "In each lesson, the important terms get their word in that language, in brackets. Your next lesson comes first, the others when you open them.",
+  "terms.working": "Finding the words in {language}. You can read on meanwhile.",
+  "terms.note": "The words in brackets come from {model}, an AI model that runs on this computer. No person checked them, so they can be wrong. The questions do not show them.",
+  "terms.empty": "This lesson has no terms that need another word.",
+  "terms.failed": "No good words in {language} came out for this lesson.",
+  "queue.terms": "Find the terms in {language}"
 }

@@ -524,5 +524,13 @@
   "all.rulesHow": "Tiré de ce que vous avez écrit. Modifiez-le avant que les leçons soient écrites, ou retirez-le.",
   "all.ruleChangeOne": "Modifier : {rule}",
   "all.ruleWords": "Ce que chaque leçon doit suivre",
-  "all.ruleSave": "Enregistrer"
+  "all.ruleSave": "Enregistrer",
+  "terms.title": "Montrer aussi les termes en",
+  "terms.none": "Aucune autre langue",
+  "terms.later": "Dans chaque leçon, les termes importants reçoivent leur mot dans cette langue, entre parenthèses. Votre prochaine leçon passe d'abord, les autres quand vous les ouvrez.",
+  "terms.working": "Recherche des mots en {language}. Vous pouvez continuer à lire.",
+  "terms.note": "Les mots entre parenthèses viennent de {model}, un modèle d'IA qui tourne sur cet ordinateur. Personne ne les a vérifiés, donc des erreurs sont possibles. Les questions ne les montrent pas.",
+  "terms.empty": "Cette leçon n'a aucun terme qui demande un autre mot.",
+  "terms.failed": "Aucun bon mot en {language} n'a été trouvé pour cette leçon.",
+  "queue.terms": "Trouver les termes en {language}"
 }

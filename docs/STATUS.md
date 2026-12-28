@@ -22,6 +22,7 @@ Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks withou
 - Requests can hold links and long texts ([record](decisions/0015-links-and-course-plans.md)). The app reads a link as soon as it is typed or pasted, shows what it read, and does not start before every page was read or left out. The model takes the points out of a curriculum, with the words of the page as proof.
 - Files can be uploaded, and the files behind a link are offered: PDF, Word, PowerPoint and plain text. Old exams are read question by question, with their official answers, and what they ask most gets the most lessons ([record](decisions/0017-files-and-old-exams.md)).
 - What the learner says at the start about the lessons themselves ("give the French word in brackets") is found by the model, copied word for word, and shown with the plan as wishes for every lesson. They can be changed or taken out before anything is written.
+- "Show terms also in": the important terms of each lesson get their word in a language the learner knows, in brackets. It can be changed or turned off at any time ([record](decisions/0018-terms-in-a-language-the-learner-knows.md)).
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next

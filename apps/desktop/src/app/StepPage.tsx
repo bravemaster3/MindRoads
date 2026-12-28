@@ -12,7 +12,7 @@ import { ChooseHelp, RULES } from "./HelpStyle.tsx";
 import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useSnippets } from "./Reading.tsx";
-import { useReading, useWords } from "./asides.ts";
+import { useReading, useTerms, useWords } from "./asides.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 
 /** `?all` shows the lesson and the questions together, for the screen tests. */
@@ -160,9 +160,10 @@ export const StepPage = ({
   );
   const spoken = (translated && read.language) || own;
   const snippet = useSnippets(id, `${original.roadmap.title}, ${step.title}`, spoken);
+  const terms = useTerms(id, own, read.language ? translated : step).words;
   const look = useMemo(
-    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken) }),
-    [dark, locale, t, onVisual, snippet, spoken],
+    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken), words: terms }),
+    [dark, locale, t, onVisual, snippet, spoken, terms],
   );
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {

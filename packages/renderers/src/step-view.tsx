@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { VisualView } from "./index.tsx";
-import { Claims, RichText, InlineText } from "./inline.tsx";
+import { Claims, InlineText, RichText, Words, type KnownWords } from "./inline.tsx";
 import type { Say } from "./labels.ts";
 
 export interface StepLook {
@@ -32,6 +32,8 @@ export interface StepLook {
   onVisual?: (id: Id, error: string | null) => void;
   /** The language of the lesson, where it is not that of the interface. */
   language?: { lang: string; dir: "ltr" | "rtl" } | undefined;
+  /** Shown after the terms of a lesson, and never in its questions. */
+  words?: KnownWords | null | undefined;
   /** Another version of a snippet, and what stands above and below it. */
   snippet?:
     | ((
@@ -840,15 +842,17 @@ export const StepView = ({
             {step.goal}. {say("step.minutes", { count: step.minutes })}
           </p>
         </header>
-        {cardsOf(step.blocks.filter((b) => !isQuestion(b))).map((card) => (
-          <div key={card[0]!.id} className="mr-lesson" data-shows={card.length > 1 || undefined}>
-            {card.map((b) => (
-              <Section key={b.id} block={b}>
-                <BlockView block={b} sources={sources} look={look} />
-              </Section>
-            ))}
-          </div>
-        ))}
+        <Words value={look.words ?? null}>
+          {cardsOf(step.blocks.filter((b) => !isQuestion(b))).map((card) => (
+            <div key={card[0]!.id} className="mr-lesson" data-shows={card.length > 1 || undefined}>
+              {card.map((b) => (
+                <Section key={b.id} block={b}>
+                  <BlockView block={b} sources={sources} look={look} />
+                </Section>
+              ))}
+            </div>
+          ))}
+        </Words>
         {whole &&
           questions.map((b) => (
             <Section key={b.id} block={b}>

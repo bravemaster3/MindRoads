@@ -840,3 +840,7 @@ figure[data-visual="code"] :is(pre, .mr-codehead) {
 .mr-from {
   margin-block-start: 0;
 }
+.mr-gloss {
+  color: var(--mr-ink-soft);
+  font-weight: 400;
+}

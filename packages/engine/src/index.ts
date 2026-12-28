@@ -7,4 +7,5 @@ export * from "./step-draft.ts";
 export * from "./step-writer.prompt.ts";
 export * from "./translate.ts";
 export * from "./convert.ts";
+export * from "./terms.ts";
 export * from "./line.ts";

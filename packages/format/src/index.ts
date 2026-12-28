@@ -1,6 +1,7 @@
 export * from "./primitives.ts";
 export * from "./canonical.ts";
 export * from "./notes.ts";
+export * from "./words.ts";
 export * from "./expression.ts";
 export * from "./drawing.ts";
 export * from "./visual.ts";
