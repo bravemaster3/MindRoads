@@ -37,11 +37,42 @@ const readText = (root: Node): string => {
     .replaceAll(KEPT, " ");
 };
 
+/** A file that a page links to. */
+export interface LinkedFile {
+  href: string;
+  text: string;
+  /** The short line above it, such as the date of an exam. */
+  under?: string;
+}
+const FILE = /^[^?#]+\.(pdf|docx|pptx)([?#]|$)/i;
+const filesIn = (root: Element): LinkedFile[] => {
+  const found = new Map<string, LinkedFile>();
+  let under = "";
+  const visit = (node: Element) => {
+    const href = node.nodeName.toUpperCase() === "A" ? node.getAttribute("href") : null;
+    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (href && FILE.test(href)) {
+      if (!found.has(href)) found.set(href, { href, text, ...(under ? { under } : {}) });
+    } else if (
+      BLOCKS.has(node.nodeName.toUpperCase()) &&
+      text &&
+      text.length <= 80 &&
+      ![...node.querySelectorAll("a")].some((a) => FILE.test(a.getAttribute("href") ?? ""))
+    )
+      under = text;
+    else for (const child of node.children) visit(child);
+  };
+  visit(root);
+  return [...found.values()];
+};
+
 export interface ExtractedPage {
   title: string;
   /** Plain text, one block per line. */
   text: string;
   lang?: string;
+  /** Files that the text links to, in its order. */
+  files: LinkedFile[];
 }
 
 export const extractPage = (html: string): ExtractedPage => {
@@ -49,16 +80,23 @@ export const extractPage = (html: string): ExtractedPage => {
   const lang = document.documentElement?.getAttribute("lang") ?? undefined;
   for (const node of document.querySelectorAll(NOISE)) node.remove();
   const fallback = document.body ? readText(document.body) : "";
+  const everyFile = document.body ? filesIn(document.body) : [];
   const pageTitle = document.title;
   const article = new Readability(document).parse();
   let text = "";
+  let files: LinkedFile[] = [];
   if (article?.content) {
     const inner = parseHTML(`<html><body>${article.content}</body></html>`).document;
     text = readText(inner.body);
+    // What stays of the page has other addresses: they were completed with that of this app.
+    const name = (href: string) => href.split(/[?#]/)[0]!.split("/").at(-1);
+    const kept = new Set(filesIn(inner.body).map((x) => name(x.href)));
+    files = everyFile.filter((x) => kept.has(name(x.href)));
   }
   return {
     title: article?.title || pageTitle,
     text: text.length > 200 ? text : fallback,
+    files: files.length ? files : everyFile,
     ...(lang ? { lang } : {}),
   };
 };

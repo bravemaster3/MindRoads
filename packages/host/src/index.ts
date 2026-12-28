@@ -12,6 +12,8 @@ export interface FetchedPage {
 
 export interface PageFetcher {
   fetchPage(url: string, signal?: AbortSignal): Promise<FetchedPage>;
+  /** The bytes of a file, such as a PDF. */
+  fetchFile?(url: string, signal?: AbortSignal): Promise<Uint8Array>;
 }
 
 export interface ModelStartOptions {

@@ -26,6 +26,7 @@ import {
   type Connector,
   type Found,
   wordsOf,
+  rank,
 } from "@mindroads/retrieval";
 import { z } from "zod";
 import {
@@ -67,6 +68,8 @@ import {
   wordsInText,
   partsOf,
   pointsOf,
+  type Material,
+  type Reading,
 } from "./materials.ts";
 import {
   ADD_VERSION,
@@ -81,6 +84,7 @@ import {
   type StepsDraft,
   FitDraft,
   fitMessages,
+  MOST_IN_STAGE,
   NAME_VERSION,
   NameDraft,
   nameMessages,
@@ -102,6 +106,24 @@ import {
   type Written,
 } from "./project.ts";
 import { checkedExample, EXAMPLE_VERSION } from "./example.ts";
+import {
+  areasOf,
+  askedIn,
+  EXAM_VERSION,
+  examDraft,
+  examKey,
+  examMessages,
+  examParts,
+  GROUP_VERSION,
+  groupDraft,
+  grouped,
+  groupMessages,
+  isGathered,
+  pointOf,
+  sharesOf,
+  timesAsked,
+  type ExamPoints,
+} from "./exam.ts";
 import { mendCode } from "./python.ts";
 import {
   buildStep,
@@ -146,7 +168,8 @@ export interface Services {
 
 /** One piece of work. Which one comes next follows from the project alone. */
 export type Job =
-  | { kind: "digest"; material: Id }
+  | { kind: "digest"; material: Id; part: number; parts: number }
+  | { kind: "gather" }
   | { kind: "replan"; stage: number | null; total: number }
   | { kind: "scope" }
   | { kind: "search"; query: string; done: number; total: number }
@@ -162,7 +185,11 @@ export const nextJob = (p: Project): Job | null => {
   if (p.trouble) return null;
   // Everything else depends on what the learner gave.
   const unread = p.materials.find((m) => !m.kind);
-  if (unread) return { kind: "digest", material: unread.id };
+  if (unread) {
+    const { at = 0, parts = partsOf(unread.text).length } = unread.read ?? {};
+    return { kind: "digest", material: unread.id, part: at, parts };
+  }
+  if (!isGathered(p)) return { kind: "gather" };
   if (!p.scope) return { kind: "scope" };
   if (!p.stages) {
     const open = p.scope.queries.filter((q) => !p.searched.includes(q));
@@ -579,6 +606,19 @@ const missingPoints = (all: readonly string[], wanted: readonly string[]) => {
       : [];
   };
 };
+/** Asked for twice as well. After that the stage has more lessons than the others. */
+const tooFull = () => {
+  let patience = 2;
+  return (stages: readonly { title: string; covers?: number[] }[]) => {
+    const full = stages.filter((x) => new Set(x.covers).size > MOST_IN_STAGE);
+    return full.length && (patience -= 1) >= 0
+      ? full.map(
+          (x) =>
+            `the stage "${x.title}" covers ${new Set(x.covers).size} points and may have at most ${MOST_IN_STAGE}. Divide it into stages with a title of their own, or move points`,
+        )
+      : [];
+  };
+};
 const pick = (all: readonly string[], numbers: readonly number[] = []) => [
   ...new Set(numbers.flatMap((n) => all[n - 1] ?? [])),
 ];
@@ -587,6 +627,7 @@ const planStages = async (p: Project, s: Services, old: PlannedStep[] = []) => {
   const points = pointsOf(p);
   const Draft = stagesDraft({ points: points.length > 0, outcomes: old.length > 0 });
   const missing = missingPoints(points, points);
+  const full = tooFull();
   const { stages, outcomes = [] } = await insist(
     s,
     stagesMessages(p, old),
@@ -595,6 +636,7 @@ const planStages = async (p: Project, s: Services, old: PlannedStep[] = []) => {
     reading(Draft, (x) => [
       ...planInEnglish(p, [...(x.outcomes ?? []), ...x.stages.flatMap((y) => [y.title, y.goal])]),
       ...missing(x.stages),
+      ...full(x.stages),
     ]),
   );
   // A point that nobody took goes where its neighbours in the course plan went.
@@ -632,12 +674,25 @@ const planSteps = async (
     s,
     stepsMessages(p, at, free),
     jsonSchemaOf(Draft),
-    3500,
+    // About 450 for each step.
+    wanted.length > 6 ? 5000 : 3500,
     reading(Draft, ({ steps }) => [...stepProblems(p, before, steps), ...missing(steps)]),
   );
+  const taught = draft.steps.map((x) =>
+    pick(points, x.covers).filter((point) => !timesAsked(p, point) || wanted.includes(point)),
+  );
+  // A lesson gets the questions of its points, so a point of the exam needs the lesson that fits.
+  for (const point of wanted.filter((x) => timesAsked(p, x) && !taught.flat().includes(x))) {
+    const all = draft.steps.map((x, i) => ({
+      sourceId: String(i),
+      title: x.title,
+      text: [x.goal, ...x.topics.flatMap((t) => [t.label, t.detail])].join(" "),
+    }));
+    taught[Number(rank(point, all, 1)[0]?.sourceId ?? 0)]!.push(point);
+  }
   const steps = reused(placed(before, draft.steps), draft.steps, free).map((x, i) => {
     const { covers: _, ...rest } = x;
-    const covers = pick(points, draft.steps[i]!.covers);
+    const covers = taught[i]!;
     return covers.length ? { ...rest, covers } : rest;
   });
   return used(
@@ -685,41 +740,130 @@ const planOther = async (p: Project, at: number | null, s: Services): Promise<Pr
   return used({ ...p, revision: { ...revision, stages } }, STEPS_VERSION);
 };
 
-/** Reads a page or a text of the learner, and finds out whether it is the plan of a course. */
+/** A long text that is no plan so far will not become one. */
+const ENOUGH_NO = 4;
+const withMaterial = (p: Project, id: Id, change: (m: Material) => Material): Project => ({
+  ...p,
+  materials: p.materials.map((m) => (m.id === id ? change(m) : m)),
+});
+
+/** Reads one part of what the learner gave: a course plan, the paper of an exam, or neither. */
 const digest = async (p: Project, id: Id, s: Services): Promise<Project> => {
-  const { title, text } = p.materials.find((m) => m.id === id)!;
-  const answers = [];
-  for (const part of partsOf(text)) {
-    let strict = true;
-    try {
-      answers.push(
-        await insist(
-          s,
-          digestMessages(title, part, p.request.language),
-          jsonSchemaOf(DigestDraft),
-          3000,
-          reading(DigestDraft, (x) => {
-            const wrong = strict
-              ? [...x.points, ...x.alsoNamed].filter((y) => wordsInText(y.quote, part) === null)
-              : [];
-            strict = false;
-            return [
-              ...wrong.map((y) => `this quote is not in the text: ${y.quote.slice(0, 80)}`),
-              ...planInEnglish(
-                p,
-                [...x.points, ...x.alsoNamed].map((y) => y.point),
-                p.scope?.subject ?? "knowledge",
-              ),
-            ];
-          }),
+  const material = p.materials.find((m) => m.id === id)!;
+  const parts = partsOf(material.text);
+  const read: Reading = material.read ?? {
+    at: 0,
+    parts: parts.length,
+    exam: false,
+    answers: [],
+    asked: [],
+  };
+  if (read.exam) return examine(p, material, read, s);
+  const part = parts[read.at] ?? "";
+  let strict = true;
+  const answers = [...read.answers];
+  try {
+    answers.push(
+      await insist(
+        s,
+        digestMessages(material.title, part, p.request.language),
+        jsonSchemaOf(DigestDraft),
+        3000,
+        reading(DigestDraft, (x) => {
+          const wrong = strict
+            ? [...x.points, ...x.alsoNamed].filter((y) => wordsInText(y.quote, part) === null)
+            : [];
+          strict = false;
+          return [
+            ...wrong.map((y) => `this quote is not in the text: ${y.quote.slice(0, 80)}`),
+            ...planInEnglish(
+              p,
+              [...x.points, ...x.alsoNamed].map((y) => y.point),
+              p.scope?.subject ?? "knowledge",
+            ),
+          ];
+        }),
+      ),
+    );
+  } catch (error) {
+    // One part that nobody understands must not cost the others.
+    if (!(error instanceof GaveUp)) throw error;
+  }
+  const at = read.at + 1;
+  if (answers.length > 0 && answers.every((x) => x.isPlan === "exam")) {
+    const exam = { ...read, at: 0, parts: examParts(material.text).length, exam: true };
+    return used(
+      withMaterial(p, id, (m) => ({ ...m, read: exam })),
+      DIGEST_VERSION,
+    );
+  }
+  const hopeless = answers.length >= ENOUGH_NO && answers.every((x) => x.isPlan !== "yes");
+  if (at < parts.length && !hopeless)
+    return withMaterial(p, id, (m) => ({ ...m, read: { ...read, at, answers } }));
+  return used(digested(p, id, answers), DIGEST_VERSION);
+};
+/** What some questions of an old exam are about. */
+const examine = async (
+  p: Project,
+  material: Material,
+  read: Reading,
+  s: Services,
+): Promise<Project> => {
+  const part = examParts(material.text)[read.at] ?? [];
+  const areas = areasOf(p);
+  const Draft = examDraft(part);
+  const asked = [...read.asked];
+  try {
+    const answer = await insist(
+      s,
+      examMessages(material, part, areas.slice(0, 40), p.request.language),
+      jsonSchemaOf(Draft),
+      2500,
+      reading(Draft, (x) =>
+        planInEnglish(
+          p,
+          Object.values(x).map((y) => y.tests),
+          p.scope?.subject ?? "knowledge",
         ),
+      ),
+    );
+    asked.push(...askedIn(answer, areas));
+  } catch (error) {
+    if (!(error instanceof GaveUp)) throw error;
+  }
+  const at = read.at + 1;
+  return used(
+    withMaterial(p, material.id, ({ read: _, ...m }) =>
+      at < read.parts ? { ...m, read: { ...read, at, asked } } : { ...m, kind: "exam", asked },
+    ),
+    EXAM_VERSION,
+  );
+};
+/** Turns the questions of all old exams into points that lessons can teach. */
+const gather = async (p: Project, s: Services): Promise<Project> => {
+  const points: ExamPoints["points"] = [];
+  for (const share of sharesOf(p)) {
+    const area = share.areas.join(", ");
+    if (share.points < 2) {
+      points.push(pointOf(area, share.entries));
+      continue;
+    }
+    const Draft = groupDraft(share.points);
+    try {
+      const { lessons } = await insist(
+        s,
+        groupMessages(area, share.entries, share.points, p.request.language),
+        jsonSchemaOf(Draft),
+        2000,
+        reading(Draft),
       );
+      points.push(...grouped(area, share.entries, lessons));
     } catch (error) {
-      // One part that nobody understands must not cost the others.
       if (!(error instanceof GaveUp)) throw error;
+      points.push(pointOf(area, share.entries));
     }
   }
-  return used(digested(p, id, answers), DIGEST_VERSION);
+  return used({ ...p, exam: { of: examKey(p), points } }, GROUP_VERSION);
 };
 
 /** Proposes the steps that the learner misses. They wait beside the plan for a yes. */
@@ -1241,6 +1385,8 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
 const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
   try {
     switch (job.kind) {
+      case "gather":
+        return await gather(p, s);
       case "digest":
         return await digest(p, job.material, s);
       case "replan":

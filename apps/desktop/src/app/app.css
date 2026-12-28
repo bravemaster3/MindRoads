@@ -484,6 +484,45 @@ button.mr-go {
 .mr-given strong {
   overflow-wrap: anywhere;
 }
+.mr-exam {
+  margin-block-start: var(--mr-space-4);
+}
+.mr-exam li {
+  margin-block-start: var(--mr-space-3);
+  overflow-wrap: anywhere;
+}
+.mr-exam small {
+  display: block;
+  color: var(--mr-ink-soft);
+}
+.mr-offers {
+  min-width: 0;
+  margin: 0;
+  padding: var(--mr-space-3) var(--mr-space-4);
+  border: 1px solid var(--mr-rule);
+  border-radius: 14px;
+}
+.mr-offers > div {
+  overflow: auto;
+  /* Ends in the middle of a line, so that it is clear that more follows. */
+  max-height: 300px;
+  margin-block-start: var(--mr-space-2);
+}
+.mr-offers label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  padding-block: var(--mr-space-2);
+  gap: var(--mr-space-3);
+}
+.mr-offers span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mr-offers small {
+  display: block;
+  color: var(--mr-ink-soft);
+}
 .mr-chips {
   display: flex;
   flex-wrap: wrap;

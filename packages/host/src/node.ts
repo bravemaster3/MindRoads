@@ -2,7 +2,7 @@ import { lookup as dnsLookup } from "node:dns";
 import http from "node:http";
 import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import { NetworkGuardError, type FetchedPage, type PageFetcher } from "./index.ts";
+import { NetworkGuardError, type PageFetcher } from "./index.ts";
 
 const blocked = new BlockList();
 for (const [net, bits] of [
@@ -53,20 +53,25 @@ const guardedLookup: LookupFunction = (hostname, options, callback) => {
 
 export interface GuardOptions {
   maxBytes?: number;
+  maxFileBytes?: number;
   timeoutMs?: number;
   maxRedirects?: number;
   userAgent?: string;
 }
 
+const FILE =
+  /^application\/(pdf|octet-stream|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|presentationml\.presentation))\b/i;
 const READABLE = /^(text\/html|text\/plain|application\/xhtml\+xml|application\/json)\b/i;
 
 export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
   const maxBytes = options.maxBytes ?? 8_000_000;
+  const maxFileBytes = options.maxFileBytes ?? 40_000_000;
   const timeoutMs = options.timeoutMs ?? 20_000;
   const userAgent =
     options.userAgent ?? "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
 
-  const once = (url: URL, signal: AbortSignal): Promise<FetchedPage | URL> =>
+  type Answer = { url: string; contentType: string; bytes: Buffer };
+  const once = (url: URL, signal: AbortSignal, file: boolean): Promise<Answer | URL> =>
     new Promise((resolve, reject) => {
       if (url.protocol !== "https:" && url.protocol !== "http:")
         return reject(new NetworkGuardError("only http and https addresses can be opened"));
@@ -83,7 +88,7 @@ export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
           signal,
           headers: {
             "user-agent": userAgent,
-            accept: "text/html,application/json;q=0.9,text/plain;q=0.8",
+            accept: file ? "*/*" : "text/html,application/json;q=0.9,text/plain;q=0.8",
           },
         },
         (response) => {
@@ -106,44 +111,50 @@ export const nodePageFetcher = (options: GuardOptions = {}): PageFetcher => {
               `the page answered with status ${status}${wait ? `, wait ${wait[0]}` : ""}`,
             );
           const contentType = response.headers["content-type"] ?? "";
-          if (!READABLE.test(contentType)) return refuse(`cannot read ${contentType || "unknown"}`);
+          if (!(file ? FILE : READABLE).test(contentType))
+            return refuse(`cannot read ${contentType || "unknown"}`);
           const chunks: Buffer[] = [];
           let size = 0;
           response.on("data", (chunk: Buffer) => {
             size += chunk.length;
-            if (size > maxBytes) refuse("the page is too large");
+            if (size > (file ? maxFileBytes : maxBytes)) refuse("the page is too large");
             else chunks.push(chunk);
           });
           response.on("error", reject);
           response.on("end", () => {
-            const charset = /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ?? "utf-8";
-            try {
-              resolve({
-                url: url.href,
-                contentType,
-                body: new TextDecoder(charset).decode(Buffer.concat(chunks)),
-                fetchedAt: new Date().toISOString(),
-              });
-            } catch {
-              reject(new NetworkGuardError(`unknown text encoding ${charset}`));
-            }
+            resolve({ url: url.href, contentType, bytes: Buffer.concat(chunks) });
           });
         },
       );
       request.on("error", reject);
     });
 
+  const get = async (address: string, file: boolean, signal?: AbortSignal): Promise<Answer> => {
+    let url = new URL(address);
+    const limits = [
+      AbortSignal.timeout(file ? timeoutMs * 6 : timeoutMs),
+      ...(signal ? [signal] : []),
+    ];
+    const combined = AbortSignal.any(limits);
+    for (let hop = 0; hop <= (options.maxRedirects ?? 5); hop += 1) {
+      const result = await once(url, combined, file);
+      if (!(result instanceof URL)) return result;
+      url = result;
+    }
+    throw new NetworkGuardError("the page redirects too many times");
+  };
   return {
     async fetchPage(address, signal) {
-      let url = new URL(address);
-      const limits = [AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])];
-      const combined = AbortSignal.any(limits);
-      for (let hop = 0; hop <= (options.maxRedirects ?? 5); hop += 1) {
-        const result = await once(url, combined);
-        if (!(result instanceof URL)) return result;
-        url = result;
+      const { url, contentType, bytes } = await get(address, false, signal);
+      const charset = /charset=["']?([\w-]+)/i.exec(contentType)?.[1] ?? "utf-8";
+      let body: string;
+      try {
+        body = new TextDecoder(charset).decode(bytes);
+      } catch {
+        throw new NetworkGuardError(`unknown text encoding ${charset}`);
       }
-      throw new NetworkGuardError("the page redirects too many times");
+      return { url, contentType, body, fetchedAt: new Date().toISOString() };
     },
+    fetchFile: async (address, signal) => new Uint8Array((await get(address, true, signal)).bytes),
   };
 };

@@ -20,6 +20,7 @@ Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks withou
 
 - Worked examples are solved a second time before anybody sees them, and lessons from before can be checked on request ([record](decisions/0016-checked-examples-and-the-words-around-a-lesson.md)).
 - Requests can hold links and long texts ([record](decisions/0015-links-and-course-plans.md)). The app reads a link as soon as it is typed or pasted, shows what it read, and does not start before every page was read or left out. The model takes the points out of a curriculum, with the words of the page as proof.
+- Files can be uploaded, and the files behind a link are offered: PDF, Word, PowerPoint and plain text. Old exams are read question by question, with their official answers, and what they ask most gets the most lessons ([record](decisions/0017-files-and-old-exams.md)).
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next
@@ -67,7 +68,8 @@ The rest of Phase 2:
 - In a graph, the last number under the axis can be cut off ("1,000" in the lesson about flour).
 - Deleting a roadmap leaves what the learner did with it in the database.
   - Worked examples are solved a second time, by the same model. In a trial with Gemma 4 12B on the 11 electronics lessons, the wrong results that were known (resistance of a thermistor, voltage of a converter, a circuit that was not closed) were mended or replaced, and right ones stayed. Two solutions can still share a mistake, and nobody checks whether an example is wise: a new one put 10 ohm across 9 V, which gets hot. A check takes half a minute to a minute and a half for each lesson on a graphics card, and was not tried with smaller models.
-- PDF files cannot be read, and neither can pages that need a login. Their text can be pasted. Of a link only that one page is read, not the pages behind it.
+- Pages that need a login and scans without text cannot be read. Of a link that page is read and the files that it links to, not the other pages of the site ([record](decisions/0017-files-and-old-exams.md)).
+- A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
 - A link in a wish that was made before links could be read is still only an address. It has to be given again.
 - pnpm keeps linked folders in its store. On Windows, CI does not cache them, because they come back unreadable.

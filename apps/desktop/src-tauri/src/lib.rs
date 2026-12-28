@@ -25,6 +25,7 @@ pub fn run() {
             install::model_remove,
             jobs::job_ticks,
             fetch::fetch_page,
+            fetch::fetch_file,
             fetch::open_link,
             store::store_list,
             store::store_put,

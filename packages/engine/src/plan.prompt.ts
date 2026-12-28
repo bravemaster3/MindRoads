@@ -13,8 +13,8 @@ import {
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
 export const SCOPE_VERSION = "scope/11";
 export const NAME_VERSION = "name/1";
-export const STAGES_VERSION = "stages/5";
-export const STEPS_VERSION = "steps/7";
+export const STAGES_VERSION = "stages/6";
+export const STEPS_VERSION = "steps/8";
 export const ADD_VERSION = "add/2";
 
 /**
@@ -91,6 +91,11 @@ type StepsShape = {
   })[];
 };
 const numbers = z.array(z.int().min(1).max(200)).max(24);
+/** More points than this in one stage, and its lessons cannot teach them. */
+export const MOST_IN_STAGE = 7;
+/** A big exam needs more room than a course that nobody gave a plan for. */
+const MOST_STAGES = 9;
+const MOST_STEPS = 9;
 /** With a course plan the model says where each point goes, so that code can see what is missing. */
 export const stagesDraft = (x: { points: boolean; outcomes: boolean }) =>
   z.strictObject({
@@ -98,7 +103,7 @@ export const stagesDraft = (x: { points: boolean; outcomes: boolean }) =>
     stages: z
       .array(StagesDraft.shape.stages.element.extend(x.points ? { covers: numbers } : {}))
       .min(2)
-      .max(7),
+      .max(x.points ? MOST_STAGES : 7),
   }) as unknown as z.ZodType<StagesShape>;
 export const stepsDraft = (x: { points: boolean; existing: boolean }) =>
   z.strictObject({
@@ -110,7 +115,7 @@ export const stepsDraft = (x: { points: boolean; existing: boolean }) =>
         }),
       )
       .min(1)
-      .max(6),
+      .max(x.points ? MOST_STEPS : 6),
   }) as unknown as z.ZodType<StepsShape>;
 
 const STYLE = `Style: plain words, short and concrete. No filler, no praise, no slogans, no long dashes, no HTML.
@@ -207,7 +212,10 @@ const listed = (steps: readonly { title: string; goal: string }[]) =>
 export const stagesMessages = (p: Project, old: readonly PlannedStep[] = []) => {
   const points = pointsOf(p);
   // A stage has room for a handful of new things.
-  const stages = Math.min(7, Math.max(SIZES[p.request.depth].stages, Math.ceil(points.length / 5)));
+  const stages = Math.min(
+    MOST_STAGES,
+    Math.max(SIZES[p.request.depth].stages, Math.ceil(points.length / 5)),
+  );
   return message(
     `You plan the stages of a learning roadmap. A stage is a group of steps that ends with something the learner can do.
 
@@ -215,11 +223,15 @@ export const stagesMessages = (p: Project, old: readonly PlannedStep[] = []) => 
 - Each stage needs only the stages before it.
 - Start with something the learner can do or see on the first day, not with history or definitions.
 - Go deep: the last stages must reach real, demanding skills for this level, not a repetition of the first ones.
-- End with a stage where the learner makes something of their own.
+- ${
+      p.exam?.points.length
+        ? "The learner prepares for an exam. Give the most room to what it asks most. End with a stage that trains the exam itself: mixed questions of its kind, under its time, and how to rule out wrong answers."
+        : "End with a stage where the learner makes something of their own."
+    }
 - Each stage teaches something clearly different. No skill appears in two stages.
 - title: at most 5 words, concrete. goal: what the learner can do after it.${
       points.length
-        ? "\n- The learner has to learn what a course plan asks for. covers: the numbers of the points that the stage teaches. Every point belongs to exactly one stage. Order them as they build on each other, and add what a beginner needs before them."
+        ? `\n- The learner has to learn what a course plan asks for. covers: the numbers of the points that the stage teaches. Every point belongs to exactly one stage, and no stage has more than ${MOST_IN_STAGE}. Order them as they build on each other, and add what a beginner needs before them.`
         : ""
     }${
       old.length
@@ -248,7 +260,7 @@ export const stepsMessages = (p: Project, at: number, old: readonly PlannedStep[
   const stages = p.stages!;
   const points = stages[at]!.covers ?? [];
   // Two points of a course plan in one short lesson leave no room for either.
-  const steps = Math.min(6, Math.max(SIZES[p.request.depth].steps, points.length));
+  const steps = Math.min(MOST_STEPS, Math.max(SIZES[p.request.depth].steps, points.length));
   const before = stages.slice(0, at).flatMap((s) => s.steps ?? []);
   const next = before.length + 1;
   return message(

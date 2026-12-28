@@ -13,11 +13,11 @@ export const askedToWait = (reason: string) => /status (429|503)\b/.test(reason)
 export const patient = (
   fetcher: PageFetcher,
   sleep = (seconds: number) => new Promise<void>((go) => setTimeout(go, seconds * 1000)),
-): PageFetcher => ({
-  async fetchPage(url, signal) {
+): PageFetcher => {
+  const wait = async <T>(get: () => Promise<T>): Promise<T> => {
     for (let tried = 1; ; tried += 1) {
       try {
-        return await fetcher.fetchPage(url, signal);
+        return await get();
       } catch (error) {
         const reason = error instanceof Error ? error.message : String(error);
         const seconds = Number(/wait (\d+)/.exec(reason)?.[1] ?? 5 * tried);
@@ -25,5 +25,14 @@ export const patient = (
         await sleep(seconds);
       }
     }
-  },
-});
+  };
+  return {
+    fetchPage: (url, signal) => wait(() => fetcher.fetchPage(url, signal)),
+    ...(fetcher.fetchFile
+      ? {
+          fetchFile: (url: string, signal?: AbortSignal) =>
+            wait(() => fetcher.fetchFile!(url, signal)),
+        }
+      : {}),
+  };
+};

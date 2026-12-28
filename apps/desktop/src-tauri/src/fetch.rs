@@ -1,9 +1,9 @@
 //! The network guard (SPEC 13): reads public web pages and nothing on this computer or its network.
 use futures_util::StreamExt;
 use reqwest::{
-    Client, StatusCode, Url,
+    Client, Response, StatusCode, Url,
     dns::{Addrs, Name, Resolve, Resolving},
-    header::{ACCEPT, CONTENT_TYPE, LOCATION, RETRY_AFTER},
+    header::{ACCEPT, CONTENT_TYPE, HeaderName, LOCATION, RETRY_AFTER},
     redirect::Policy,
 };
 use serde::Serialize;
@@ -15,6 +15,7 @@ use std::{
 use ts_rs::TS;
 
 const LARGEST: usize = 8_000_000;
+const LARGEST_FILE: usize = 40_000_000;
 const REDIRECTS: usize = 5;
 const AGENT: &str = "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
 
@@ -111,6 +112,19 @@ fn readable(content_type: &str) -> bool {
     .any(|k| kind.eq_ignore_ascii_case(k))
 }
 
+fn is_file(content_type: &str) -> bool {
+    let kind = content_type.split(';').next().unwrap_or_default().trim();
+    const OFFICE: &str = "application/vnd.openxmlformats-officedocument.";
+    [
+        "application/pdf",
+        "application/octet-stream",
+        &format!("{OFFICE}wordprocessingml.document"),
+        &format!("{OFFICE}presentationml.presentation"),
+    ]
+    .iter()
+    .any(|k| kind.eq_ignore_ascii_case(k))
+}
+
 fn decode(bytes: &[u8], content_type: &str) -> Result<String, String> {
     let label = content_type
         .split(';')
@@ -131,30 +145,26 @@ pub struct PageAnswer {
     pub body: String,
 }
 
-#[tauri::command]
-pub async fn fetch_page(url: String) -> Result<PageAnswer, String> {
-    let mut url = Url::parse(&url).map_err(|e| e.to_string())?;
+/// Follows redirects by hand, so that every address on the way is checked.
+async fn get(mut url: Url, accept: &str, wait: Duration) -> Result<(Url, Response), String> {
     for _ in 0..=REDIRECTS {
         check(&url)?;
         let response = client()?
             .get(url.clone())
-            .header(ACCEPT, "text/html,application/json;q=0.9,text/plain;q=0.8")
+            .header(ACCEPT, accept)
+            .timeout(wait)
             .send()
             .await
             // The outer message only repeats the address. The reason is inside.
             .map_err(|e| innermost(&e))?;
-        let header = |name| {
-            let value = response.headers().get(name)?;
-            value.to_str().ok().map(str::to_owned)
-        };
         if response.status().is_redirection()
-            && let Some(next) = header(LOCATION)
+            && let Some(next) = header(&response, LOCATION)
         {
             url = url.join(&next).map_err(|e| e.to_string())?;
             continue;
         }
         if response.status() != StatusCode::OK {
-            let wait = header(RETRY_AFTER)
+            let wait = header(&response, RETRY_AFTER)
                 .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
                 .map_or(String::new(), |v| format!(", wait {v}"));
             return Err(format!(
@@ -162,25 +172,56 @@ pub async fn fetch_page(url: String) -> Result<PageAnswer, String> {
                 response.status().as_u16()
             ));
         }
-        let content_type = header(CONTENT_TYPE).unwrap_or_default();
-        if !readable(&content_type) {
-            return Err(format!("cannot read {content_type}"));
-        }
-        let mut bytes = Vec::new();
-        let mut stream = response.bytes_stream();
-        while let Some(chunk) = stream.next().await {
-            bytes.extend_from_slice(&chunk.map_err(|e| innermost(&e))?);
-            if bytes.len() > LARGEST {
-                return Err("the page is too large".into());
-            }
-        }
-        return Ok(PageAnswer {
-            url: url.into(),
-            body: decode(&bytes, &content_type)?,
-            content_type,
-        });
+        return Ok((url, response));
     }
     Err("the page redirects too many times".into())
+}
+
+fn header(response: &Response, name: HeaderName) -> Option<String> {
+    let value = response.headers().get(name)?;
+    value.to_str().ok().map(str::to_owned)
+}
+
+async fn body(response: Response, largest: usize) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    let mut stream = response.bytes_stream();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.map_err(|e| innermost(&e))?);
+        if bytes.len() > largest {
+            return Err("the page is too large".into());
+        }
+    }
+    Ok(bytes)
+}
+
+#[tauri::command]
+pub async fn fetch_page(url: String) -> Result<PageAnswer, String> {
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let accept = "text/html,application/json;q=0.9,text/plain;q=0.8";
+    let (url, response) = get(url, accept, Duration::from_secs(20)).await?;
+    let content_type = header(&response, CONTENT_TYPE).unwrap_or_default();
+    if !readable(&content_type) {
+        return Err(format!("cannot read {content_type}"));
+    }
+    let bytes = body(response, LARGEST).await?;
+    Ok(PageAnswer {
+        url: url.into(),
+        body: decode(&bytes, &content_type)?,
+        content_type,
+    })
+}
+
+/// The bytes of a PDF, Word or PowerPoint file. The page finds out what is in them.
+#[tauri::command]
+pub async fn fetch_file(url: String) -> Result<tauri::ipc::Response, String> {
+    let url = Url::parse(&url).map_err(|e| e.to_string())?;
+    let (_, response) = get(url, "*/*", Duration::from_secs(120)).await?;
+    let content_type = header(&response, CONTENT_TYPE).unwrap_or_default();
+    if !is_file(&content_type) {
+        return Err(format!("cannot read {content_type}"));
+    }
+    let bytes = body(response, LARGEST_FILE).await?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Opens a page in the browser of the learner. The app itself never leaves its own pages.
@@ -202,6 +243,18 @@ fn innermost(error: &dyn std::error::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_files_that_can_be_read() {
+        assert!(is_file("application/pdf"));
+        assert!(is_file("Application/PDF; qs=0.001"));
+        assert!(is_file(
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ));
+        assert!(!is_file("text/html"));
+        assert!(!is_file("application/x-msdownload"));
+        assert!(!is_file(""));
+    }
 
     #[test]
     fn knows_public_addresses() {

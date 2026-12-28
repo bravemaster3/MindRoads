@@ -1,4 +1,5 @@
 import type { Content, Id, Roadmap, Source, Step } from "@mindroads/format";
+import type { ExamPoints } from "./exam.ts";
 import type { Material } from "./materials.ts";
 import type { PictureKind } from "./pictures.ts";
 import { mendStep } from "./python.ts";
@@ -142,6 +143,8 @@ export interface Project {
   revision: Revision | null;
   /** Pages and texts that the learner gave. They never leave this computer. */
   materials: Material[];
+  /** What the old exams among them ask for. */
+  exam?: ExamPoints;
   /** Lessons from before whose worked example is still to be checked. */
   recheck?: Id[];
   /** Steps that failed, with the reason. They are skipped until somebody tries again. */

@@ -12,6 +12,10 @@ import {
   step,
 } from "../packages/engine/src/samples.ts";
 
+const EXAM = [1, 2, 3]
+  .map((n) => `${n} The divider number ${n} is loaded.\nWhich answer is best?\nIt drops\nIt rises`)
+  .join("\n")
+  .padEnd(400, " and so on");
 /**
  * The create screens need the desktop core. Here Node plays the core: a store that survives a
  * reload, two web pages, and a model that recognises each request by the shape it asks for.
@@ -40,6 +44,19 @@ const core = async (
       return { fits: "yes", code: 'print("from R")', note: "R needs no import here." };
     if (keys.includes("risk")) return scope;
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
+    if (keys.some((x) => /^q\d+$/.test(x)))
+      return Object.fromEntries(
+        keys.map((key) => [key, { tests: `how a ${key} divider works`, area: "Circuits" }]),
+      );
+    if (keys.includes("lessons"))
+      return {
+        lessons: [
+          { title: "Dividers", questions: [1, 2] },
+          { title: "Noise", questions: [3] },
+        ],
+      };
+    if (keys.includes("isPlan") && asked.includes("Which answer is best"))
+      return { isPlan: "exam", points: [], alsoNamed: [] };
     if (keys.includes("isPlan"))
       return asked.includes("Kirchhoff")
         ? {
@@ -140,6 +157,12 @@ const core = async (
           };
         if (url.includes("robots.txt")) throw new Error("the page answered with status 404");
         if (url.includes("/closed")) throw new Error("the page answered with status 403");
+        if (url.includes("/exams"))
+          return {
+            url,
+            contentType: "text/html",
+            body: `<html><head><title>Old exams</title></head><body><main><h1>The exam</h1><p>${"The exam takes one day and has questions with several choices. ".repeat(8)}</p>${Array.from({ length: 14 }, (_, i) => `<p>${2026 - i}-05-21</p><p><a href="/files/paper-${i}.pdf">Part one, with a rather long name and the official answers</a></p>`).join("")}</main></body></html>`,
+          };
         if (url.includes("/course"))
           return {
             url,
@@ -159,6 +182,9 @@ const core = async (
               body: `<html><head><title>Divider</title></head><body><article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article></body></html>`,
             };
       }
+      case "fetch_file":
+        if (args["url"]!.includes("paper-1.")) throw new Error("the page answered with status 404");
+        return [...Buffer.from(EXAM)];
       case "model_chat": {
         const { body } = args as unknown as {
           body: {
@@ -817,4 +843,37 @@ test("a long pasted curriculum becomes something to work from", async ({ page })
   await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
   await page.getByText("Change all steps").click();
   await expect(page.getByText("2 points to learn were found in it")).toBeVisible();
+});
+
+test("old exams behind a link and from the computer shape the plan", async ({ page }) => {
+  await core(page);
+  await page.goto("/?lang=en#/new");
+  await page.getByLabel("Topic", { exact: true }).fill("Sensors");
+  const box = page.getByLabel(/^What do you want to do with it/);
+  await box.fill("Prepare me for https://example.org/exams please");
+  const files = page.getByRole("group", { name: "This page links to 14 files" });
+  await expect(files.getByRole("checkbox", { checked: true })).toHaveCount(6);
+  await expect(files).toContainText("6 are chosen and will be read too.");
+  for (const n of [2, 3, 4, 5]) await files.getByRole("checkbox").nth(n).uncheck();
+  await page.locator("input[type=file]").setInputFiles([
+    { name: "my exam.txt", mimeType: "text/plain", buffer: Buffer.from(EXAM) },
+    { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 broken") },
+  ]);
+  await expect(page.getByText("my exam.txt")).toBeVisible();
+  await expect(page.getByText("The app cannot read this.")).toBeVisible();
+  await check(page, "new-files");
+  await page.getByRole("button", { name: "Go on without this file" }).click();
+
+  // One of the files is gone from the site. Nothing starts until the learner knows.
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await expect(page.getByText("https://example.org/files/paper-1.pdf")).toBeVisible();
+  await page.getByRole("button", { name: "Go on without this page" }).click();
+  await expect(files.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
+  await page.getByText("Change all steps").click();
+  await expect(page.getByText("3 exam questions were found in it").first()).toBeVisible();
+  await page.getByText("What the exams ask for").click();
+  await expect(page.getByText(/^Circuits, Dividers: how a q\d divider works/)).toBeVisible();
+  await check(page, "exam-points");
 });

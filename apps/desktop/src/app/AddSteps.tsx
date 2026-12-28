@@ -13,7 +13,7 @@ import { AskForm, useAsk } from "./Ask.tsx";
 import { NeedsModel } from "./ChangeAll.tsx";
 import { edit, editNow, run, useMaker } from "./maker.ts";
 import { SeeQueue } from "./SeeQueue.tsx";
-import { Working } from "./Working.tsx";
+import { givenWords, Working } from "./Working.tsx";
 
 /** For what a roadmap does not teach yet. The steps that are there stay as they are. */
 export const AddSteps = ({ project }: { project: Project }) => {
@@ -24,7 +24,9 @@ export const AddSteps = ({ project }: { project: Project }) => {
   const ask = useAsk(addition?.wish ?? "");
   const steps = addition?.stage?.steps;
   const planning =
-    running === id && (job?.kind === "extend" || job?.kind === "digest") ? job : null;
+    running === id && (job?.kind === "extend" || job?.kind === "digest" || job?.kind === "gather")
+      ? job
+      : null;
   /** The answer to a question that was taken back must not come after all. */
   const leave = () => void (planning ? editNow : edit)(id, dropAddition);
   return (
@@ -58,15 +60,8 @@ export const AddSteps = ({ project }: { project: Project }) => {
               <strong>{addition.wish}</strong>
             </p>
             <p>
-              {t(
-                planning
-                  ? planning.kind === "digest"
-                    ? "make.digest"
-                    : "add.working"
-                  : paused
-                    ? "make.paused"
-                    : "change.waits",
-              )}{" "}
+              {givenWords(t, planning) ??
+                t(planning ? "add.working" : paused ? "make.paused" : "change.waits")}{" "}
               {!planning && <SeeQueue />}
             </p>
           </>

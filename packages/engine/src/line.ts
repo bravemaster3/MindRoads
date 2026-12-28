@@ -1,4 +1,5 @@
 import type { Id } from "@mindroads/format";
+import { examKey } from "./exam.ts";
 import { draftReady, dropWish, isRevisionReady } from "./improve.ts";
 import { plannedSteps, type Project } from "./project.ts";
 import { nextInLine, nextJob, type Job } from "./run.ts";
@@ -13,7 +14,7 @@ export interface Task {
 }
 
 const taskOf = (p: Project, job: Job): Task => {
-  if (job.kind === "digest") return { roadmap: p.id, kind: "read" };
+  if (job.kind === "digest" || job.kind === "gather") return { roadmap: p.id, kind: "read" };
   if (job.kind === "replan") return { roadmap: p.id, kind: "replan" };
   if (job.kind === "extend") return { roadmap: p.id, kind: "extend" };
   if (!("step" in job)) return { roadmap: p.id, kind: "plan" };
@@ -23,10 +24,14 @@ const taskOf = (p: Project, job: Job): Task => {
   if (job.kind !== "improve" && !p.drafts[step]) return { roadmap: p.id, kind: "write", step };
   return { roadmap: p.id, kind: "improve", step, ...(p.wishes[step]?.auto ? { auto: true } : {}) };
 };
+const withRead = (p: Project): Project => ({ ...p, exam: { of: examKey(p), points: [] } });
 /** The project as it will be, as far as the line behind it is concerned. */
 const after = (p: Project, task: Task): Project => {
   if (task.kind === "read")
-    return { ...p, materials: p.materials.map((m) => ({ ...m, kind: m.kind ?? "reading" })) };
+    return withRead({
+      ...p,
+      materials: p.materials.map((m) => ({ ...m, kind: m.kind ?? "reading" })),
+    });
   // The new plan waits for the learner, and what depends on it with it.
   if (task.kind === "replan")
     return { ...p, revision: { ...p.revision!, outcomes: [], stages: [] } };

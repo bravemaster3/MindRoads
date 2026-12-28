@@ -3,71 +3,143 @@ import {
   UnreadableError,
   dropMaterial,
   linksIn,
+  readFile,
   readLink,
   textMaterial,
   type Material,
+  type Offer,
   type Project,
 } from "@mindroads/engine";
-import type { Id } from "@mindroads/format";
-import { patient } from "@mindroads/retrieval";
+import { newId, type Id } from "@mindroads/format";
+import { patient, pdfWorker, READABLE_FILES } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { useRef, useState, type ReactNode } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { edit } from "./maker.ts";
 
+pdfWorker.url = pdfWorkerUrl;
+
 /** From here on a pasted text is something to work from, and not a wish. */
 const LONG_PASTE = 800;
+/** So many files behind a link are chosen at first. On most pages the newest stand on top. */
+const FIRST_FILES = 6;
+const MOST_FILES = 12;
+const LARGEST_FILE = 40_000_000;
 type Read = Material | "busy" | "left" | { failed: UnreadableError["reason"] };
+type Opened = { read: Read; offers: Offer[] };
+interface OwnFile {
+  id: Id;
+  name: string;
+  read: Read;
+}
 const isMaterial = (x: Read | undefined): x is Material => typeof x === "object" && "text" in x;
 const fetcher = patient(pageFetcher);
+const failedWith = (error: unknown): Read => ({
+  failed: error instanceof UnreadableError ? error.reason : "missing",
+});
 
-/** What somebody types or pastes, with the pages behind its links. */
+/** What somebody types, pastes or uploads, with the pages behind its links and their files. */
 export const useAsk = (first = "") => {
   const [text, setText] = useState(first);
   const [pasted, setPasted] = useState<Material[]>([]);
+  const [files, setFiles] = useState<OwnFile[]>([]);
   const [pages, setPages] = useState<Record<string, Read>>({});
+  const [offers, setOffers] = useState<Record<string, Offer[]>>({});
+  /** What the learner said about a file behind a link. The first ones are chosen without it. */
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
   /** The same page is asked for once, also when the button comes right after the paste. */
-  const asked = useRef(new Map<string, Promise<Read>>());
+  const asked = useRef(new Map<string, Promise<Opened>>());
   const [sending, setSending] = useState(false);
-  const read = (url: string): Promise<Read> => {
+  const read = (url: string, called?: string): Promise<Opened> => {
     const known = asked.current.get(url);
     if (known) return known;
     setPages((all) => ({ ...all, [url]: "busy" }));
-    const answer = readLink(fetcher, url).catch((error: unknown): Read => {
-      // The next try asks again.
-      asked.current.delete(url);
-      return { failed: error instanceof UnreadableError ? error.reason : "missing" };
-    });
+    const answer = readLink(fetcher, url, called).then(
+      ({ material, offers: found }): Opened => ({ read: material, offers: found }),
+      (error: unknown): Opened => {
+        // The next try asks again.
+        asked.current.delete(url);
+        return { read: failedWith(error), offers: [] };
+      },
+    );
     asked.current.set(url, answer);
-    void answer.then((x) => setPages((all) => (all[url] === "left" ? all : { ...all, [url]: x })));
+    void answer.then((x) => {
+      setPages((all) => (all[url] === "left" ? all : { ...all, [url]: x.read }));
+      if (x.offers.length) setOffers((all) => ({ ...all, [url]: x.offers }));
+    });
     return answer;
   };
+  const chosenOf = (found: readonly Offer[]) =>
+    found.filter((x, i) => ticks[x.url] ?? i < FIRST_FILES);
   const links = linksIn(text);
+  const wantedLinks = links.filter((url) => pages[url] !== "left");
+  const chosen = [
+    ...new Map(
+      wantedLinks.flatMap((url) => chosenOf(offers[url] ?? [])).map((x) => [x.url, x]),
+    ).values(),
+  ].filter((x) => !links.includes(x.url));
   return {
     text,
     setText,
     pasted,
+    files,
     links,
     pages,
+    offers,
+    chosen,
     sending,
-    empty: !text.trim() && pasted.length === 0,
+    empty: !text.trim() && pasted.length === 0 && files.length === 0,
     look: (words: string) => void linksIn(words).forEach((url) => void (pages[url] ?? read(url))),
     paste: (words: string) => setPasted((all) => [...all, textMaterial(words)]),
     dropPasted: (id: Id) => setPasted((all) => all.filter((m) => m.id !== id)),
-    leave: (url: string) => setPages((all) => ({ ...all, [url]: "left" })),
-    again: (url: string) => void read(url),
+    upload: (given: readonly File[]) => {
+      for (const file of given) {
+        const id = newId();
+        setFiles((all) => [...all, { id, name: file.name, read: "busy" }]);
+        const answer =
+          file.size > LARGEST_FILE
+            ? Promise.reject<Material>(new UnreadableError("kind"))
+            : file.arrayBuffer().then((x) => readFile(file.name, new Uint8Array(x)));
+        void answer
+          .catch(failedWith)
+          .then((x) => setFiles((all) => all.map((f) => (f.id === id ? { ...f, read: x } : f))));
+      }
+    },
+    dropFile: (id: Id) => setFiles((all) => all.filter((f) => f.id !== id)),
+    tick: (url: string, on: boolean) => {
+      setTicks((all) => ({ ...all, [url]: on }));
+      if (on && pages[url] === "left")
+        setPages(({ [url]: _, ...all }) => {
+          asked.current.delete(url);
+          return all;
+        });
+    },
+    leave: (url: string) => {
+      setPages((all) => ({ ...all, [url]: "left" }));
+      setTicks((all) => ({ ...all, [url]: false }));
+    },
+    again: (url: string) => void read(url, chosen.find((x) => x.url === url)?.title),
     clear: () => {
       setText("");
       setPasted([]);
+      setFiles([]);
     },
     /** Everything read, or null when the learner first has to say what to do about a page. */
     collect: async (): Promise<Material[] | null> => {
+      if (files.some((f) => !isMaterial(f.read))) return null;
       setSending(true);
       try {
-        const wanted = links.filter((url) => pages[url] !== "left");
-        const all = await Promise.all(wanted.map(read));
-        return all.every(isMaterial) ? [...pasted, ...all] : null;
+        const all = await Promise.all(wantedLinks.map((url) => read(url)));
+        const wanted = new Map(all.flatMap((x) => chosenOf(x.offers)).map((x) => [x.url, x]));
+        // One after the other: a site gives its files for free, and nobody should take many at once.
+        for (const { url, title } of wanted.values())
+          if (!links.includes(url)) all.push(await read(url, title));
+        const found = all.map((x) => x.read);
+        return found.every(isMaterial)
+          ? [...pasted, ...files.map((f) => f.read).filter(isMaterial), ...found]
+          : null;
       } finally {
         setSending(false);
       }
@@ -86,13 +158,17 @@ const Given = ({ material: m, onDrop }: { material: Material; onDrop?: () => voi
         <small>
           {m.url
             ? t("give.page", { site: new URL(m.url).hostname, words })
-            : t("give.text", { words })}
+            : t(m.file ? "give.file" : "give.text", { words })}
           {m.cut && ` ${t("give.cut")}`}
         </small>
       </p>
       <details>
         <summary>
-          {m.points ? t("give.points", { count: m.points.length }) : t("give.look")}
+          {m.points
+            ? t("give.points", { count: m.points.length })
+            : m.asked
+              ? t("give.asked", { count: m.asked.length })
+              : t("give.look")}
         </summary>
         {m.points ? (
           <ol>
@@ -100,6 +176,15 @@ const Given = ({ material: m, onDrop }: { material: Material; onDrop?: () => voi
               <li key={x.text}>
                 {x.text}
                 {x.quote.toLowerCase() !== x.text.toLowerCase() && <small>“{x.quote}”</small>}
+              </li>
+            ))}
+          </ol>
+        ) : m.asked ? (
+          <ol>
+            {m.asked.map((x) => (
+              <li key={x.at} value={x.at + 1}>
+                {x.tests}
+                <small>{x.area}</small>
               </li>
             ))}
           </ol>
@@ -123,6 +208,38 @@ const Given = ({ material: m, onDrop }: { material: Material; onDrop?: () => voi
   );
 };
 
+/** The files that a page links to. Which ones are read is up to the learner. */
+const Offers = ({ ask, url }: { ask: Asking; url: string }) => {
+  const { t } = useT();
+  const found = ask.offers[url];
+  if (!found) return null;
+  const isChosen = (x: Offer) => ask.chosen.some((y) => y.url === x.url);
+  const count = found.filter(isChosen).length;
+  return (
+    <fieldset className="mr-offers" disabled={ask.sending}>
+      <legend>{t("give.files", { count: found.length })}</legend>
+      <p className="mr-note">{t("give.filesHow", { count, most: MOST_FILES })}</p>
+      <div>
+        {found.map((x) => (
+          <label key={x.url}>
+            <input
+              type="checkbox"
+              checked={isChosen(x)}
+              disabled={!isChosen(x) && ask.chosen.length >= MOST_FILES}
+              onChange={(e) => ask.tick(x.url, e.target.checked)}
+            />
+            <span>
+              {x.title}
+              {ask.pages[x.url] === "busy" && <small>{t("give.reading")}</small>}
+              {isMaterial(ask.pages[x.url]) && <small>{t("give.done")}</small>}
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+};
+
 /** The box for a wish. Links in it are read at once, so that nothing is guessed from an address. */
 export const AskBox = ({
   ask,
@@ -134,7 +251,8 @@ export const AskBox = ({
   placeholder?: string;
 }) => {
   const { t } = useT();
-  const { text, pasted, links, pages } = ask;
+  const { text, pasted, files, links, pages, chosen } = ask;
+  const picker = useRef<HTMLInputElement>(null);
   const good = links.flatMap((url) => (isMaterial(pages[url]) ? [pages[url]] : []));
   return (
     <div className="mr-askbox">
@@ -161,9 +279,34 @@ export const AskBox = ({
         />
       </label>
       <p className="mr-note">{t("give.how")}</p>
+      <div>
+        <input
+          ref={picker}
+          type="file"
+          hidden
+          multiple
+          accept={READABLE_FILES}
+          onChange={(e) => {
+            ask.upload([...(e.target.files ?? [])]);
+            // The same file can then be chosen once more.
+            e.target.value = "";
+          }}
+        />
+        <Button onClick={() => picker.current?.click()}>{t("give.upload")}</Button>
+      </div>
       <div role="status">
-        {links.some((url) => pages[url] === "busy") && <p>{t("give.reading")}</p>}
-        {(pasted.length > 0 || good.length > 0) && (
+        {(links.some((url) => pages[url] === "busy") || files.some((f) => f.read === "busy")) && (
+          <p>{t("give.reading")}</p>
+        )}
+        {ask.sending && chosen.length > 0 && (
+          <p>
+            {t("give.filesNow", {
+              number: chosen.filter((x) => isMaterial(pages[x.url])).length,
+              total: chosen.length,
+            })}
+          </p>
+        )}
+        {(pasted.length > 0 || good.length > 0 || files.some((f) => isMaterial(f.read))) && (
           <ul className="mr-given">
             {good.map((m) => (
               <Given key={m.url} material={m} />
@@ -171,10 +314,32 @@ export const AskBox = ({
             {pasted.map((m) => (
               <Given key={m.id} material={m} onDrop={() => ask.dropPasted(m.id)} />
             ))}
+            {files.map(
+              (f) =>
+                isMaterial(f.read) && (
+                  <Given key={f.id} material={f.read} onDrop={() => ask.dropFile(f.id)} />
+                ),
+            )}
           </ul>
         )}
       </div>
-      {links.map((url) => {
+      {links.map((url) => (
+        <Offers key={url} ask={ask} url={url} />
+      ))}
+      {files.map(
+        ({ id, name, read }) =>
+          typeof read === "object" &&
+          "failed" in read && (
+            <Notice key={id} tone="warning">
+              <p className="mr-given-url">{name}</p>
+              <p>{t(`give.failed.${read.failed}`)}</p>
+              <div className="mr-sheet-actions">
+                <Button onClick={() => ask.dropFile(id)}>{t("give.withoutFile")}</Button>
+              </div>
+            </Notice>
+          ),
+      )}
+      {[...links, ...chosen.map((x) => x.url)].map((url) => {
         const page = pages[url];
         if (typeof page !== "object" || !("failed" in page)) return null;
         return (
@@ -259,6 +424,18 @@ export const GivenList = ({ project }: { project: Project }) => {
           />
         ))}
       </ul>
+      {!!project.exam?.points.length && (
+        <details className="mr-exam">
+          <summary>{t("give.exam")}</summary>
+          <ol>
+            {project.exam.points.map((x) => (
+              <li key={x.text}>
+                {x.text} <small>{t("give.times", { count: x.asked.length })}</small>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </>
   );
 };

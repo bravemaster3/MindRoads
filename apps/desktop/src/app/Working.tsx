@@ -3,6 +3,16 @@ import { useEffect, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { usePulse } from "./maker.ts";
 
+/** What the model does with what the learner gave, or nothing when it does something else. */
+export const givenWords = (t: ReturnType<typeof useT>["t"], job: Job | null): string | null =>
+  job?.kind === "gather"
+    ? t("make.gather")
+    : job?.kind === "digest"
+      ? job.parts > 1
+        ? t("make.digestPart", { number: job.part + 1, total: job.parts })
+        : t("make.digest")
+      : null;
+
 const PLANNING = ["scope", "search", "stages", "steps"] as const;
 const WRITING = ["write", "check", "draw"] as const;
 
@@ -18,7 +28,7 @@ export const Working = ({ job }: { job: Job }) => {
     const timer = setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const phases = ["extend", "digest", "replan", "example"].includes(job.kind)
+  const phases = ["extend", "digest", "gather", "replan", "example"].includes(job.kind)
     ? []
     : PLANNING.some((p) => p === job.kind)
       ? PLANNING

@@ -34,7 +34,7 @@ import { PlanAgain } from "./PlanAgain.tsx";
 import { nameOf, useModels } from "./models.ts";
 import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
 import { useReading, useWords } from "./asides.ts";
-import { Working } from "./Working.tsx";
+import { givenWords, Working } from "./Working.tsx";
 
 export const RemoveRoadmap = ({
   id,
@@ -268,7 +268,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
       case "extend":
         return t("add.working");
       case "digest":
-        return t("make.digest");
+      case "gather":
+        return givenWords(t, j)!;
       case "replan":
         return t("replan.working");
       default:

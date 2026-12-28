@@ -21,7 +21,8 @@
     "@mindroads/providers": "workspace:*",
     "@mindroads/renderers": "workspace:*",
     "@mindroads/retrieval": "workspace:*",
-    "@mindroads/ui": "workspace:*"
+    "@mindroads/ui": "workspace:*",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.1",

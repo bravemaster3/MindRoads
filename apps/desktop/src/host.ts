@@ -77,4 +77,5 @@ export const pageFetcher: PageFetcher = {
     ...(await invoke<PageAnswer>("fetch_page", { url })),
     fetchedAt: new Date().toISOString(),
   }),
+  fetchFile: async (url) => new Uint8Array(await invoke<ArrayBuffer>("fetch_file", { url })),
 };

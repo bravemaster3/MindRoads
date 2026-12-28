@@ -19,7 +19,7 @@ import { AskForm, GivenList, useAsk } from "./Ask.tsx";
 import { NeedsModel } from "./ChangeAll.tsx";
 import { edit, editNow, run, useMaker } from "./maker.ts";
 import { SeeQueue } from "./SeeQueue.tsx";
-import { Working } from "./Working.tsx";
+import { givenWords, Working } from "./Working.tsx";
 
 /** Another plan for a roadmap that is written, so that it can follow a curriculum. */
 export const PlanAgain = ({ project }: { project: Project }) => {
@@ -29,7 +29,10 @@ export const PlanAgain = ({ project }: { project: Project }) => {
   const [open, setOpen] = useState(revision !== null);
   const ask = useAsk(revision?.failed ? revision.wish : "");
   const ready = isRevisionReady(project);
-  const doing = running === id && (job?.kind === "replan" || job?.kind === "digest") ? job : null;
+  const doing =
+    running === id && (job?.kind === "replan" || job?.kind === "digest" || job?.kind === "gather")
+      ? job
+      : null;
   const { gone, missing, fate } = compareRevision(project);
   const steps = (revision?.stages ?? []).flatMap((s) => s.steps ?? []);
   const lessons = steps.filter((s) => fate(s) !== "stays").length;
@@ -76,11 +79,8 @@ export const PlanAgain = ({ project }: { project: Project }) => {
               <strong>{revision.wish}</strong>
             </p>
             <p>
-              {doing?.kind === "digest"
-                ? t("make.digest")
-                : doing
-                  ? t("replan.working")
-                  : t(paused ? "make.paused" : "change.waits")}{" "}
+              {givenWords(t, doing) ??
+                t(doing ? "replan.working" : paused ? "make.paused" : "change.waits")}{" "}
               {!doing && <SeeQueue />}
             </p>
           </>

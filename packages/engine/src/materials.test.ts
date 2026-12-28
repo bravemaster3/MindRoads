@@ -151,7 +151,8 @@ describe("links", () => {
     const html = `<html><head><title>Kursplan</title></head><body><main>${COURSE.split("\n")
       .map((x) => `<p>${x}</p>`)
       .join("")}</main></body></html>`;
-    const read = await readLink(page(html), "https://a.org/x");
+    const { material: read, offers } = await readLink(page(html), "https://a.org/x");
+    expect(offers).toEqual([]);
     expect(read).toMatchObject({ url: "https://a.org/x", title: "Kursplan" });
     expect(read.text).toContain("beräkna effekt i nät");
     const why = (fetcher: PageFetcher) =>

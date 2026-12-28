@@ -59,28 +59,39 @@ const asked = new WeakMap<PageFetcher, Map<string, Promise<string>>>();
 export const polite = (fetcher: PageFetcher): PageFetcher => {
   const rules = asked.get(fetcher) ?? new Map<string, Promise<string>>();
   asked.set(fetcher, rules);
+  const ask = async (address: string) => {
+    const { origin, pathname, search } = new URL(address);
+    const robots =
+      rules.get(origin) ??
+      fetcher.fetchPage(`${origin}/robots.txt`).then(
+        (page) => (/^text\/plain/i.test(page.contentType) ? page.body : ""),
+        (error: unknown) => {
+          // No file means no rules. A site in trouble is left alone, and asked again later.
+          const reason = error instanceof Error ? error.message : String(error);
+          if (!/status (429|5\d\d)/.test(reason)) return "";
+          rules.delete(origin);
+          return "User-agent: *\nDisallow: /";
+        },
+      );
+    rules.set(origin, robots);
+    const said = await robots;
+    if (refusesModels(said) || !mayRead(said, pathname + search))
+      throw new Error("the site does not allow it");
+  };
   return {
     async fetchPage(address, signal) {
-      const { origin, pathname, search } = new URL(address);
-      const robots =
-        rules.get(origin) ??
-        fetcher.fetchPage(`${origin}/robots.txt`).then(
-          (page) => (/^text\/plain/i.test(page.contentType) ? page.body : ""),
-          (error: unknown) => {
-            // No file means no rules. A site in trouble is left alone, and asked again later.
-            const reason = error instanceof Error ? error.message : String(error);
-            if (!/status (429|5\d\d)/.test(reason)) return "";
-            rules.delete(origin);
-            return "User-agent: *\nDisallow: /";
-          },
-        );
-      rules.set(origin, robots);
-      const said = await robots;
-      if (refusesModels(said) || !mayRead(said, pathname + search))
-        throw new Error("the site does not allow it");
+      await ask(address);
       const page = await fetcher.fetchPage(address, signal);
       if (refusesAi(page.body)) throw new Error("the page may not be used with AI");
       return page;
     },
+    ...(fetcher.fetchFile
+      ? {
+          fetchFile: async (address: string, signal?: AbortSignal) => {
+            await ask(address);
+            return fetcher.fetchFile!(address, signal);
+          },
+        }
+      : {}),
   };
 };
