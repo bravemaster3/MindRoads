@@ -946,3 +946,32 @@ test("the terms of a lesson are shown in a language the learner knows", async ({
   await page.getByLabel("Show terms also in").selectOption("");
   await expect(words).toHaveCount(0);
 });
+
+test("a long pasted request is still the request, and its link is read", async ({
+  page,
+  context,
+}) => {
+  const fake = await core(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/?lang=en#/new");
+  await page.getByLabel("Topic", { exact: true }).fill("Sensors");
+  const box = page.getByLabel(/^What do you want to do with it/);
+  const request = `Build it from the old exams on https://example.org/exams please.\n\n${"I have forgotten a lot. ".repeat(50)}\n\nIn each lesson use cartoons and start with a joke.`;
+  expect(request.length).toBeGreaterThan(1200);
+  await page.evaluate((text) => navigator.clipboard.writeText(text), request);
+  await box.focus();
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(box).toHaveValue(request);
+  await expect(page.getByText(/^Your text,/)).toHaveCount(0);
+  const files = page.getByRole("group", { name: "This page links to 14 files" });
+  await expect(files.getByRole("checkbox", { checked: true })).toHaveCount(6);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  // One of the files is gone from the site.
+  await page.getByRole("button", { name: "Go on without this page" }).click();
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  const rules = page.getByRole("region", { name: "Every lesson will follow this" });
+  await expect(rules.getByRole("listitem")).toHaveCount(2, { timeout: 20_000 });
+  const saved = [...fake.store].find(([key]) => key.startsWith("project "))![1];
+  const made = JSON.parse(saved) as { materials: { url?: string }[] };
+  expect(made.materials.filter((m) => m.url?.endsWith(".pdf")).length).toBeGreaterThan(2);
+});

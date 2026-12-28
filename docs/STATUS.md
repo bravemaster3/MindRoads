@@ -71,6 +71,7 @@ The rest of Phase 2:
 - Deleting a roadmap leaves what the learner did with it in the database.
   - Worked examples are solved a second time, by the same model. In a trial with Gemma 4 12B on the 11 electronics lessons, the wrong results that were known (resistance of a thermistor, voltage of a converter, a circuit that was not closed) were mended or replaced, and right ones stayed. Two solutions can still share a mistake, and nobody checks whether an example is wise: a new one put 10 ohm across 9 V, which gets hot. A check takes half a minute to a minute and a half for each lesson on a graphics card, and was not tried with smaller models.
 - Pages that need a login and scans without text cannot be read. Of a link that page is read and the files that it links to, not the other pages of the site ([record](decisions/0017-files-and-old-exams.md)).
+- In some exams the numbers of the questions are not in the text of the file (one of the 18 newest from Umeå). Such an exam is read in pieces of equal length, which can cut a question in two.
 - A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
 - When a written roadmap is planned again, wishes about the lessons in that request only shape the plan. For the lessons there is "Change all steps".

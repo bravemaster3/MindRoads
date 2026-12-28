@@ -8,7 +8,7 @@ The owner put the address of a university curriculum into "Change all steps". Th
 
 - One box is used for every request. A link in it is read as soon as it is pasted or finished, by the same reader as all sources: only public addresses, and only where the site allows it.
 - Nothing starts while a page is unread. The learner sees what was read, or why not, and can paste the text or go on without it.
-- A paste of 800 characters or more becomes a text to work from, up to 40,000 characters. A wish has up to 1,500.
+- A paste that does not fit into the box becomes a text to work from, up to 40,000 characters. The box holds 2,000. Until 2026-12-28 every paste of 800 characters did, and a long request was then not read as one: its link was not opened and its wishes were lost. Up to three links in such a text are read too.
 - Pages and texts stay in the project on this computer (`materials`). They are not part of the roadmap file. A page that teaches can be quoted as a source. A pasted text cannot, because it has no address.
 
 ## What the model makes of it

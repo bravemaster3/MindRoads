@@ -21,8 +21,8 @@ import { edit } from "./maker.ts";
 
 pdfWorker.url = pdfWorkerUrl;
 
-/** From here on a pasted text is something to work from, and not a wish. */
-const LONG_PASTE = 800;
+/** A pasted text with more addresses than this is a page of a site, and not a request. */
+const MOST_LINKS = 3;
 /** So many files behind a link are chosen at first. On most pages the newest stand on top. */
 const FIRST_FILES = 6;
 const MOST_FILES = 12;
@@ -73,7 +73,12 @@ export const useAsk = (first = "") => {
   };
   const chosenOf = (found: readonly Offer[]) =>
     found.filter((x, i) => ticks[x.url] ?? i < FIRST_FILES);
-  const links = linksIn(text);
+  const links = [
+    ...new Set([
+      ...linksIn(text),
+      ...pasted.map((m) => linksIn(m.text)).flatMap((x) => (x.length > MOST_LINKS ? [] : x)),
+    ]),
+  ];
   const wantedLinks = links.filter((url) => pages[url] !== "left");
   const chosen = [
     ...new Map(
@@ -92,7 +97,11 @@ export const useAsk = (first = "") => {
     sending,
     empty: !text.trim() && pasted.length === 0 && files.length === 0,
     look: (words: string) => void linksIn(words).forEach((url) => void (pages[url] ?? read(url))),
-    paste: (words: string) => setPasted((all) => [...all, textMaterial(words)]),
+    paste: (words: string) => {
+      setPasted((all) => [...all, textMaterial(words)]);
+      const found = linksIn(words);
+      if (found.length <= MOST_LINKS) found.forEach((url) => void (pages[url] ?? read(url)));
+    },
     dropPasted: (id: Id) => setPasted((all) => all.filter((m) => m.id !== id)),
     upload: (given: readonly File[]) => {
       for (const file of given) {
@@ -272,7 +281,10 @@ export const AskBox = ({
           onBlur={() => ask.look(text)}
           onPaste={(e) => {
             const words = e.clipboardData.getData("text/plain");
-            if (words.trim().length < LONG_PASTE) return;
+            const { selectionStart, selectionEnd } = e.currentTarget;
+            const room = LONGEST_WISH - text.length + (selectionEnd - selectionStart);
+            // What fits is part of the request. Only what does not is a text to work from.
+            if (words.length <= room) return;
             e.preventDefault();
             ask.paste(words);
           }}

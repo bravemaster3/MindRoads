@@ -54,7 +54,7 @@ export interface Offer {
 }
 
 /** The longest wish in words of the learner. Anything longer is a text to work from. */
-export const LONGEST_WISH = 1500;
+export const LONGEST_WISH = 2000;
 /** An exam with 140 questions has about 70,000. */
 const LONGEST_MATERIAL = 150_000;
 const SHORTEST_PAGE = 200;

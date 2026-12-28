@@ -82,6 +82,19 @@ describe("the paper of an exam", () => {
     expect(all).toHaveLength(24);
     expect(all[4]).toBe(question(5, "heart"));
     expect(questionsIn("Question 1\nWhy?\nQuestion 2\nHow?\nQuestion 3\nWho?")).toHaveLength(3);
+    // One that begins with a small letter does not hide those after it, and no answer begins one.
+    const odd = "eGFR is found from a value in the blood.\nWhat else?\n6 mg of something else\nage";
+    const lines = PAPER.replace(question(5, "heart"), `5 ${odd}`);
+    expect(questionsIn(lines)).toHaveLength(24);
+    expect(questionsIn(lines)[4]).toBe(`5 ${odd}`);
+    // Numbers alone in their line, and the number of a page.
+    const bare = [1, 2, 3, 4]
+      .map((n) => `${n}\nWhich design did the study use?\ncohort`)
+      .join("\n");
+    expect(questionsIn(bare)).toHaveLength(4);
+    expect(
+      questionsIn(PAPER.replace("\nsurgery\n6 ", "\n6\nSurgery of the whole heart\n6 ")),
+    ).toEqual(expect.arrayContaining([question(6, "heart")]));
     expect(examParts(PAPER).flat()).toEqual(all.map((_, i) => i));
   });
   it("becomes points, and most of them where most questions are", async () => {

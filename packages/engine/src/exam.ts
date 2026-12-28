@@ -22,15 +22,46 @@ export interface ExamPoints {
 const NAMED = /^(?:fråga|uppgift|question|exercise|aufgabe|frage|pregunta|domanda)\s*(\d{1,3})\b/i;
 /** A question begins like a sentence. An answer such as "5 mg" does not. */
 const NUMBERED = /^(\d{1,3})\s*[.):]?\s+(?=["“”«¿(]?[\p{Lu}\p{Lo}\d].{11})/u;
+const SENTENCE = /^["“”«¿(]?[\p{Lu}\p{Lo}\d].{11}/u;
+/** So many questions in a row may begin in an unusual way, such as "50 eGFR is found from". */
+const MOST_MISSED = 3;
 /** The questions of an exam, whole. Only numbers that count up begin a new one. */
 export const questionsIn = (text: string): string[] => {
-  const all: string[][] = [];
-  for (const line of text.split("\n")) {
-    const number = Number((NAMED.exec(line) ?? NUMBERED.exec(line))?.[1] ?? NaN);
-    if (number === all.length + 1) all.push([line]);
-    else all.at(-1)?.push(line);
-  }
-  if (all.length >= 3) return all.map((x) => x.join("\n"));
+  const lines = text.split("\n");
+  const sure = lines.map((line) => Number((NAMED.exec(line) ?? NUMBERED.exec(line))?.[1] ?? NaN));
+  const known = new Set(sure);
+  /** A number alone in its line can be that of a page, so it counts only where no other does. */
+  const alone = (i: number, number: number) =>
+    !known.has(number) &&
+    /^\d{1,3}[.):]?$/.test(lines[i]!.trim()) &&
+    parseInt(lines[i]!, 10) === number &&
+    SENTENCE.test(lines[i + 1] ?? "");
+  const starts: number[] = [];
+  /** Where the questions before this one began. The nearest line counts: answers have numbers too. */
+  const missed = (until: number, number: number): number[] => {
+    const found: number[] = [];
+    let at = until - 1;
+    const first = starts.at(-1) ?? -1;
+    for (let n = number - 1; n > starts.length; n -= 1) {
+      const begins = new RegExp(`^${n}[.):]?\\s+\\p{L}.{11}`, "u");
+      while (at > first && !begins.test(lines[at]!)) at -= 1;
+      if (at <= first) return [];
+      found.unshift(at);
+      at -= 1;
+    }
+    return found;
+  };
+  lines.forEach((_, i) => {
+    const next = starts.length + 1;
+    const number = sure[i]!;
+    if (number === next || alone(i, next)) starts.push(i);
+    else if (number > next && number <= next + MOST_MISSED) {
+      const before = missed(i, number);
+      if (before.length) starts.push(...before, i);
+    }
+  });
+  if (starts.length >= 3)
+    return starts.map((from, i) => lines.slice(from, starts[i + 1]).join("\n"));
   return chunksOf({ sourceId: "", title: "", text }).map((c) => c.text);
 };
 
