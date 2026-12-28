@@ -668,6 +668,17 @@ button.mr-go {
 }
 .mr-button.mr-wide {
   min-height: 56px;
+.mr-onward {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mr-space-3) var(--mr-space-6);
+  margin-block-start: var(--mr-space-6);
+}
+.mr-onward > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
   align-self: start;
   padding-inline: 36px;
   border-radius: 28px;

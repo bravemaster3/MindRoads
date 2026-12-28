@@ -22,7 +22,7 @@ import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
-import { useProgress } from "./progress.ts";
+import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
 import { nameOf, useModels } from "./models.ts";
 import { Working } from "./Working.tsx";
@@ -239,7 +239,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
   const working = job && "step" in job ? job.step : null;
   const ready = steps.filter((s) => isReady(project, s.id));
   const finished = progress.done[id] ?? NONE;
-  const next = ready.find((s) => !finished.includes(s.id));
+  const next = nextOf(id, ready, progress);
   const failed = Object.keys(project.failed).length;
   const left = minutesLeft(maker, project);
   const doing = (j: Job): string => {
@@ -382,6 +382,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           topicId={open.topic}
           onStep={(step) => setOpen({ step })}
           onClose={() => setOpen(null)}
+          next={next}
         >
           {isReady(project, open.step) ? undefined : !approved ? (
             planned && (

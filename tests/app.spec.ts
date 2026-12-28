@@ -85,6 +85,12 @@ test("a learner works through a step with the keyboard, and comes back later", a
   await page.getByRole("button", { name: "Finish this step" }).press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("One more station filled");
   await check(page, "finished");
+  await page.getByRole("link", { name: /^Next: / }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("One more station filled");
+  // Back in the finished lesson, the way on is at its end.
+  await page.getByRole("link", { name: /^Before: / }).press("Enter");
+  await expect(page.locator(".mr-onward .mr-go")).toHaveText(/^Next: /);
+  await check(page, "lesson-again");
   await page.goto("/?lang=en#/");
   await expect(page.getByText("1 of 11 steps finished")).toBeVisible();
   await expect(page.getByRole("link", { name: /^Continue/ })).toBeVisible();
@@ -108,6 +114,9 @@ test("every place on the map opens, and a known step fills in", async ({ page })
   await expect(sheet.getByText("10 bits give 1024 steps")).toBeVisible();
   await expect(sheet.getByText("How often it looks")).toBeHidden();
   await sheet.getByRole("button", { name: "I know this already" }).click();
+  // The learner goes on from there, and is not sent back to the first step.
+  await expect(sheet.getByRole("link", { name: /^Next: / })).toBeVisible();
+  await check(page, "sheet-known");
   await page.keyboard.press("Escape");
   await expect(step).toHaveAttribute("data-state", "done");
 });

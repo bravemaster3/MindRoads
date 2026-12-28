@@ -1,13 +1,14 @@
 import type { Content, Id } from "@mindroads/format";
 import { useSyncExternalStore } from "react";
 import { stepsInOrder } from "./library.ts";
+import { nextAfter, type Stop } from "./next.ts";
 
 /**
  * What this learner did. It never goes into a roadmap or a file (hard rule 5). It moves to the
  * learning package and the database with Phase 3.
  */
 interface Progress {
-  /** Roadmap to finished steps. */
+  /** Roadmap to finished steps, the latest one last. */
   done: Record<Id, Id[]>;
   /** Steps that were opened. */
   open: Record<Id, number>;
@@ -50,13 +51,6 @@ export const useProgress = () =>
 
 export const openStep = (roadmap: Id, step: Id) =>
   change({ ...state, last: roadmap, open: { ...state.open, [step]: 1 } });
-export const finishStep = (roadmap: Id, step: Id) =>
-  change({
-    ...state,
-    last: roadmap,
-    done: { ...state.done, [roadmap]: [...new Set([...(state.done[roadmap] ?? []), step])] },
-  });
-
 /** The learner knows it already, or wants to do it again. */
 export const setDone = (roadmap: Id, step: Id, done: boolean) => {
   const others = (state.done[roadmap] ?? []).filter((id) => id !== step);
@@ -66,11 +60,24 @@ export const setDone = (roadmap: Id, step: Id, done: boolean) => {
     done: { ...state.done, [roadmap]: done ? [...others, step] : others },
   });
 };
+export const finishStep = (roadmap: Id, step: Id) => setDone(roadmap, step, true);
 
-/** The first step in order that is not finished. */
+export const stopsOf = (content: Content): Stop[] =>
+  stepsInOrder(content).map(({ step: { id, title } }) => ({
+    id,
+    title,
+    needs: content.roadmap.links.flatMap((l) =>
+      l.kind === "requires" && l.to === id ? [l.from] : [],
+    ),
+  }));
+/** Goes on from the step that was finished last. */
+export const nextOf = (roadmap: Id, stops: readonly Stop[], progress: Progress) => {
+  const done = progress.done[roadmap] ?? [];
+  return nextAfter(stops, new Set(done), done.at(-1));
+};
 export const nextStep = (content: Content, progress: Progress) => {
-  const done = new Set(progress.done[content.roadmap.id]);
-  return stepsInOrder(content).find(({ step }) => !done.has(step.id));
+  const next = nextOf(content.roadmap.id, stopsOf(content), progress);
+  return next && stepsInOrder(content).find(({ step }) => step.id === next.id);
 };
 export const doneCount = (content: Content, progress: Progress) =>
   (progress.done[content.roadmap.id] ?? []).filter((id) => Object.hasOwn(content.steps, id)).length;

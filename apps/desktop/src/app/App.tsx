@@ -23,16 +23,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   const content = entries.find((e) => e.content.roadmap.id === roadId)?.content;
   const step = content && stepId ? content.steps[stepId] : undefined;
   if (content && step)
-    return (
-      <StepPage
-        key={step.id}
-        content={content}
-        step={step}
-        dark={dark}
-        more={more}
-        project={project}
-      />
-    );
+    return <StepPage key={step.id} content={content} step={step} dark={dark} project={project} />;
   if (project && more) return <ProjectPage key={project.id} project={project} />;
   if (content) return <RoadmapPage content={content} project={project} />;
   if (inDesktopApp && hash.startsWith("#/new"))

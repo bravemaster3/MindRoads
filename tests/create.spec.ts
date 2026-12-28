@@ -26,6 +26,7 @@ const core = async (
   const answer = (schema: { properties: object }): unknown => {
     const keys = Object.keys(schema.properties);
     if (keys.includes("risk")) return scope;
+    if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
     if (keys.includes("stages")) return stages;
     if (keys.includes("steps")) return plan((planned += 2) - 2);
     if (keys.includes("explanation")) return step;
@@ -149,6 +150,11 @@ const core = async (
   return {
     store,
     settings,
+    /** Only what waits now. The next one is held again. */
+    letOne: async () => {
+      await expect.poll(() => waiting.length).toBeGreaterThan(0);
+      for (const go of waiting.splice(0)) go();
+    },
     letGo: () => {
       delete settings.hold;
       for (const go of waiting.splice(0)) go();
@@ -239,6 +245,23 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await page.getByRole("button", { name: "Delete roadmap" }).click();
   await expect(page.locator(".mr-card")).toHaveCount(4);
   expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toEqual([]);
+});
+
+test("a learner who is faster than the writing sees what comes next", async ({ page }) => {
+  const fake = await core(page, { hold: /explanation/ });
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByText("Writing: Step number 1")).toBeVisible();
+  await fake.letOne();
+  await page.getByRole("link", { name: "Start: Step number 1" }).click();
+  await page.getByRole("button", { name: "Finish without the test" }).click();
+  await expect(page.getByText(/^“Step number 2” comes next. It is still/)).toBeVisible();
+  await check(page, "finished-waiting");
+  // It opens from here, without a look at the map.
+  fake.letGo();
+  await page.getByRole("link", { name: "Next: Step number 2" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Step number 2");
 });
 
 test("a model that breaks off once is started again, and twice is said", async ({ page }) => {

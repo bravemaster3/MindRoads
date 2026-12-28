@@ -88,6 +88,7 @@ export const RoadmapPage = ({
           topicId={open.topic}
           onStep={(step) => setOpen({ step })}
           onClose={() => setOpen(null)}
+          next={next?.step}
         />
       )}
     </main>

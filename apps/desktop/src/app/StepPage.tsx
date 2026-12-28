@@ -1,30 +1,80 @@
 import type { Content, Step } from "@mindroads/format";
-import { draftReady, type Project } from "@mindroads/engine";
+import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
-import { finishStep, nextStep, openStep, useProgress } from "./progress.ts";
+import { writeNext } from "./maker.ts";
+import { nextAfter } from "./next.ts";
+import { finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 
 /** `?all` shows the lesson and the questions together, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
 
+/** What comes after this step, and what can be read now when that one is not written yet. */
+const useNext = (content: Content, step: Step, project: Project | undefined) => {
+  const done = new Set(useProgress().done[content.roadmap.id]);
+  const written = stopsOf(content);
+  const next = nextAfter(project ? plannedSteps(project) : written, done, step.id);
+  return next && content.steps[next.id]
+    ? { next, waits: undefined }
+    : { next: nextAfter(written, done, step.id), waits: next };
+};
+
+/** At the end of a lesson, so that nobody has to look for the way on the map. */
+const Onward = ({
+  content,
+  step,
+  project,
+}: {
+  content: Content;
+  step: Step;
+  project: Project | undefined;
+}) => {
+  const { t } = useT();
+  const { next } = useNext(content, step, project);
+  const isDone = useProgress().done[content.roadmap.id]?.includes(step.id);
+  const stops = stopsOf(content);
+  const before = stops[stops.findIndex((s) => s.id === step.id) - 1];
+  if (!next && !before) return null;
+  return (
+    <nav className="mr-onward" aria-label={t("step.onward")}>
+      {before && (
+        <a className="mr-plain" href={stepHref(content, before.id)}>
+          {t("step.before", { title: before.title })}
+        </a>
+      )}
+      {next && (
+        <a className={isDone ? "mr-go" : "mr-plain"} href={stepHref(content, next.id)}>
+          {t("step.next", { title: next.title })}
+        </a>
+      )}
+    </nav>
+  );
+};
+
 const Finished = ({
   content,
   step,
-  more,
+  project,
   result,
 }: {
   content: Content;
   step: Step;
-  more: boolean;
+  project: Project | undefined;
   result: TestResult | null;
 }) => {
   const { t } = useT();
-  const next = nextStep(content, useProgress());
+  const { next, waits } = useNext(content, step, project);
+  const more = next ?? waits;
+  // The step that the learner wants now is written before the others.
+  const [road, wanted] = [project?.id, waits && !project?.failed[waits.id] ? waits.id : undefined];
+  useEffect(() => {
+    if (road && wanted) void writeNext(road, wanted);
+  }, [road, wanted]);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -37,14 +87,23 @@ const Finished = ({
     >
       <RoadArt content={content} />
       <h1 ref={heading} tabIndex={-1} className="mr-display">
-        {t(next || more ? "step.finished" : "step.finishedAll")}
+        {t(more ? "step.finished" : "step.finishedAll")}
       </h1>
-      <p>{t("step.canNow", { goal: next || more ? step.goal : content.roadmap.title })}</p>
+      <p>{t("step.canNow", { goal: more ? step.goal : content.roadmap.title })}</p>
       {result && <p>{t("test.result", { ...result })}</p>}
-      {!next && more && <p>{t("make.nextWaits")}</p>}
+      <div role="status">
+        {waits && project && (
+          <p>
+            {t(
+              canGoOn(project) && !project.failed[waits.id] ? "make.nextWaits" : "make.nextStopped",
+              { title: waits.title },
+            )}
+          </p>
+        )}
+      </div>
       {next && (
-        <a className="mr-go" href={stepHref(content, next.step.id)}>
-          {t("step.next", { title: next.step.title })}
+        <a className="mr-go" href={stepHref(content, next.id)}>
+          {t(waits ? "step.meanwhile" : "step.next", { title: next.title })}
         </a>
       )}
       <a className="mr-plain" href={roadmapHref(content)}>
@@ -58,14 +117,11 @@ export const StepPage = ({
   content,
   step,
   dark,
-  more,
   project,
 }: {
   content: Content;
   step: Step;
   dark: boolean;
-  /** Other steps are still to be written. */
-  more: boolean;
   /** Only for roadmaps that were made here. */
   project?: Project | undefined;
 }) => {
@@ -106,7 +162,7 @@ export const StepPage = ({
     window.scrollTo(0, 0);
   };
   if (phase === "finished")
-    return <Finished content={content} step={step} more={more} result={result} />;
+    return <Finished content={content} step={step} project={project} result={result} />;
   return (
     <>
       <div className="mr-bar">
@@ -162,6 +218,7 @@ export const StepPage = ({
                 </Button>
               )}
             </StepView>
+            {!draft && <Onward content={content} step={step} project={project} />}
             {project && <StepTools project={project} step={step} />}
           </>
         )}

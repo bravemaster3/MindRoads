@@ -20,6 +20,7 @@ export const StepSheet = ({
   road,
   stepId,
   topicId,
+  next,
   onStep,
   onClose,
   children,
@@ -27,6 +28,8 @@ export const StepSheet = ({
   road: Road;
   stepId: Id;
   topicId: Id | undefined;
+  /** Where to go on, for a step that is finished. */
+  next: { id: Id; title: string } | undefined;
   onStep: (id: Id) => void;
   onClose: () => void;
   /** Stands in the place of the start button while the step cannot be learned yet. */
@@ -87,7 +90,15 @@ export const StepSheet = ({
         </p>
         {children ?? (
           <div className="mr-sheet-actions">
-            <a className="mr-go" href={`#/road/${road.id}/${stepId}`}>
+            {isDone && next && (
+              <a className="mr-go" href={`#/road/${road.id}/${next.id}`}>
+                {t("step.next", { title: next.title })}
+              </a>
+            )}
+            <a
+              className={isDone && next ? "mr-plain" : "mr-go"}
+              href={`#/road/${road.id}/${stepId}`}
+            >
               {t(isDone ? "sheet.again" : progress.open[stepId] ? "sheet.continue" : "sheet.start")}
             </a>
             <Button onClick={() => setDone(road.id, stepId, !isDone)}>
