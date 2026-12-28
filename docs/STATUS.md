@@ -66,6 +66,8 @@ The rest of Phase 2:
 - Translated lessons and converted snippets were tried with Gemma 4 12B only: Swedish and Arabic, and three snippets. One of the three, from Python to R, was wrong.
 - The interface itself is in English and French only. The words around a lesson, such as headings, hints and the test, follow the language of the lesson ([record](decisions/0016-checked-examples-and-the-words-around-a-lesson.md)). In the review, where questions come from several courses, they follow the app.
 - Plans in another language that were made before 2026-12-28 can have goals in English. New plans are sent back when two or more are.
+- A model can still fail to plan. Then the app asks up to nine times by itself, with other seeds, and keeps the stages that are done. A roadmap cannot change its model, and its title cannot be changed yet.
+- The advice on which model to choose rests on the comparison of models and on trials. Only Gemma 4 12B was tried with old exams.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.
 - In a graph, the last number under the axis can be cut off ("1,000" in the lesson about flour).
 - Deleting a roadmap leaves what the learner did with it in the database.

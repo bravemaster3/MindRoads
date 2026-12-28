@@ -897,6 +897,10 @@ button.mr-go {
 .mr-facts dd span {
   display: block;
 }
+.mr-guide p {
+  max-width: 62ch;
+  margin-block: var(--mr-space-2) 0;
+}
 .mr-models {
   margin: 0;
   padding: 0;

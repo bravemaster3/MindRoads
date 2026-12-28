@@ -160,6 +160,9 @@ export const examKey = (p: Project) =>
 export const isGathered = (p: Project) => examKey(p) === (p.exam?.of ?? "");
 
 const MOST_POINTS: Record<Depth, number> = { quick: 8, solid: 18, deep: 30 };
+/** Several exams ask about more things than one. A point with fifty of them teaches none. */
+const POINTS_OF_MANY = 48;
+const QUESTIONS_IN_POINT = 12;
 type Entry = { exam: Id; at: number; tests: string };
 /**
  * How many points each area gets. It follows from how often the exams ask about it, so that a
@@ -172,7 +175,12 @@ export const sharesOf = (p: Project): { areas: string[]; entries: Entry[]; point
       by.set(area, [...(by.get(area) ?? []), { exam: m.id, at, tests }]);
   const all = [...by].sort((a, b) => b[1].length - a[1].length);
   const total = all.reduce((n, [, x]) => n + x.length, 0);
-  const unit = Math.max(1, total / MOST_POINTS[p.request.depth]);
+  const { depth } = p.request;
+  const room =
+    depth === "deep"
+      ? Math.min(POINTS_OF_MANY, Math.max(MOST_POINTS.deep, Math.round(total / QUESTIONS_IN_POINT)))
+      : MOST_POINTS[depth];
+  const unit = Math.max(1, total / room);
   const shares: { areas: string[]; entries: Entry[]; points: number }[] = [];
   for (const [area, entries] of all) {
     const last = shares.at(-1);
@@ -190,19 +198,25 @@ export const sharesOf = (p: Project): { areas: string[]; entries: Entry[]; point
   return shares;
 };
 
-export const GROUP_VERSION = "group/1";
-export const groupDraft = (points: number) =>
+export const GROUP_VERSION = "group/2";
+type Lessons = { title: string; questions: number[] }[];
+/** First the lessons, and then a lesson for each question, so that none is forgotten. */
+export const groupDraft = (points: number, count: number) =>
   z.strictObject({
-    lessons: z
-      .array(
-        z.strictObject({
-          title: z.string().min(3).max(60),
-          questions: z.array(z.int().min(1).max(400)).min(1).max(80),
-        }),
-      )
-      .min(2)
-      .max(points),
+    titles: z.array(z.string().min(3).max(60)).min(2).max(points),
+    lessonOf: z.strictObject(
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`n${i + 1}`, z.int().min(1).max(points)]),
+      ),
+    ),
   });
+export const lessonsIn = (x: { titles: string[]; lessonOf: Record<string, number> }): Lessons =>
+  x.titles.map((title, i) => ({
+    title,
+    questions: Object.entries(x.lessonOf).flatMap(([key, n]) =>
+      n === i + 1 ? [Number(key.slice(1))] : [],
+    ),
+  }));
 export const groupMessages = (
   area: string,
   entries: readonly Entry[],
@@ -213,8 +227,8 @@ export const groupMessages = (
     role: "system" as const,
     content: `This is what old exams asked about one part of a subject. Divide it into ${points} lessons, so that what belongs together is learned together.
 
-- title: what the lesson is about, in 2 to 6 words of the output language. Name the things themselves. No two titles mean the same.
-- questions: the numbers that belong to the lesson. Every number is in exactly one lesson, and the lessons are about equally large.
+- titles: first read all of it. Then ${points} titles that together have a place for everything in the list, each in 2 to 6 words of the output language. Name the things themselves. No two titles mean the same.
+- lessonOf: for each number of the list, the lesson it belongs to: 1 for the first title, 2 for the second, and so on. The lessons are about equally large.
 
 No long dashes, no HTML. Return only JSON that matches the supplied schema.`,
   },
@@ -227,20 +241,45 @@ No long dashes, no HTML. Return only JSON that matches the supplied schema.`,
     ].join("\n\n"),
   },
 ];
+/** So many questions fit into one lesson of a group. */
+export const mostIn = (count: number, points: number) => Math.ceil((count / points) * 1.8);
+/** A lesson that got nearly everything is cut into several. */
+export const evened = (lessons: Lessons, most: number): Lessons =>
+  lessons.flatMap(({ title, questions }) => {
+    const parts = Math.max(1, Math.ceil(questions.length / most));
+    const size = Math.ceil(questions.length / parts);
+    return Array.from({ length: parts }, (_, i) => ({
+      title,
+      questions: questions.slice(i * size, (i + 1) * size),
+    }));
+  });
 
-const LONGEST_POINT = 320;
-/** A point names its area and what was asked, the most asked first, as far as there is room. */
+const LONGEST_POINT = 600;
+/**
+ * A point names its area and what was asked, the most asked first, as far as there is room. What is
+ * left out is taken evenly from the list, because its first names are often all about one thing.
+ */
 export const pointOf = (name: string, entries: readonly Entry[]): ExamPoints["points"][number] => {
   const count = new Map<string, { text: string; n: number }>();
   for (const { tests } of entries) {
     const x = count.get(same(tests)) ?? { text: tests, n: 0 };
     count.set(same(tests), { ...x, n: x.n + 1 });
   }
-  let text = `${name}: `;
-  for (const [i, x] of [...count.values()].sort((a, b) => b.n - a.n).entries()) {
-    if (i > 0 && text.length + x.text.length > LONGEST_POINT) break;
-    text += `${i ? "; " : ""}${x.text}`;
+  const all = [...count.values()].sort((a, b) => b.n - a.n).map((x) => x.text);
+  const often = [...count.values()].filter((x) => x.n > 1).length;
+  const fits = (list: readonly string[]) =>
+    name.length + 2 + list.join("; ").length <= LONGEST_POINT;
+  let list = all;
+  for (let size = all.length - 1; size > 0 && !fits(list); size -= 1) {
+    const first = Math.min(often, size);
+    const rest = all.slice(first);
+    const step = rest.length / Math.max(1, size - first);
+    list = [
+      ...all.slice(0, first),
+      ...Array.from({ length: size - first }, (_, i) => rest[Math.floor(i * step)]!),
+    ];
   }
+  const text = `${name}: ${list.join("; ")}`;
   return { text, asked: entries.map(({ exam, at }) => ({ exam, at })) };
 };
 /** Every question ends up somewhere, also when the model forgets one or names it twice. */
@@ -260,11 +299,50 @@ export const grouped = (
   entries.forEach((_, i) => {
     if (!home.has(i)) home.set(i, smallest());
   });
-  return lessons.flatMap((x, i) => {
+  const points: ExamPoints["points"] = [];
+  lessons.forEach((x, i) => {
     const own = entries.filter((_, n) => home.get(n) === i);
-    return own.length ? [pointOf(`${area}, ${x.title}`, own)] : [];
+    if (own.length === 0) return;
+    const point = pointOf(`${area}, ${x.title}`, own);
+    // A point is known by its text. Two parts that ask the same are one.
+    const twin = points.find((y) => y.text === point.text);
+    if (twin) twin.asked.push(...point.asked);
+    else points.push(point);
   });
+  return points;
 };
+
+interface StagePlan {
+  title: string;
+  goal: string;
+  covers?: string[];
+}
+/**
+ * A small model puts what is left into its last stage. The areas of the exam then become stages of
+ * their own, and the last one stays for practice.
+ */
+export const divided = (
+  stages: readonly StagePlan[],
+  asked: ReadonlySet<string>,
+  most: number,
+): StagePlan[] =>
+  stages.flatMap((stage, at) => {
+    const { covers = [] } = stage;
+    if (covers.length <= most || !covers.every((x) => asked.has(x))) return [stage];
+    const parts = Math.ceil(covers.length / (most - 1));
+    const size = Math.ceil(covers.length / parts);
+    const own = Array.from({ length: parts }, (_, i) => {
+      const points = covers.slice(i * size, (i + 1) * size);
+      const areas = [...new Set(points.map((x) => x.split(/[,:]/)[0]!.trim()))];
+      const names = points.map((x) => x.split(":")[0]!.split(", ").at(-1)!);
+      return {
+        title: areas.slice(0, 3).join(", "),
+        goal: [...new Set(names)].join(", "),
+        covers: points,
+      };
+    });
+    return at === stages.length - 1 ? [...own, { ...stage, covers: [] }] : own;
+  });
 
 export const timesAsked = (p: Project, point: string): number =>
   p.exam?.points.find((x) => x.text === point)?.asked.length ?? 0;

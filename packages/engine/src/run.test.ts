@@ -378,7 +378,7 @@ describe("improving", () => {
     const title = plannedSteps(p)[0]!.title;
     const again = { ...more, steps: [{ ...more.steps[0]!, title }] };
     const failed = await finish(askForSteps(p, "More"), model({ more: again }).services);
-    expect(failed.addition!.failed).toContain("repeat an earlier step");
+    expect(failed.addition!.failed).toContain("title of an earlier step");
     expect(failed.trouble).toBeNull();
     expect(failed.stages).toEqual(p.stages);
     // Saved by a version that did not know this.
@@ -829,10 +829,62 @@ it("sends a plan back that is in English when the learner reads French", async (
   const { services, asked } = model();
   const p = await runJob(french(start()), { kind: "scope" }, services);
   expect(p.trouble?.message).toContain("again in French");
-  expect(asked).toEqual(["scope", "scope", "scope"]);
+  // Three rounds of three answers, each round from the beginning.
+  expect(asked).toEqual(Array.from({ length: 9 }, () => "scope"));
   // Somebody who learns English in French meets a lot of it.
   const english = model({ scope: { ...scope, subject: "speaking_a_foreign_language" } });
   expect((await runJob(french(start()), { kind: "scope" }, english.services)).trouble).toBeNull();
+});
+
+it("starts a plan over with other seeds, and never stops for a title that is there already", async () => {
+  const { services } = model();
+  const good = services.ask.bind(services);
+  let p = start();
+  const seeds: number[] = [];
+  const bad = {
+    ...services,
+    ask: (x: Parameters<Services["ask"]>[0]) => {
+      seeds.push(x.seed);
+      return x.seed < 5 ? Promise.resolve({}) : good(x);
+    },
+  };
+  p = await runJob(p, nextJob(p)!, bad);
+  expect(p.trouble).toBeNull();
+  expect(seeds.slice(0, 5)).toEqual([1, 2, 3, 4, 5]);
+
+  while (nextJob(p)!.kind !== "steps") p = await runJob(p, nextJob(p)!, services);
+  p = await runJob(p, nextJob(p)!, services);
+  const before = plannedSteps(p);
+  const step = (title: string, needs: number[]) => ({
+    title,
+    goal: "Explain it well",
+    minutes: 10,
+    needs,
+    topics: ["Signs", "Care"].map((label) => ({ label, detail: `${label} of it` })),
+    search: title,
+  });
+  const n = before.length;
+  const said: string[] = [];
+  const next = await runJob(p, nextJob(p)!, {
+    ...services,
+    ask: ({ messages }) => {
+      said.push(messages.at(-1)!.content);
+      return Promise.resolve({
+        steps: [
+          step("Fresh idea", [n]),
+          step(before[0]!.title.toUpperCase(), [n + 1]),
+          step("Its use", [n + 1, n + 2]),
+        ],
+      });
+    },
+  });
+  expect(next.trouble).toBeNull();
+  expect(said).toHaveLength(2);
+  expect(said[1]).toContain(`"${before[0]!.title.toUpperCase()}"`);
+  const [fresh, use, ...rest] = plannedSteps(next).slice(n);
+  expect([fresh!.title, use!.title, rest.length]).toEqual(["Fresh idea", "Its use", 0]);
+  // What needed the copy needs the step itself.
+  expect(use!.needs).toEqual([fresh!.id, before[0]!.id]);
 });
 
 it("looks up the topic itself when the names of the model lead nowhere", async () => {

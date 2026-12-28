@@ -2,14 +2,18 @@ import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
 import {
   askedIn,
+  divided,
+  evened,
   examParts,
   grouped,
   isGathered,
   questionsFor,
+  pointOf,
   questionsIn,
   sharesOf,
   timesAsked,
 } from "./exam.ts";
+import { planAgain } from "./improve.ts";
 import { upcoming } from "./line.ts";
 import {
   giveMaterials,
@@ -46,13 +50,14 @@ const services = (): Services => ({
     const text = messages.map((m) => m.content).join("\n");
     if ("isPlan" in properties)
       return Promise.resolve({ isPlan: "exam", points: [], alsoNamed: [] });
-    if ("lessons" in properties)
+    if ("lessonOf" in properties) {
+      const { properties: numbers } = properties["lessonOf"] as { properties: object };
       return Promise.resolve({
-        lessons: [
-          { title: "First help", questions: [1, 2, 3, 3, 99] },
-          { title: "Later care", questions: [3, 4, 5] },
-        ],
+        titles: ["First help", "Later care"],
+        // A model that puts nearly everything into the first lesson.
+        lessonOf: Object.fromEntries(Object.keys(numbers).map((n) => [n, n === "n1" ? 2 : 1])),
       });
+    }
     return Promise.resolve(
       Object.fromEntries(
         Object.keys(properties).map((key) => {
@@ -109,7 +114,9 @@ describe("the paper of an exam", () => {
     const counts = p.exam!.points.map((x) => x.asked.length);
     expect(counts.reduce((a, b) => a + b)).toBe(24);
     const about = (area: string) => pointsOf(p).filter((x) => x.startsWith(area)).length;
-    expect(about("heart")).toBe(2);
+    expect(about("heart")).toBe(4);
+    // Planned again, the same questions are put together again, and no paper is read twice.
+    expect(nextJob(planAgain({ ...p, stages: [] }, "More"))?.kind).toBe("gather");
     expect(about("skin") + about("lung")).toBeGreaterThan(0);
     expect(givenForPlan(p)).toContain(`(${timesAsked(p, pointsOf(p)[0]!)} questions)`);
     expect(isGathered(p)).toBe(true);
@@ -162,6 +169,61 @@ it("no question is lost or counted twice in groups", () => {
   ]);
   expect(points.flatMap((x) => x.asked.map((y) => y.at)).sort()).toEqual([0, 1, 2, 3, 4]);
   expect(points[0]!.text).toMatch(/^Heart, One: thing 0; thing 1/);
+});
+it("a big group is cut, and its point speaks about all of it", () => {
+  const all = Array.from({ length: 50 }, (_, i) => i + 1);
+  const cut = evened(
+    [
+      { title: "Mind", questions: all },
+      { title: "None", questions: [] },
+    ],
+    20,
+  );
+  expect(cut.map((x) => x.questions.length)).toEqual([17, 17, 16, 0]);
+  const entries = all.map((n) => ({
+    exam: "a",
+    at: n,
+    tests: n === 40 || n === 41 ? "asked twice" : `the signs of illness number ${n}`,
+  }));
+  const { text, asked } = pointOf("Mind", entries);
+  expect(asked).toHaveLength(50);
+  expect(text.length).toBeLessThanOrEqual(600);
+  expect(text).toMatch(/^Mind: asked twice; the signs of illness number 1;/);
+  expect(text).toMatch(/number (4[4-9]|50)$/);
+});
+it("several exams get more points than one", () => {
+  const p = project("x");
+  const points = (count: number) => {
+    const asked = Array.from({ length: count }, (_, at) => ({
+      at,
+      area: `a${at % 12}`,
+      tests: `t${at}`,
+    }));
+    const request = { ...p.request, depth: "deep" as const };
+    return sharesOf({ ...p, request, materials: [{ ...p.materials[0]!, kind: "exam", asked }] })
+      .map((x) => x.points)
+      .reduce((a, b) => a + b);
+  };
+  expect(points(180)).toBeLessThanOrEqual(36);
+  expect(points(730)).toBe(48);
+});
+it("a last stage that got everything is divided, and stays for practice", () => {
+  const covers = ["Eyes, Cornea: a", "Eyes, Lens: b", "Lungs: c", "Skin: d"];
+  const practice = { title: "The exam", goal: "Pass it", covers };
+  const first = { title: "Start", goal: "Begin", covers: ["Heart: e"] };
+  expect(divided([first, practice], new Set([...covers, "Heart: e"]), 3)).toEqual([
+    first,
+    { title: "Eyes", goal: "Cornea, Lens", covers: covers.slice(0, 2) },
+    { title: "Lungs, Skin", goal: "Lungs, Skin", covers: covers.slice(2) },
+    { ...practice, covers: [] },
+  ]);
+  // The points of a course plan have no areas.
+  expect(divided([practice], new Set(), 3)).toEqual([practice]);
+});
+it("two parts that ask the same are one point", () => {
+  const entries = [0, 1].map((at) => ({ exam: "a", at, tests: "the same thing" }));
+  const parts = evened([{ title: "One", questions: [1, 2] }], 1);
+  expect(grouped("Heart", entries, parts)).toMatchObject([{ asked: [{ at: 0 }, { at: 1 }] }]);
 });
 it("areas that are hardly asked about share a point", () => {
   const p = project("x");
@@ -278,5 +340,6 @@ it("a stage with too many points is sent back, but not for ever", async () => {
   );
   expect(placed.stages![0]!.steps!.map((x) => x.covers)).toEqual([[second], [first]]);
   expect(await plan(true)).toEqual({ asked: 2, sizes: [5, 5] });
-  expect(await plan(false)).toEqual({ asked: 3, sizes: [10, 0] });
+  // Then code divides it by the areas of the exam.
+  expect(await plan(false)).toEqual({ asked: 3, sizes: [5, 5, 0] });
 });

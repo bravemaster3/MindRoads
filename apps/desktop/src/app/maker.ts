@@ -161,14 +161,20 @@ if (inDesktopApp) void load().catch(() => change({ loaded: true }));
 let turn = 0;
 let modelInUse: string | null = null;
 
+/** The same question with the same seed gets the same answer, so another attempt needs another. */
+let luck = 0;
 const services = {
   fetcher: patient(pageFetcher),
   ask: async (request: Parameters<typeof generateJson>[1]) => {
     const file = modelInUse;
-    const { value, timings } = await generateJson(model, request, (text) => {
-      const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
-      if (words !== pulse.words) beat({ words });
-    });
+    const { value, timings } = await generateJson(
+      model,
+      { ...request, seed: (request.seed ?? 1) + luck },
+      (text) => {
+        const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+        if (words !== pulse.words) beat({ words });
+      },
+    );
     if (file) learnSpeed(file, timings);
     return value;
   },
@@ -278,6 +284,7 @@ const work = async () => {
 
 /** The learner wants this one to go on. It waits in line, or takes the next free moment. */
 export const run = async (id: Id, first = false) => {
+  luck = Math.floor(Math.random() * 1_000_000);
   change({ problem: null, ...(first ? { ahead: id } : {}) });
   await edit(id, (p) => ({ ...p, paused: false }));
   void work();

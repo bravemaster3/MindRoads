@@ -132,6 +132,7 @@ const Row = ({ fit }: { fit: Fit }) => {
     <li>
       <h3>{model.name}</h3>
       <Expect fit={fit} />
+      {fit.place && <p>{t(`models.use.${model.quality}` as "models.use.1")}</p>}
       {fit.place && !fit.freeNow && <p>{t("models.notNow")}</p>}
       {!fit.diskOk && <p>{t("models.noDiskFor")}</p>}
       {fit.installed ? (
@@ -194,6 +195,14 @@ export const ModelsPage = () => {
       <h1 className="mr-display">{t("models.title")}</h1>
       <p className="mr-note">{t("models.intro")}</p>
       <Suggestion />
+      {fits.some((f) => f.place) && (
+        <section className="mr-guide">
+          <h2>{t("models.guide")}</h2>
+          <p>{t("models.guide.rule")}</p>
+          <p>{t("models.guide.check")}</p>
+          <p>{t("models.guide.change")}</p>
+        </section>
+      )}
       {computer && (
         <section>
           <div className="mr-row">

@@ -57,13 +57,14 @@ const core = async (
       return Object.fromEntries(
         keys.map((key) => [key, { tests: `how a ${key} divider works`, area: "Circuits" }]),
       );
-    if (keys.includes("lessons"))
+    if (keys.includes("lessonOf")) {
+      const { lessonOf } = schema.properties as { lessonOf: { properties: object } };
+      const numbers = Object.keys(lessonOf.properties);
       return {
-        lessons: [
-          { title: "Dividers", questions: [1, 2] },
-          { title: "Noise", questions: [3] },
-        ],
+        titles: ["Dividers", "Noise"],
+        lessonOf: Object.fromEntries(numbers.map((x, i) => [x, i % 3 === 2 ? 2 : 1])),
       };
+    }
     if (keys.includes("isPlan") && asked.includes("Which answer is best"))
       return { isPlan: "exam", points: [], alsoNamed: [] };
     if (keys.includes("isPlan"))
@@ -665,7 +666,19 @@ test("a busy graphics card changes the suggestion", async ({ page }) => {
   await page.goto("/?lang=en#/models");
   await expect(page.getByText("Card X, 7 GB free of 16 GB")).toBeVisible();
   await expect(page.getByText(/writes better and fits too/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Which one to choose" })).toBeVisible();
+  await expect(page.getByText(/^Choose it for exams/)).toBeVisible();
   await check(page, "models-card");
+});
+
+test("says what each model is good for where one is chosen", async ({ page }) => {
+  await core(page, { models: ["gemma-4-e2b-it-q4_k_m.gguf", "gemma-4-12b-it-q4_k_m.gguf"] });
+  await page.goto("/?lang=en#/new");
+  await page.getByLabel("Model that writes it").selectOption({ label: "Gemma 4 E2B" });
+  await expect(page.getByText(/Do not choose it for an exam/)).toBeVisible();
+  await page.getByLabel("Model that writes it").selectOption({ label: "Gemma 4 12B" });
+  await expect(page.getByText(/^Choose it for exams/)).toBeVisible();
+  await check(page, "new-which-model");
 });
 
 test("without internet it says so, and goes on only when told", async ({ page }) => {

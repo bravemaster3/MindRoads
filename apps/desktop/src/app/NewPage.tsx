@@ -178,6 +178,9 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
             </label>
           )}
         </div>
+        {fit && models.installed.length > 1 && (
+          <p className="mr-note">{t(`models.use.${fit.model.quality}` as "models.use.1")}</p>
+        )}
         {fit && (!fit.freeNow || !fit.place) && (
           <Notice tone="warning">{t("new.full", { name: fit.model.name })}</Notice>
         )}

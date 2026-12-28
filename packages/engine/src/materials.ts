@@ -319,7 +319,9 @@ export const givenForPlan = (p: Project, use = "The roadmap must teach all of th
           `The learner gave ${exam ? "papers of an exam" : "a course plan"}. It asks for these points.${exam} ${use}\n${points
             .map((x, i) => {
               const times = timesAsked(p, x);
-              return `${i + 1}. ${x}${times ? ` (${times} questions)` : ""}`;
+              // The names are enough here. The steps of each stage are planned with the whole point.
+              const short = times && x.length > 260 ? `${x.slice(0, 260)} …` : x;
+              return `${i + 1}. ${short}${times ? ` (${times} questions)` : ""}`;
             })
             .join("\n")}`,
         ]

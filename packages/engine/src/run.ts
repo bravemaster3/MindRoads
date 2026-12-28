@@ -117,11 +117,15 @@ import {
   examMessages,
   examParts,
   GROUP_VERSION,
+  divided,
+  evened,
   groupDraft,
   grouped,
   groupMessages,
   isGathered,
   pointOf,
+  lessonsIn,
+  mostIn,
   sharesOf,
   timesAsked,
   type ExamPoints,
@@ -566,15 +570,61 @@ type StepDraft = z.infer<typeof StepsDraft>["steps"][number];
 const stepProblems = (p: Project, before: PlannedStep[], steps: StepDraft[]) => {
   const titles = new Set(before.map((x) => x.title.toLowerCase()));
   const own = steps.map((x) => x.title.toLowerCase());
+  const again = steps.filter((_, i) => titles.has(own[i]!) || own.indexOf(own[i]!) !== i);
   return [
-    ...(own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
-      ? ["two steps have the same title, or repeat an earlier step"]
+    ...(again.length
+      ? [
+          `these steps have the title of an earlier step: ${again.map((x) => `"${x.title}"`).join(", ")}. Leave them out, or teach something else under another title`,
+        ]
       : []),
     ...planInEnglish(
       p,
       steps.flatMap((x) => [x.title, x.goal, ...x.topics.map((t) => t.detail)]),
     ),
   ];
+};
+/**
+ * A model may write an earlier step once more, however often it hears about it. Without the copies
+ * the rest is a good plan, and what needed a copy needs the step itself.
+ */
+const withoutCopies = <T extends StepDraft>(before: PlannedStep[], steps: T[]): T[] => {
+  const numbers = new Map(before.map((x, i) => [x.title.toLowerCase(), i + 1]));
+  const kept: T[] = [];
+  const now = steps.map((x) => {
+    const title = x.title.toLowerCase();
+    const known = numbers.get(title);
+    if (known) return known;
+    numbers.set(title, before.length + kept.push(x));
+    return before.length + kept.length;
+  });
+  return kept.map((x) => ({
+    ...x,
+    needs: x.needs.map((n) => (n > before.length ? (now[n - before.length - 1] ?? n) : n)),
+  }));
+};
+/** Copies are sent back once, and left out after that. Fewer than `least` steps are no plan. */
+const newSteps = <S extends StepDraft, T extends { steps: S[] }>(
+  p: Project,
+  before: PlannedStep[],
+  schema: z.ZodType<T>,
+  least: number,
+  problems: (draft: T) => string[],
+) => {
+  let patience = 1;
+  return (answer: unknown) => {
+    const read = reading(schema, (draft) => {
+      const rest = withoutCopies(before, draft.steps);
+      const copies = rest.length < draft.steps.length;
+      const strict = rest.length < least || (copies && (patience -= 1) >= 0);
+      return [...stepProblems(p, before, strict ? draft.steps : rest), ...problems(draft)];
+    })(answer);
+    return read.ok
+      ? {
+          ok: true as const,
+          value: { ...read.value, steps: withoutCopies(before, read.value.steps) },
+        }
+      : read;
+  };
 };
 /** Numbers become ids. */
 const placed = (before: PlannedStep[], steps: StepDraft[]): PlannedStep[] => {
@@ -650,12 +700,14 @@ const planStages = async (p: Project, s: Services, old: PlannedStep[] = []) => {
   });
   return {
     outcomes,
-    stages: stages.map(({ covers: _, ...x }, at) => ({
-      id: newId(),
-      ...x,
-      steps: null,
-      ...(points.length ? { covers: points.filter((_, i) => home[i] === at) } : {}),
-    })),
+    stages: divided(
+      stages.map(({ covers: _, ...x }, at) => ({
+        ...x,
+        ...(points.length ? { covers: points.filter((_, i) => home[i] === at) } : {}),
+      })),
+      new Set(p.exam?.points.map((x) => x.text)),
+      MOST_IN_STAGE,
+    ).map((x) => ({ id: newId(), ...x, steps: null })),
   };
 };
 
@@ -678,7 +730,7 @@ const planSteps = async (
     jsonSchemaOf(Draft),
     // About 450 for each step.
     wanted.length > 6 ? 5000 : 3500,
-    reading(Draft, ({ steps }) => [...stepProblems(p, before, steps), ...missing(steps)]),
+    newSteps(p, before, Draft, 2, ({ steps }) => missing(steps)),
   );
   const taught = draft.steps.map((x) =>
     pick(points, x.covers).filter((point) => !timesAsked(p, point) || wanted.includes(point)),
@@ -850,16 +902,27 @@ const gather = async (p: Project, s: Services): Promise<Project> => {
       points.push(pointOf(area, share.entries));
       continue;
     }
-    const Draft = groupDraft(share.points);
+    const count = share.entries.length;
+    const Draft = groupDraft(share.points, count);
+    const most = mostIn(count, share.points);
+    let patience = 1;
     try {
-      const { lessons } = await insist(
+      const answer = await insist(
         s,
         groupMessages(area, share.entries, share.points, p.request.language),
         jsonSchemaOf(Draft),
-        2000,
-        reading(Draft),
+        3000,
+        reading(Draft, (x) => {
+          const full = lessonsIn(x).filter((y) => y.questions.length > most);
+          return full.length && (patience -= 1) >= 0
+            ? full.map(
+                (y) =>
+                  `"${y.title}" has ${y.questions.length} of ${count}. At most ${most}: make other titles that divide them`,
+              )
+            : [];
+        }),
       );
-      points.push(...grouped(area, share.entries, lessons));
+      points.push(...grouped(area, share.entries, evened(lessonsIn(answer), most)));
     } catch (error) {
       if (!(error instanceof GaveUp)) throw error;
       points.push(pointOf(area, share.entries));
@@ -876,10 +939,7 @@ const planMore = async (p: Project, s: Services): Promise<Project> => {
     addMessages(p),
     jsonSchemaOf(AddDraft),
     3000,
-    reading(AddDraft, (x) => [
-      ...stepProblems(p, before, x.steps),
-      ...planInEnglish(p, [x.title, x.goal]),
-    ]),
+    newSteps(p, before, AddDraft, 1, (x) => planInEnglish(p, [x.title, x.goal])),
   );
   return used(
     {
@@ -1407,8 +1467,18 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
  * Does one job and returns the project with its result. A model's mistakes are part of the
  * result. It throws only when the job could not be done at all, such as when the model is gone.
  */
+const ROUNDS = 3;
+const planFailed = (p: Project, job: Job) =>
+  p.trouble?.kind === "failed" ||
+  (job.kind === "replan" && Boolean(p.revision?.failed)) ||
+  (job.kind === "extend" && Boolean(p.addition?.failed));
 export const runJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
-  const next = await doJob(p, job, s);
+  let next = await doJob(p, job, s);
+  // One bad answer pulls the next ones along. Nobody should find a plan that stopped for that.
+  for (let round = 1; round < ROUNDS && planFailed(next, job); round += 1) {
+    const luck = round * TRIES;
+    next = await doJob(p, job, { ...s, ask: (x) => s.ask({ ...x, seed: x.seed + luck }) });
+  }
   return "step" in job && next.wishes[job.step]?.auto && draftReady(next, job.step)
     ? keepDraft(next, job.step)
     : next;

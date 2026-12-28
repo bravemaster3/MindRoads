@@ -198,15 +198,19 @@ export const goBackTo = (p: Project, id: Id, index: number): Project => {
 };
 
 /** The plan is made again from the start, with the wish of the learner in it. */
-export const planAgain = (p: Project, wish: string): Project => ({
-  ...p,
-  request: {
-    ...p.request,
-    wishes: [...(p.request.wishes ?? []), wish.trim().slice(0, LONGEST_WISH)],
-  },
-  stages: null,
-  earlierPlan: p.stages,
-});
+export const planAgain = (p: Project, wish: string): Project => {
+  // What the exams ask is put together once more. That takes some minutes, but no new reading.
+  const { exam: _, ...rest } = p;
+  return {
+    ...rest,
+    request: {
+      ...p.request,
+      wishes: [...(p.request.wishes ?? []), wish.trim().slice(0, LONGEST_WISH)],
+    },
+    stages: null,
+    earlierPlan: p.stages,
+  };
+};
 export const planBefore = (p: Project): Project =>
   p.earlierPlan
     ? {
