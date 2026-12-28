@@ -1,4 +1,5 @@
-import type { Id, Roadmap, Source, Step } from "@mindroads/format";
+import type { Content, Id, Roadmap, Source, Step } from "@mindroads/format";
+import type { Material } from "./materials.ts";
 import type { PictureKind } from "./pictures.ts";
 import { mendStep } from "./python.ts";
 
@@ -45,9 +46,13 @@ export interface PlannedStep {
   goal: string;
   minutes: number;
   needs: Id[];
+  /** Good to know first, but not needed. Only roadmaps from a file have these. */
+  helps?: Id[];
   topics: { id: Id; label: string; detail: string }[];
   /** What to look up for this step. */
   search: string;
+  /** The points of a course plan that it teaches. */
+  covers?: string[];
 }
 export interface PlannedStage {
   id: Id;
@@ -55,6 +60,8 @@ export interface PlannedStage {
   goal: string;
   /** Null until this stage is planned. */
   steps: PlannedStep[] | null;
+  /** The points of a course plan that belong here. */
+  covers?: string[];
 }
 export interface Drawing {
   type: PictureKind;
@@ -69,6 +76,8 @@ export interface Written {
   /** The ones that come after it. Projects from before had one at most. */
   later?: Drawing[];
   judged: boolean;
+  /** What a second solution said about the worked example. Lessons from before have none. */
+  example?: "right" | "mended" | "removed";
 }
 /** Steps that the learner misses in a plan that is being written already, or is finished. */
 export interface Addition {
@@ -76,6 +85,17 @@ export interface Addition {
   /** What the model proposes. It becomes part of the plan when the learner says yes. */
   stage?: PlannedStage;
   /** Why it did not work. */
+  failed?: string;
+}
+/**
+ * Another plan for a roadmap that is written already, for example after a curriculum. The one that
+ * is there stays until the learner says yes.
+ */
+export interface Revision {
+  wish: string;
+  outcomes: string[];
+  /** Null until they are planned. */
+  stages: PlannedStage[] | null;
   failed?: string;
 }
 export interface Trouble {
@@ -116,12 +136,24 @@ export interface Project {
   /** Versions from before, oldest first. */
   earlier: Record<Id, Step[]>;
   earlierPlan: PlannedStage[] | null;
+  /** What the learner could do after the earlier plan, when that was something else. */
+  earlierOutcomes?: string[];
   addition: Addition | null;
+  revision: Revision | null;
+  /** Pages and texts that the learner gave. They never leave this computer. */
+  materials: Material[];
+  /** Lessons from before whose worked example is still to be checked. */
+  recheck?: Id[];
   /** Steps that failed, with the reason. They are skipped until somebody tries again. */
   failed: Record<Id, string>;
   trouble: Trouble | null;
   /** Which prompts made it. */
   prompts: string[];
+  /**
+   * It was not made here: it came with the app or from a file, and the learner changes it. The
+   * original is still there, and comes back when this project is deleted.
+   */
+  opened?: Pick<Roadmap, "tags" | "basedOn">;
 }
 
 export const newProject = (
@@ -129,6 +161,7 @@ export const newProject = (
   request: Request,
   model: string,
   created = new Date().toISOString(),
+  materials: Material[] = [],
 ): Project => ({
   version: 1,
   id,
@@ -150,9 +183,81 @@ export const newProject = (
   earlier: {},
   earlierPlan: null,
   addition: null,
+  revision: null,
+  materials,
   failed: {},
   trouble: null,
   prompts: [],
+});
+
+const SUBJECT_OF: Readonly<Record<string, Subject>> = {
+  programming: "programming",
+  language: "language",
+  maths_science: "maths_science",
+  science: "maths_science",
+  technology: "maths_science",
+  music: "music",
+  craft: "craft",
+  crafts: "craft",
+};
+/**
+ * A roadmap that was made elsewhere, so that it can be changed like one that was made here. It
+ * keeps its ids, and with them the progress of the learner. The subject is only a first guess:
+ * the model is asked before the first step is written again.
+ */
+export const projectOf = ({ roadmap, steps, sources }: Content): Project => ({
+  ...newProject(
+    roadmap.id,
+    { topic: roadmap.title, level: roadmap.level, depth: "solid", language: roadmap.language },
+    roadmap.madeWith.model,
+    roadmap.madeWith.date,
+  ),
+  scope: {
+    title: roadmap.title,
+    summary: roadmap.summary,
+    subject: SUBJECT_OF[roadmap.category] ?? "knowledge",
+    field: "",
+    care: Object.values(steps).some((s) => s.blocks.some((b) => b.type === "warning")),
+    outcomes: roadmap.outcomes,
+    assumedKnowledge: roadmap.assumedKnowledge,
+    queries: [],
+  },
+  // Their text was never read here. A page that is needed again is fetched again.
+  pages: Object.fromEntries(
+    Object.entries(sources).map(([id, source]) => [id, { source, text: "" }]),
+  ),
+  stages: roadmap.stages.map((stage) => ({
+    id: stage.id,
+    title: stage.title,
+    goal: stage.title,
+    steps: stage.stepIds.map((id): PlannedStep => {
+      const { title, goal, minutes, topics = [] } = steps[id]!;
+      const before = (kind: "requires" | "helps") =>
+        roadmap.links.filter((l) => l.to === id && l.kind === kind).map((l) => l.from);
+      const helps = before("helps");
+      return {
+        id,
+        title,
+        goal,
+        minutes,
+        needs: before("requires"),
+        ...(helps.length ? { helps } : {}),
+        topics,
+        search: title,
+      };
+    }),
+  })),
+  approved: true,
+  written: Object.fromEntries(
+    Object.entries(steps).map(([id, step]) => [
+      id,
+      { step: mendStep(step), drawing: null, judged: true },
+    ]),
+  ),
+  opened: {
+    tags: roadmap.tags,
+    ...(roadmap.basedOn ? { basedOn: roadmap.basedOn } : {}),
+  },
 });
 
 /** Reads what was saved, also by a version of the app that knew less. */

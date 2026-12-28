@@ -18,8 +18,11 @@ export const Working = ({ job }: { job: Job }) => {
     const timer = setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const phases =
-    job.kind === "extend" ? [] : PLANNING.some((p) => p === job.kind) ? PLANNING : WRITING;
+  const phases = ["extend", "digest", "replan", "example"].includes(job.kind)
+    ? []
+    : PLANNING.some((p) => p === job.kind)
+      ? PLANNING
+      : WRITING;
   const kind = job.kind === "improve" ? "write" : job.kind;
   const at = phases.findIndex((p) => p === kind);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));

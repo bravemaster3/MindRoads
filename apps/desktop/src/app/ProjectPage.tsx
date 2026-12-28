@@ -1,6 +1,9 @@
 import {
   canGoOn,
+  giveMaterials,
   isReady,
+  isRevisionReady,
+  nextJob,
   planAgain,
   planBefore,
   plannedSteps,
@@ -19,33 +22,43 @@ import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { askedToWait } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
-import { useT } from "../i18n.tsx";
+import { Speaking, useT } from "../i18n.tsx";
 import { AddSteps } from "./AddSteps.tsx";
+import { AskForm, useAsk } from "./Ask.tsx";
 import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
+import { PlanAgain } from "./PlanAgain.tsx";
 import { nameOf, useModels } from "./models.ts";
-import { ReadIn, useFollow } from "./Reading.tsx";
-import { useReading } from "./asides.ts";
+import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
+import { useReading, useWords } from "./asides.ts";
 import { Working } from "./Working.tsx";
 
-export const RemoveRoadmap = ({ id }: { id: Id }) => {
+export const RemoveRoadmap = ({
+  id,
+  original = false,
+}: {
+  id: Id;
+  /** It came from elsewhere, so only the changes go. */
+  original?: boolean;
+}) => {
   const { t } = useT();
   const [sure, setSure] = useState(false);
-  if (!sure) return <Button onClick={() => setSure(true)}>{t("make.remove")}</Button>;
+  const title = original ? "make.undo" : "make.remove";
+  if (!sure) return <Button onClick={() => setSure(true)}>{t(title)}</Button>;
   return (
-    <div className="mr-sure" role="group" aria-label={t("make.remove")}>
-      <p>{t("make.removeSure")}</p>
+    <div className="mr-sure" role="group" aria-label={t(title)}>
+      <p>{t(original ? "make.undoSure" : "make.removeSure")}</p>
       <Button
         kind="primary"
         onClick={() => void removeProject(id).then(() => (location.hash = "#/"))}
       >
-        {t("make.removeYes")}
+        {t(original ? "make.undoYes" : "make.removeYes")}
       </Button>
       <Button autoFocus onClick={() => setSure(false)}>
-        {t("make.removeNo")}
+        {t(original ? "make.undoNo" : "make.removeNo")}
       </Button>
     </div>
   );
@@ -134,33 +147,24 @@ export const Shorten = ({ project }: { project: Project }) => {
 /** The plan can be changed by saying what should be different. */
 const PlanWish = ({ project }: { project: Project }) => {
   const { t } = useT();
-  const [wish, setWish] = useState("");
+  const ask = useAsk();
   return (
-    <form
-      className="mr-line"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void edit(project.id, (p) => planAgain(p, wish)).then(() => run(project.id));
-      }}
+    <AskForm
+      ask={ask}
+      label={t("plan.wish")}
+      placeholder={t("plan.wishExample")}
+      submit={t("plan.again")}
+      kind="plain"
+      onSend={(words, given) =>
+        void edit(project.id, (p) => planAgain(giveMaterials(p, given), words)).then(() =>
+          run(project.id),
+        )
+      }
     >
-      <label className="mr-field">
-        {t("plan.wish")}
-        <input
-          type="text"
-          required
-          maxLength={500}
-          value={wish}
-          placeholder={t("plan.wishExample")}
-          onChange={(e) => setWish(e.target.value)}
-        />
-      </label>
-      <Button type="submit" disabled={!wish.trim()}>
-        {t("plan.again")}
-      </Button>
       {project.earlierPlan && (
         <Button onClick={() => void edit(project.id, planBefore)}>{t("plan.before")}</Button>
       )}
-    </form>
+    </AskForm>
   );
 };
 
@@ -236,6 +240,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
   const progress = useProgress();
   const [open, setOpen] = useState<{ step: Id; topic?: Id | undefined } | null>(null);
   const read = useReading(original.id);
+  const words = useWords(original.id, original.request.language);
+  const spoken = languageOf(read.layer?.language ?? original.request.language);
   const project = useMemo(() => read.project(original), [read, original]);
   const { id, scope, stages, approved, trouble } = project;
   const running = maker.running === id && !maker.aside;
@@ -261,6 +267,10 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
         return t("make.steps", { number: j.stage + 1, total: j.total });
       case "extend":
         return t("add.working");
+      case "digest":
+        return t("make.digest");
+      case "replan":
+        return t("replan.working");
       default:
         return t(`make.${j.kind}`, { title: steps.find((s) => s.id === j.step)?.title ?? "" });
     }
@@ -275,6 +285,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
   /** Another roadmap is being written, and this one comes after it. */
   const inLine = !running && maker.running !== null && canGoOn(project);
   const other = maker.projects.find((p) => p.id === maker.running);
+  /** Nothing is written until the learner has chosen between two plans. */
+  const deciding = isRevisionReady(project) && nextJob(project) === null;
   const opened = open && road.steps[open.step];
   return (
     <main className="mr-page">
@@ -282,11 +294,13 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
         {t("road.back")}
       </a>
       <header className="mr-roadhead" style={{ "--cover": coverColour(id) } as CSSProperties}>
-        <h1 className="mr-display">{scope?.title ?? project.request.topic}</h1>
-        {scope && <p>{scope.summary}</p>}
+        <h1 className="mr-display" {...spoken}>
+          {scope?.title ?? project.request.topic}
+        </h1>
+        {scope && <p {...spoken}>{scope.summary}</p>}
         {approved && next && (
           <a className="mr-go" href={`#/road/${id}/${next.id}`}>
-            {t(finished.length > 0 ? "road.continue" : "road.start", { title: next.title })}
+            {words.t(finished.length > 0 ? "road.continue" : "road.start", { title: next.title })}
           </a>
         )}
         {planned && !approved && (
@@ -315,7 +329,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
                     : t("make.inLine", {
                         title: other?.scope?.title ?? other?.request.topic ?? "",
                       })
-                  : t("make.paused")}
+                  : t(deciding ? "replan.decide" : "make.paused")}
               </p>
             )
           )}
@@ -338,7 +352,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
           </Button>
         )}
         {(running || inLine) && <Button onClick={() => void pause(id)}>{t("make.pause")}</Button>}
-        {!running && !inLine && !trouble && !(planned && !approved) && (
+        {!running && !inLine && !trouble && !deciding && !(planned && !approved) && (
           <Button kind="primary" onClick={() => goOn(failed ? tryAgain : undefined)}>
             {t(failed && failed + ready.length === steps.length ? "make.again" : "make.goOn")}
           </Button>
@@ -365,12 +379,19 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
           )}
         </Notice>
       )}
-      {approved && <ReadIn roadmap={id} original={project.request.language} />}
+      {approved && (
+        <ReadIn
+          roadmap={id}
+          original={project.request.language}
+          whole={read.whole(maker.contents[id] ?? null, original)}
+        />
+      )}
       <Shorten project={project} />
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {planned && <ChangeAllSection key={`all-${id}`} project={project} />}
       {approved && <AddSteps key={`add-${id}`} project={project} />}
+      {approved && <PlanAgain key={`plan-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}
@@ -381,8 +402,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
         />
       )}
       {scope && (
-        <aside className="mr-outcomes">
-          <h2>{t("road.outcomes")}</h2>
+        <aside className="mr-outcomes" {...spoken}>
+          <h2>{words.t("road.outcomes")}</h2>
           <ul>
             {scope.outcomes.map((o) => (
               <li key={o}>{o}</li>
@@ -392,55 +413,57 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
       )}
       <RemoveRoadmap id={id} />
       {open && opened && (
-        <StepSheet
-          road={road}
-          stepId={open.step}
-          topicId={open.topic}
-          next={next}
-          onStep={(step) => setOpen({ step })}
-          onClose={() => setOpen(null)}
-        >
-          {isReady(project, open.step) ? undefined : !approved ? (
-            planned && (
+        <Speaking words={words}>
+          <StepSheet
+            road={road}
+            stepId={open.step}
+            topicId={open.topic}
+            next={next}
+            onStep={(step) => setOpen({ step })}
+            onClose={() => setOpen(null)}
+          >
+            {isReady(project, open.step) ? undefined : !approved ? (
+              planned && (
+                <>
+                  <p>{t("make.outline")}</p>
+                  <Button
+                    kind="primary"
+                    onClick={() => {
+                      const first = open.step;
+                      setOpen(null);
+                      goOn((p) => ({ ...p, approved: true, first }), true);
+                    }}
+                  >
+                    {t("make.startHere")}
+                  </Button>
+                  <p>{t("make.startHereNote")}</p>
+                  <PlanTools
+                    key={open.step}
+                    project={project}
+                    step={plannedSteps(original).find((s) => s.id === open.step)!}
+                  />
+                </>
+              )
+            ) : open.step === working ? (
+              <>
+                <p>{t("make.now")}</p>
+                {job && <Working job={job} />}
+              </>
+            ) : project.first === open.step ? (
+              <p>{t("make.isNext")}</p>
+            ) : (
               <>
                 <p>{t("make.outline")}</p>
                 <Button
                   kind="primary"
-                  onClick={() => {
-                    const first = open.step;
-                    setOpen(null);
-                    goOn((p) => ({ ...p, approved: true, first }), true);
-                  }}
+                  onClick={() => void writeNext(id, open.step).then(() => run(id, true))}
                 >
-                  {t("make.startHere")}
+                  {t("make.writeNext")}
                 </Button>
-                <p>{t("make.startHereNote")}</p>
-                <PlanTools
-                  key={open.step}
-                  project={project}
-                  step={plannedSteps(original).find((s) => s.id === open.step)!}
-                />
               </>
-            )
-          ) : open.step === working ? (
-            <>
-              <p>{t("make.now")}</p>
-              {job && <Working job={job} />}
-            </>
-          ) : project.first === open.step ? (
-            <p>{t("make.isNext")}</p>
-          ) : (
-            <>
-              <p>{t("make.outline")}</p>
-              <Button
-                kind="primary"
-                onClick={() => void writeNext(id, open.step).then(() => run(id, true))}
-              >
-                {t("make.writeNext")}
-              </Button>
-            </>
-          )}
-        </StepSheet>
+            )}
+          </StepSheet>
+        </Speaking>
       )}
     </main>
   );

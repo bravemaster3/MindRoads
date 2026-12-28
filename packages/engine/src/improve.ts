@@ -7,8 +7,17 @@ import {
   type Source,
   type Step,
 } from "@mindroads/format";
+import { rank } from "@mindroads/retrieval";
+import { LONGEST_WISH, pointsOf } from "./materials.ts";
 import { picturesFor } from "./pictures.ts";
-import { aboutOf, plannedSteps, withoutStep, type Project, type Written } from "./project.ts";
+import {
+  aboutOf,
+  plannedSteps,
+  withoutStep,
+  type PlannedStep,
+  type Project,
+  type Written,
+} from "./project.ts";
 
 /** How a learner changes what was made: a wish becomes a new version, and the learner chooses. */
 const KEEP = 10;
@@ -21,16 +30,26 @@ const without = <T>(record: Record<Id, T>, id: Id): Record<Id, T> => {
 export const wishFor = (p: Project, id: Id, text: string): Project => ({
   ...p,
   drafts: without(p.drafts, id),
-  wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, 500) } },
+  wishes: { ...p.wishes, [id]: { text: text.trim().slice(0, LONGEST_WISH) } },
 });
 const MAX_RULES = 6;
+/** All rules go into every lesson, and the model has to read the sources too. */
+const RULES_ROOM = 4000;
+const withRule = (rules: readonly string[], rule: string): string[] => {
+  let room = RULES_ROOM;
+  return [...rules.filter((x) => x !== rule), rule]
+    .slice(-MAX_RULES)
+    .reverse()
+    .filter((x) => (room -= x.length) >= 0)
+    .reverse();
+};
 /**
  * One wish for all steps. New versions take the place of the old ones by themselves, because
  * nobody wants to choose twelve times. A step that the learner is changing already gets both
  * wishes, and there they still choose.
  */
 export const wishForAll = (p: Project, text: string): Project => {
-  const rule = text.trim().slice(0, 500);
+  const rule = text.trim().slice(0, LONGEST_WISH);
   if (!rule) return p;
   const wishes = { ...p.wishes };
   const drafts = { ...p.drafts };
@@ -46,8 +65,7 @@ export const wishForAll = (p: Project, text: string): Project => {
       : { text: rule, auto: true };
     delete drafts[id];
   }
-  const rules = [...p.rules.filter((x) => x !== rule), rule].slice(-MAX_RULES);
-  return { ...p, rules, wishes, drafts };
+  return { ...p, rules: withRule(p.rules, rule), wishes, drafts };
 };
 /** Steps that are written from now on no longer follow it. Those that are written stay. */
 export const dropRule = (p: Project, rule: string): Project => ({
@@ -89,7 +107,11 @@ const isMisdrawn = (p: Project, step: Step) => {
 
 /** Lessons that are worth writing again, and why. */
 export const worthRewriting = (p: Project): { reason: "long" | "misdrawn"; ids: Id[] } | null => {
-  const all = Object.entries(p.written).filter(([id]) => !p.drafts[id]);
+  // Somebody else decided how long its lessons are and what they show.
+  if (p.opened) return null;
+  // Lessons of an earlier plan are kept, but nobody reads them.
+  const planned = new Set(plannedSteps(p).map((s) => s.id));
+  const all = Object.entries(p.written).filter(([id]) => planned.has(id) && !p.drafts[id]);
   if (all.some(([, w]) => isMisdrawn(p, w.step)))
     return {
       reason: "misdrawn",
@@ -124,7 +146,7 @@ export const draftReady = (p: Project, id: Id): Step | null => {
   return draft?.judged && draft.drawing === null ? draft.step : null;
 };
 
-const replace = (p: Project, id: Id, next: Written): Project => {
+export const replace = (p: Project, id: Id, next: Written): Project => {
   const old = p.written[id];
   return {
     ...p,
@@ -137,6 +159,30 @@ const replace = (p: Project, id: Id, next: Written): Project => {
 export const keepDraft = (p: Project, id: Id): Project =>
   draftReady(p, id) ? dropWish(replace(p, id, p.drafts[id]!), id) : p;
 
+const hasExample = (w: Written) => w.step.blocks.some((b) => b.type === "worked_example");
+/** Worked examples that nobody has solved a second time, what waits, and what came out. */
+export const examplesOf = (p: Project) => {
+  const all = plannedSteps(p).flatMap(({ id }) => {
+    const w = p.written[id];
+    return w ? [{ id, w }] : [];
+  });
+  const open = all.filter(({ id, w }) => !w.example && !p.drafts[id] && hasExample(w));
+  const waits = new Set(p.recheck);
+  const count = (x: Written["example"]) => all.filter(({ w }) => w.example === x).length;
+  return {
+    unchecked: open.map((x) => x.id),
+    waiting: open.filter((x) => waits.has(x.id)).map((x) => x.id),
+    right: count("right"),
+    mended: count("mended"),
+    removed: count("removed"),
+  };
+};
+export const checkExamples = (p: Project): Project => ({
+  ...p,
+  recheck: examplesOf(p).unchecked,
+});
+export const stopChecking = (p: Project): Project => ({ ...p, recheck: [] });
+
 /** The version from before comes back, and the one of now becomes an earlier one. */
 export const goBackTo = (p: Project, id: Id, index: number): Project => {
   const step = p.earlier[id]?.[index];
@@ -148,16 +194,120 @@ export const goBackTo = (p: Project, id: Id, index: number): Project => {
 /** The plan is made again from the start, with the wish of the learner in it. */
 export const planAgain = (p: Project, wish: string): Project => ({
   ...p,
-  request: { ...p.request, wishes: [...(p.request.wishes ?? []), wish.trim().slice(0, 500)] },
+  request: {
+    ...p.request,
+    wishes: [...(p.request.wishes ?? []), wish.trim().slice(0, LONGEST_WISH)],
+  },
   stages: null,
   earlierPlan: p.stages,
 });
 export const planBefore = (p: Project): Project =>
-  p.earlierPlan ? { ...p, stages: p.earlierPlan, earlierPlan: p.stages } : p;
+  p.earlierPlan
+    ? {
+        ...p,
+        stages: p.earlierPlan,
+        earlierPlan: p.stages,
+        ...(p.earlierOutcomes && p.scope
+          ? {
+              scope: { ...p.scope, outcomes: p.earlierOutcomes },
+              earlierOutcomes: p.scope.outcomes,
+            }
+          : {}),
+      }
+    : p;
+
+/** Another plan for a roadmap that is written. Lessons that still fit find their place in it. */
+export const askForPlan = (p: Project, wish: string): Project =>
+  wish.trim()
+    ? {
+        ...p,
+        revision: { wish: wish.trim().slice(0, LONGEST_WISH), outcomes: [], stages: null },
+      }
+    : p;
+export const dropRevision = (p: Project): Project => ({ ...p, revision: null });
+export const isRevisionReady = (p: Project): boolean =>
+  !!p.revision?.stages && p.revision.stages.every((s) => s.steps !== null);
+/** What would become of the lessons that are there, and what the new plan leaves out. */
+export const compareRevision = (p: Project) => {
+  const next = (p.revision?.stages ?? []).flatMap((s) => s.steps ?? []);
+  const ids = new Set(next.map((s) => s.id));
+  const taught = new Set(next.flatMap((s) => s.covers ?? []));
+  return {
+    gone: plannedSteps(p).filter((s) => !ids.has(s.id)),
+    missing: pointsOf(p).filter((x) => !taught.has(x)),
+    /** What happens to a lesson of the new plan. */
+    fate: (s: PlannedStep): "new" | "again" | "stays" =>
+      !p.written[s.id] ? "new" : s.covers?.length ? "again" : "stays",
+  };
+};
+export const withoutRevised = (p: Project, id: Id): Project => {
+  if (!p.revision?.stages) return p;
+  const { stages } = withoutStep({ ...p, stages: p.revision.stages }, id);
+  return { ...p, revision: { ...p.revision, stages } };
+};
+/** A lesson that the new plan leaves out gets a place in it, in the stage that is most like it. */
+export const keepInRevision = (p: Project, id: Id): Project => {
+  const lesson = compareRevision(p).gone.find((s) => s.id === id);
+  const stages = p.revision?.stages;
+  if (!lesson || !stages?.length) return p;
+  const words = (s: PlannedStep) =>
+    [s.title, s.goal, ...s.topics.flatMap((t) => [t.label, t.detail])].join(" ");
+  const [best] = rank(
+    words(lesson),
+    stages.map((s) => ({
+      sourceId: s.id,
+      title: s.title,
+      text: [s.goal, ...(s.steps ?? []).map(words)].join(" "),
+    })),
+    1,
+  );
+  const home = best?.sourceId ?? stages[0]!.id;
+  const planned = new Set(stages.flatMap((s) => s.steps ?? []).map((s) => s.id));
+  const step = { ...lesson, needs: lesson.needs.filter((n) => planned.has(n)) };
+  return {
+    ...p,
+    revision: {
+      ...p.revision!,
+      stages: stages.map((s) => (s.id === home ? { ...s, steps: [...(s.steps ?? []), step] } : s)),
+    },
+  };
+};
+/**
+ * Lessons that have to teach points of the course plan are written again, because nobody knows
+ * whether they do. The old version stays an earlier one.
+ */
+export const acceptRevision = (p: Project): Project => {
+  if (!p.revision || !isRevisionReady(p)) return p;
+  const { wish, outcomes, stages } = p.revision;
+  const { fate } = compareRevision(p);
+  const again = stages!.flatMap((s) => s.steps ?? []).filter((s) => fate(s) === "again");
+  return {
+    ...p,
+    revision: null,
+    stages,
+    earlierPlan: p.stages,
+    ...(outcomes.length
+      ? { scope: { ...p.scope!, outcomes }, earlierOutcomes: p.scope!.outcomes }
+      : {}),
+    rules: withRule(p.rules, wish),
+    first: null,
+    wishes: {
+      ...p.wishes,
+      ...Object.fromEntries(
+        again.flatMap(({ id }) =>
+          // What the learner asked for one lesson alone is not lost.
+          p.wishes[id] && !p.wishes[id].auto && !p.wishes[id].failed
+            ? []
+            : [[id, { text: wish, auto: true }]],
+        ),
+      ),
+    },
+  };
+};
 
 /** The learner misses something in the plan. What is there stays, and the new steps come after it. */
 export const askForSteps = (p: Project, wish: string): Project =>
-  wish.trim() ? { ...p, addition: { wish: wish.trim().slice(0, 500) } } : p;
+  wish.trim() ? { ...p, addition: { wish: wish.trim().slice(0, LONGEST_WISH) } } : p;
 export const dropAddition = (p: Project): Project => ({ ...p, addition: null });
 /** Takes one step out of the proposal. The last one takes the proposal with it. */
 export const withoutProposed = (p: Project, id: Id): Project => {

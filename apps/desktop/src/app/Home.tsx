@@ -1,5 +1,6 @@
 import { isFinished, isReady, plannedSteps, type Project } from "@mindroads/engine";
 import { RoadmapFileError, type Content } from "@mindroads/format";
+import { minutesOf, todayOf } from "@mindroads/learning";
 import { Notice } from "@mindroads/ui";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { inDesktopApp } from "../host.ts";
@@ -8,6 +9,7 @@ import { RoadArt, Stations, coverColour } from "./Cover.tsx";
 import { openFile, type Entry } from "./library.ts";
 import { useNames, useReading } from "./asides.ts";
 import { useMaker } from "./maker.ts";
+import { useCourses } from "./review.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 
 const cover = (content: Content) =>
@@ -60,6 +62,28 @@ const Card = ({ content }: { content: Content }) => {
   );
 };
 
+/** What comes back today. Nothing is said about days that were missed. */
+const Review = ({ entries }: { entries: Entry[] }) => {
+  const { t } = useT();
+  const { habits } = useProgress();
+  const courses = useCourses(entries);
+  const { now, later, next } = todayOf(courses, habits.minutes, new Date());
+  if (now.length === 0 && later === 0 && !next) return null;
+  return (
+    <section className="mr-card-plain mr-today">
+      <h2>{t("review.title")}</h2>
+      <p>
+        {now.length > 0
+          ? t("review.today", { count: now.length, minutes: minutesOf(now.length) })
+          : t("review.nothing")}
+      </p>
+      <a className={now.length > 0 ? "mr-go" : "mr-plain"} href="#/review">
+        {t(now.length > 0 ? "review.start" : "review.look")}
+      </a>
+    </section>
+  );
+};
+
 /** The question that starts everything. */
 const Ask = () => {
   const { t } = useT();
@@ -78,7 +102,7 @@ const Ask = () => {
           id="ask"
           type="text"
           required
-          maxLength={200}
+          maxLength={2000}
           value={topic}
           placeholder={t("home.askExample")}
           onChange={(e) => setTopic(e.target.value)}
@@ -150,6 +174,7 @@ export const Home = ({ entries }: { entries: Entry[] }) => {
       <h1 className="mr-display">{t(begun ? "home.titleBack" : "home.title")}</h1>
       {inDesktopApp && <Ask />}
       {current && <Hero content={current} />}
+      <Review entries={entries} />
       <div className="mr-row">
         <h2>{t("home.roadmaps")}</h2>
         <button

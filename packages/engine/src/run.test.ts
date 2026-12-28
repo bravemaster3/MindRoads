@@ -23,11 +23,14 @@ import {
   rewriteFailed,
   rewritesOf,
   stopRewriting,
+  checkExamples,
+  examplesOf,
+  stopChecking,
 } from "./improve.ts";
 import type { PictureKind } from "./pictures.ts";
 import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
 import { picturesFor } from "./pictures.ts";
-import { drawing, more, plan, scope, stages, step } from "./samples.ts";
+import { drawing, more, nothingWrong, plan, scope, solution, stages, step } from "./samples.ts";
 import {
   contentOf,
   isFinished,
@@ -70,7 +73,9 @@ type Answers = Partial<
     | "words"
     | "missing"
     | "drawing"
-    | "more",
+    | "more"
+    | "solution"
+    | "worked",
     unknown
   >
 >;
@@ -86,6 +91,7 @@ const model = (answers: Answers = {}) => {
         asked.push(name);
         return Promise.resolve(value);
       };
+      if (keys.includes("results")) return say("solution", answers.solution ?? solution);
       if (keys.includes("risk")) {
         // Sometimes only its first fields are asked for.
         const whole = Object.entries(answers.scope ?? scope);
@@ -104,6 +110,7 @@ const model = (answers: Answers = {}) => {
         planned += 2;
         return say("steps", value);
       }
+      if (keys.includes("parts")) return say("worked", answers.worked ?? nothingWrong);
       if (keys.includes("explanation")) return say("step", answers.step ?? step);
       const inner = (schema as { properties: Record<string, { properties?: object }> }).properties;
       const fields = Object.keys(inner["n1"]?.properties ?? {});
@@ -209,6 +216,32 @@ describe("improving", () => {
     expect(done.wishes).toEqual({});
     expect(done.earlier[id]).toEqual([old.step]);
     expect(JSON.stringify(done.written[id])).not.toContain("Many words");
+  });
+  it("checks the examples of lessons from before, when the learner asks for it", async () => {
+    const { p, id } = await ready();
+    expect(examplesOf(p)).toMatchObject({ unchecked: [], right: plannedSteps(p).length });
+    const { example: _, ...before } = p.written[id]!;
+    const old: Project = { ...p, written: { ...p.written, [id]: before } };
+    expect(nextJob(old)).toBeNull();
+    const asked = checkExamples(old);
+    expect(nextJob(asked)).toEqual({ kind: "example", step: id });
+    expect(nextJob(stopChecking(asked))).toBeNull();
+    const same = await finish(asked, model().services);
+    expect(same.written[id]).toEqual(p.written[id]);
+    expect(same.earlier).toEqual(p.earlier);
+
+    const worked = { ...nothingWrong, wrong: "The last step.", parts: ["One step.", "It is 4 V."] };
+    const mended = await finish(asked, model({ worked }).services);
+    expect(mended.earlier[id]).toEqual([before.step]);
+    expect(examplesOf(mended)).toMatchObject({ mended: 1, unchecked: [], waiting: [] });
+    expect(JSON.stringify(mended.written[id]!.step.blocks)).toContain("It is 4 V.");
+    // The old version was never checked, so it can be checked again.
+    expect(examplesOf(goBackTo(mended, id, 0)).unchecked).toEqual([id]);
+
+    const broken = model({ solution: { ...solution, canBeSolved: "no" } }).services;
+    const removed = await finish(asked, broken);
+    expect(removed.written[id]!.step.blocks.some((b) => b.type === "worked_example")).toBe(false);
+    expect(examplesOf(removed)).toMatchObject({ removed: 1, unchecked: [] });
   });
   it("says why a change did not work, and keeps the step", async () => {
     const { p, id } = await ready();

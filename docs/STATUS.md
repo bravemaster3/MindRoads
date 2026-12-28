@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-28. **Phase 2 is under way: the app makes roadmaps with a local model. Phase 0 has one open check.**
+Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
 
 ## Done
 
@@ -8,7 +8,9 @@ Updated: 2026-12-28. **Phase 2 is under way: the app makes roadmaps with a local
 - `format`: the whole roadmap, versions, canonical JSON and hashes, comparing, combining, `.mindroad` files, JSON Schema.
 - `renderers`: every block type, and every visual type except `simulation`.
 - App: home, roadmap and step screens with four example roadmaps (piano, orbits, bread, electronics). The map, its topics and the boxes in drawings open for details. Progress and opened files are remembered.
-- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in manuals, open textbooks, review articles, Wikipedia, Wikiversity, Wikibooks and the works that articles refer to ([record](decisions/0010-varied-sources-and-snippets.md)), guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map with signs of life, pause and go on. Steps and plans change by saying what should be different, with old and new side by side ([record](decisions/0008-changing-steps-and-videos.md)). Videos play inside a step. Lessons are a summary, short cards with pictures or code, and then a test on its own screen ([record](decisions/0011-short-lessons-then-a-test.md)). Things that have a place or a shape are drawn as sketches, which code checks and lays out, and each subject has its own kinds of pictures ([record](decisions/0012-pictures-that-fit-the-subject.md)). One wish can change all steps, also those that are not written yet, and a finished roadmap can get more steps. Any roadmap can be read in another language, and each snippet can be had in another programming language, made on the computer when asked ([record](decisions/0013-other-languages-beside-the-original.md)). Every lesson ends with the step before and the next one, chosen from what the learner finished and what each step needs (`next.ts`). Several roadmaps wait in a line, and unfinished ones go on when the app opens, unless the learner paused them. The app looks at the computer, suggests a model that fits, downloads it and measures it ([record](decisions/0009-choosing-a-model.md)).
+- Phase 2, first part: engine from a typed topic to a checked step ([record](decisions/0007-roadmap-engine.md)), search in manuals, open textbooks, review articles, Wikipedia, Wikiversity, Wikibooks and the works that articles refer to ([record](decisions/0010-varied-sources-and-snippets.md)), guarded page reading and a database in the core, create form, plan to look over (rename, take out), live map with signs of life, pause and go on. Steps and plans change by saying what should be different, with old and new side by side ([record](decisions/0008-changing-steps-and-videos.md)). Videos play inside a step. Lessons are a summary, short cards with pictures or code, and then a test on its own screen ([record](decisions/0011-short-lessons-then-a-test.md)). Things that have a place or a shape are drawn as sketches, which code checks and lays out, and each subject has its own kinds of pictures ([record](decisions/0012-pictures-that-fit-the-subject.md)). One wish can change all steps, also those that are not written yet, and a finished roadmap can get more steps. Roadmaps that came with the app or from a file can be changed too, and their original comes back when asked. Any roadmap can be read in another language, and each snippet can be had in another programming language, made on the computer when asked ([record](decisions/0013-other-languages-beside-the-original.md)). Every lesson ends with the step before and the next one, chosen from what the learner finished and what each step needs (`next.ts`). Several roadmaps wait in a line, and unfinished ones go on when the app opens, unless the learner paused them. The app looks at the computer, suggests a model that fits, downloads it and measures it ([record](decisions/0009-choosing-a-model.md)).
+- A list of everything that is being made, in its real order, with what waits for the learner. It opens from the top of every page ([record](decisions/0014-the-line-and-the-learner.md)).
+- Phase 3, first part ([record](decisions/0014-the-line-and-the-learner.md)): what a learner did is kept in the database of the app, apart from roadmaps. Questions from finished lessons come back on a schedule (FSRS), within the time that the learner chose. Hints open in order, in three help styles. Learners can say how sure they are, and see later how often that was right. Each finished stage has a check without help.
 - Setup guide for a new computer: [SETUP.md](SETUP.md), tried on a second Windows computer.
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
 
@@ -16,7 +18,17 @@ Updated: 2026-12-28. **Phase 2 is under way: the app makes roadmaps with a local
 
 - The visuals, sound and job on real macOS and Linux computers. CI only builds the app there.
 
+- Worked examples are solved a second time before anybody sees them, and lessons from before can be checked on request ([record](decisions/0016-checked-examples-and-the-words-around-a-lesson.md)).
+- Requests can hold links and long texts ([record](decisions/0015-links-and-course-plans.md)). The app reads a link as soon as it is typed or pasted, shows what it read, and does not start before every page was read or left out. The model takes the points out of a curriculum, with the words of the page as proof.
+- A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
+
 ## Next
+
+The rest of Phase 3:
+
+- The tutor, with the first and the fourth step of the hint ladder (a question back, and a similar worked example). It needs the tests that it cannot be talked into the answer.
+- Explaining back in own words, compared by the model. Today the learner compares alone.
+- Projects at the end of stages in roadmaps that the app makes, and less help in later steps.
 
 The rest of Phase 2:
 
@@ -31,8 +43,9 @@ The rest of Phase 2:
 - In the plan, steps cannot be moved yet.
 - The app does not search YouTube itself. That would need a key from Google for everybody, and nobody should have to arrange one. It opens the search in the browser.
 - The list of models comes with the app. Updating it from the hub, signed, is Phase 4.
-- What was done away from the screen, and answers in own words, the learner marks alone. The result of a test is shown and not kept yet. The full hint ladder, reviews and help styles are Phase 3.
-- Progress and opened files live in the web view of the app. They move to the database in Phase 3. Roadmaps made in the app are in the database.
+- What was done away from the screen, and answers in own words, the learner marks alone. Such questions do not come back in the review.
+- Opened files live in the web view of the app. Progress and roadmaps made in the app are in the database. What the web view kept about progress before is copied once and left there.
+- A question comes back with its parts in other places. The same idea with other numbers or words needs the model, and is not built.
 - Comparing and combining have no screens yet (Phase 6).
 
 ## Known problems
@@ -48,8 +61,15 @@ The rest of Phase 2:
 - Snippets in lessons are looked at twice by the model, but never run. One of the 12 in the long lessons did not work. All 7 in the short ones did.
 - Code checks where things lie in a sketch, but not sums that a model writes into a box or a table. One of the rewritten lessons on zonal statistics says that the mean of 10, 15, 20 and 25 is 15. It is 17.5.
 - Translated lessons and converted snippets were tried with Gemma 4 12B only: Swedish and Arabic, and three snippets. One of the three, from Python to R, was wrong.
-- The interface itself is in English and French only, also around a lesson in another language.
+- The interface itself is in English and French only. The words around a lesson, such as headings, hints and the test, follow the language of the lesson ([record](decisions/0016-checked-examples-and-the-words-around-a-lesson.md)). In the review, where questions come from several courses, they follow the app.
+- Plans in another language that were made before 2026-12-28 can have goals in English. New plans are sent back when two or more are.
 - Small models still write wrong sentences now and then. Facts without a source are marked, but not every sentence is a listed fact.
+- In a graph, the last number under the axis can be cut off ("1,000" in the lesson about flour).
+- Deleting a roadmap leaves what the learner did with it in the database.
+  - Worked examples are solved a second time, by the same model. In a trial with Gemma 4 12B on the 11 electronics lessons, the wrong results that were known (resistance of a thermistor, voltage of a converter, a circuit that was not closed) were mended or replaced, and right ones stayed. Two solutions can still share a mistake, and nobody checks whether an example is wise: a new one put 10 ohm across 9 V, which gets hot. A check takes half a minute to a minute and a half for each lesson on a graphics card, and was not tried with smaller models.
+- PDF files cannot be read, and neither can pages that need a login. Their text can be pasted. Of a link only that one page is read, not the pages behind it.
+- When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
+- A link in a wish that was made before links could be read is still only an address. It has to be given again.
 - pnpm keeps linked folders in its store. On Windows, CI does not cache them, because they come back unreadable.
 - pnpm warns that `enableGlobalVirtualStore` gets a new name in pnpm 13.
 - `domutils` is pinned in `pnpm-workspace.yaml` because of known vulnerabilities.

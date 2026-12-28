@@ -3,6 +3,7 @@ import en from "./messages/en.json" with { type: "json" };
 import fr from "./messages/fr.json" with { type: "json" };
 
 export * from "./app.ts";
+export * from "./words.ts";
 
 export type MessageKey = keyof typeof en;
 export const catalogues: Record<string, Partial<Record<MessageKey, string>>> = { en, fr };

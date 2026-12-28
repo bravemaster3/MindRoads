@@ -1,11 +1,13 @@
 import {
   addResource,
   draftReady,
+  giveMaterials,
   dropWish,
   goBackTo,
   keepDraft,
   removeBlock,
   wishFor,
+  type Material,
   type Project,
 } from "@mindroads/engine";
 import type { Step } from "@mindroads/format";
@@ -14,8 +16,10 @@ import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
-import { ChangeAll, IDEAS } from "./ChangeAll.tsx";
+import { AskForm, useAsk } from "./Ask.tsx";
+import { ChangeAll, IDEAS, NeedsModel } from "./ChangeAll.tsx";
 import { edit, editNow, run, useMaker } from "./maker.ts";
+import { SeeQueue } from "./SeeQueue.tsx";
 import { Working } from "./Working.tsx";
 
 /** The old and the new version, one press apart. Nothing changes until the learner chooses. */
@@ -62,12 +66,12 @@ export const VersionBar = ({
 const Change = ({ project, step }: { project: Project; step: Step }) => {
   const { t } = useT();
   const maker = useMaker();
-  const [text, setText] = useState("");
+  const asking = useAsk();
   const wish = project.wishes[step.id];
-  const ask = (words: string) => {
-    setText("");
-    void edit(project.id, (p) => wishFor(p, step.id, words)).then(() => run(project.id));
-  };
+  const ask = (words: string, given: Material[] = []) =>
+    void edit(project.id, (p) => wishFor(giveMaterials(p, given, step.id), step.id, words)).then(
+      () => run(project.id),
+    );
   if (draftReady(project, step.id))
     return (
       <Notice tone="good">
@@ -88,7 +92,9 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
         {here?.step === step.id ? (
           <Working job={here} />
         ) : maker.running ? (
-          <p>{t("change.waits")}</p>
+          <p>
+            {t("change.waits")} <SeeQueue />
+          </p>
         ) : (
           <Button kind="primary" onClick={() => void run(project.id)}>
             {t("make.goOn")}
@@ -107,6 +113,7 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
   }
   return (
     <>
+      <NeedsModel />
       {wish?.failed && <Notice tone="warning">{t("change.failed")}</Notice>}
       <p>{t("change.intro")}</p>
       <div className="mr-chips">
@@ -116,28 +123,13 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
           </Button>
         ))}
       </div>
-      <form
-        className="mr-line"
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(text);
-        }}
-      >
-        <label className="mr-field">
-          {t("change.own")}
-          <input
-            type="text"
-            required
-            maxLength={500}
-            value={text}
-            placeholder={t("change.ownExample")}
-            onChange={(e) => setText(e.target.value)}
-          />
-        </label>
-        <Button type="submit" kind="primary" disabled={!text.trim()}>
-          {t("change.go")}
-        </Button>
-      </form>
+      <AskForm
+        ask={asking}
+        label={t("change.own")}
+        placeholder={t("change.ownExample")}
+        submit={t("change.go")}
+        onSend={ask}
+      />
     </>
   );
 };

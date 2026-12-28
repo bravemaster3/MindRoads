@@ -17,6 +17,7 @@
     "@mindroads/engine": "workspace:*",
     "@mindroads/host": "workspace:*",
     "@mindroads/i18n": "workspace:*",
+    "@mindroads/learning": "workspace:*",
     "@mindroads/providers": "workspace:*",
     "@mindroads/renderers": "workspace:*",
     "@mindroads/retrieval": "workspace:*",

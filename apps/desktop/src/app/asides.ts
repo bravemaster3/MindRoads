@@ -19,8 +19,16 @@ import {
   type Wanted,
 } from "@mindroads/engine";
 import type { Content, Id, Step } from "@mindroads/format";
-import { useMemo, useSyncExternalStore } from "react";
+import {
+  createTranslator,
+  hasCatalogue,
+  lessonTexts,
+  translatorWith,
+  type Translator,
+} from "@mindroads/i18n";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { documents } from "../host.ts";
+import { useT } from "../i18n.tsx";
 import { CODE_LANGUAGES } from "./languages.ts";
 
 /**
@@ -31,11 +39,11 @@ interface CodeBook {
   version: 1;
   roadmap: Id;
   /** By snippet and language. The source is empty when that language cannot do it. */
-  made: Record<string, { visual: { type: "code" } & Snippet; note: string }>;
+  made: Record<string, { visual: { type: "code" } & Snippet; note: string; model?: string }>;
   /** By snippet: the language that the learner looks at. */
   shown: Record<string, string>;
 }
-interface CodeWish {
+export interface CodeWish {
   roadmap: Id;
   snippet: Snippet;
   to: string;
@@ -56,6 +64,16 @@ interface Asides {
 }
 
 const LAYER = "translation";
+/** The words around the lessons are kept like a roadmap, once for each language. */
+const WORDS = "words";
+/** Words that were made with other explanations are made again. */
+const WORDS_VERSION = "words/2";
+const wordsIn = (language: string): Translation => {
+  const made = state.layers[keyOf(WORDS, language)];
+  return made?.prompt === WORDS_VERSION
+    ? made
+    : { ...newTranslation(WORDS, language), prompt: WORDS_VERSION };
+};
 const CODE = "snippets";
 const READING = "mindroads.reading";
 const readChoice = (): Record<Id, string> => {
@@ -148,6 +166,8 @@ export const choose = (roadmap: Id, language: string | null) => {
 export const retryKept = async (roadmap: Id) => {
   const layer = layerOf(state, roadmap);
   if (layer) await keepLayer({ ...layer, kept: [] });
+  const words = wordsIn(state.reading[roadmap] ?? "");
+  if (words.kept.length > 0) await keepLayer({ ...words, kept: [] });
 };
 
 /** What the learner looks at, so that this is translated first. */
@@ -179,7 +199,7 @@ const codePiece = (wish: CodeWish, project: Project | undefined): Piece => ({
   done: 0,
   total: 1,
   model: project?.model,
-  run: async (services) => {
+  run: async (services, model) => {
     const made = await convertSnippet(
       {
         ...wish,
@@ -202,6 +222,7 @@ const codePiece = (wish: CodeWish, project: Project | undefined): Piece => ({
           [key]: {
             visual: { type: "code", language: wish.to, source: made.source },
             note: made.note,
+            model,
           },
         },
         shown: { ...book.shown, [snippetKey(wish.snippet)]: wish.to },
@@ -210,65 +231,130 @@ const codePiece = (wish: CodeWish, project: Project | undefined): Piece => ({
   },
 });
 
-const textPiece = (
+interface Part {
+  of: "map" | "words" | Step;
+  layer: Translation;
+  wantedOf: () => Wanted;
+}
+/** Short words mean many things. Without this, "Take care" became a wish for good health. */
+const AROUND_LESSONS = `none. These are the headings, buttons and short messages around every lesson of a learning app. What some of them mean here:
+- Worked example: heading above a problem whose solution is written out step by step. Use the word of school books.
+- Take care: heading above a warning.
+- Drawing: a picture is being made at this moment.
+- Right, That is right: the answer is correct. Not yet: the answer is not correct so far.
+- I had it: my own answer was right.
+- goes with: stands between two things that belong together.
+- Fact: a statement in the lesson, with a number.
+- Check: the button that marks an answer.
+- Before: the lesson before this one. Meanwhile: a lesson to read while the next one is being written.
+- Fret: on the neck of a guitar.
+- Sure, Fairly sure, Guessing: how certain the learner is of an answer.
+- Station: a stop on the map, which is filled when a lesson is finished.
+- After this you can: heading above a list of what the learner will be able to do`;
+/** The parts of the open page that are not translated yet: the map first, then the lessons. */
+const textsLeft = (
   { content, steps }: Focus,
   project: Project | undefined,
   ready: Content | undefined,
-): Piece | null => {
+) => {
   const now = ready ?? content;
   const roadmap = project?.id ?? now?.roadmap.id;
-  const language = roadmap && state.reading[roadmap];
-  if (!roadmap || !language) return null;
+  if (!roadmap) return null;
+  const from = project?.request.language ?? now!.roadmap.language;
+  const chosen = state.reading[roadmap];
+  const language = chosen ?? from;
   const layer = layerOf(state, roadmap) ?? newTranslation(roadmap, language);
   // The plan has steps that are not written yet.
   const outline = project ? outlineOfProject(project) : outlineOf(now!);
-  const from = project?.request.language ?? now!.roadmap.language;
-  const parts: [string, () => Wanted][] = [
-    [
-      "",
-      () => new Map([...textsOfOutline(outline), ...(now ? textsOfOutline(outlineOf(now)) : [])]),
-    ],
-    ...steps.flatMap((id): [string, () => Wanted][] => {
-      const step = now?.steps[id];
-      return step ? [[step.title, () => textsOfStep(step)]] : [];
-    }),
-  ];
-  for (const [title, wantedOf] of parts) {
+  const map: Part = {
+    of: "map",
+    layer,
+    wantedOf: () =>
+      new Map([...textsOfOutline(outline), ...(now ? textsOfOutline(outlineOf(now)) : [])]),
+  };
+  // A lesson in its own language needs only the words around it.
+  const words: Part = {
+    of: "words",
+    layer: wordsIn(language),
+    wantedOf: () => new Map(lessonTexts(language).map((text) => [text, text.length * 2 + 20])),
+  };
+  const lessons = steps.flatMap((id): Part[] => {
+    const step = now?.steps[id];
+    return step ? [{ of: step, layer, wantedOf: () => textsOfStep(step) }] : [];
+  });
+  const left = (chosen ? [map, words, ...lessons] : [words]).flatMap(({ of, layer, wantedOf }) => {
     const wanted = wantedOf();
     const missing = missingIn(layer, wanted);
-    if (missing.size === 0) continue;
-    return {
-      roadmap,
-      kind: "texts",
-      done: wanted.size - missing.size,
-      total: wanted.size,
-      model: project?.model,
-      run: async (services, model) => {
-        const result = await translateTexts(
-          {
-            from,
-            to: language,
-            about: [outline.title, title].filter(Boolean).join(", "),
-            teachesLanguage: (project?.scope?.subject ?? now?.roadmap.category) === "language",
-            texts: nextBatch(missing),
-            terms: termsOf(outline, layer),
-          },
-          services,
-        );
-        return () => {
-          const latest = state.layers[keyOf(roadmap, language)] ?? layer;
-          return keepLayer({
-            ...latest,
-            model,
-            texts: { ...latest.texts, ...result.texts },
-            kept: [...latest.kept, ...result.kept],
-          });
-        };
-      },
-    };
-  }
-  return null;
+    return missing.size > 0 ? [{ of, layer, wanted, missing }] : [];
+  });
+  return { roadmap, language, chosen: chosen !== undefined, outline, from, left, now };
 };
+const textPiece = (...[focus, project, ready]: Parameters<typeof textsLeft>): Piece | null => {
+  const texts = textsLeft(focus, project, ready);
+  const next = texts?.left[0];
+  if (!texts || !next) return null;
+  const { roadmap, language, outline, from, now } = texts;
+  const { of, layer, wanted, missing } = next;
+  const words = of === "words";
+  return {
+    roadmap,
+    kind: "texts",
+    done: wanted.size - missing.size,
+    total: wanted.size,
+    model: project?.model,
+    run: async (services, model) => {
+      const result = await translateTexts(
+        {
+          from: words ? "en" : from,
+          to: language,
+          about: words
+            ? AROUND_LESSONS
+            : [outline.title, typeof of === "string" ? "" : of.title].filter(Boolean).join(", "),
+          teachesLanguage:
+            !words && (project?.scope?.subject ?? now?.roadmap.category) === "language",
+          texts: nextBatch(missing),
+          terms: words ? {} : termsOf(outline, layer),
+        },
+        services,
+      );
+      return () => {
+        const latest = words
+          ? wordsIn(language)
+          : (state.layers[keyOf(roadmap, language)] ?? layer);
+        return keepLayer({
+          ...latest,
+          model,
+          texts: { ...latest.texts, ...result.texts },
+          kept: [...latest.kept, ...result.kept],
+        });
+      };
+    },
+  };
+};
+/** What is asked for beside the lessons, in the order in which it is made. */
+export const waitingPieces = (
+  { wishes }: Asides,
+  projects: readonly Project[],
+  contents: Readonly<Record<Id, Content>>,
+) => {
+  const project = projects.find((p) => p.id === focus?.project?.id);
+  const texts = focus && textsLeft(focus, project, project && contents[project.id]);
+  return {
+    wishes,
+    texts: texts?.left.length
+      ? {
+          roadmap: texts.roadmap,
+          language: texts.language,
+          chosen: texts.chosen,
+          parts: texts.left.map((x) => x.of),
+        }
+      : null,
+  };
+};
+export const isFirst = (wish: CodeWish) => state.wishes[0] === wish;
+export const dropCode = (wish: CodeWish) =>
+  change({ wishes: state.wishes.filter((w) => w !== wish) });
+
 /** Somebody sits and waits for these, so they go before the lessons that are being written. */
 export const nextPiece = (
   projects: readonly Project[],
@@ -293,6 +379,15 @@ export const useReading = (roadmap: Id) => {
     () => ({
       language: reading[roadmap] ?? null,
       layer,
+      /** All names on the map are there. The first of them come long before the last. */
+      whole: (c: Content | null, p: Project | undefined) =>
+        layer !== undefined &&
+        (!c || missingIn(layer, textsOfOutline(outlineOf(c))).size === 0) &&
+        (!p || missingIn(layer, textsOfOutline(outlineOfProject(p))).size === 0),
+      /** Texts that the model did not manage, on the map, in the lessons and around them. */
+      kept:
+        (layer?.kept.length ?? 0) +
+        (layers[keyOf(WORDS, reading[roadmap] ?? "")]?.kept.length ?? 0),
       /** Languages that something was translated into already. */
       known: Object.values(layers)
         .filter((t) => t.roadmap === roadmap)
@@ -302,6 +397,46 @@ export const useReading = (roadmap: Id) => {
       step: (s: Step) => (layer ? stepInto(s, layer) : null),
     }),
     [layers, reading, layer, roadmap],
+  );
+};
+/**
+ * What a lesson and its map speak with: the language they are read in, and not that of the app.
+ * Until those words are there, the app's own stand in for them.
+ */
+export const useWords = (roadmap: Id, own: string): Translator => {
+  const app = useT();
+  const { layers, reading } = useAsides();
+  const language = reading[roadmap] ?? own;
+  const texts = layers[keyOf(WORDS, language)]?.texts;
+  return useMemo(() => {
+    // The region of the reader, such as for dates and numbers, stays when the language is the same.
+    if (new Intl.Locale(language).language === new Intl.Locale(app.locale).language) return app;
+    return hasCatalogue(language)
+      ? createTranslator(language)
+      : translatorWith(language, texts ?? {}, app);
+  }, [app, language, texts]);
+};
+/** The same for a list of projects, and for the title of any roadmap. */
+export const useProjectNames = () => {
+  const { layers, reading } = useAsides();
+  return useCallback(
+    (p: Project) => {
+      const layer = layerOf({ layers, reading }, p.id);
+      return layer ? projectInto(p, layer) : p;
+    },
+    [layers, reading],
+  );
+};
+/** A step in the language that its roadmap is read in, or as it is. */
+export const useStepIn = () => {
+  const { layers, reading } = useAsides();
+  return useCallback(
+    (roadmap: Id, step: Step) => {
+      const layer = layerOf({ layers, reading }, roadmap);
+      const other = layer && stepInto(step, layer);
+      return { step: other ?? step, language: other ? reading[roadmap]! : null };
+    },
+    [layers, reading],
   );
 };
 /** The names of all roadmaps, each in the language it is read in. */

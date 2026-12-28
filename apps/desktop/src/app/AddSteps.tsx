@@ -2,13 +2,17 @@ import {
   acceptAddition,
   askForSteps,
   dropAddition,
+  giveMaterials,
   withoutProposed,
   type Project,
 } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { useT } from "../i18n.tsx";
+import { AskForm, useAsk } from "./Ask.tsx";
+import { NeedsModel } from "./ChangeAll.tsx";
 import { edit, editNow, run, useMaker } from "./maker.ts";
+import { SeeQueue } from "./SeeQueue.tsx";
 import { Working } from "./Working.tsx";
 
 /** For what a roadmap does not teach yet. The steps that are there stay as they are. */
@@ -17,9 +21,10 @@ export const AddSteps = ({ project }: { project: Project }) => {
   const { running, job } = useMaker();
   const { id, addition, paused } = project;
   const [open, setOpen] = useState(addition !== null);
-  const [text, setText] = useState(addition?.wish ?? "");
+  const ask = useAsk(addition?.wish ?? "");
   const steps = addition?.stage?.steps;
-  const planning = running === id && job?.kind === "extend" ? job : null;
+  const planning =
+    running === id && (job?.kind === "extend" || job?.kind === "digest") ? job : null;
   /** The answer to a question that was taken back must not come after all. */
   const leave = () => void (planning ? editNow : edit)(id, dropAddition);
   return (
@@ -31,29 +36,18 @@ export const AddSteps = ({ project }: { project: Project }) => {
       <summary>{t("add.title")}</summary>
       {(!addition || addition.failed) && (
         <>
+          <NeedsModel />
           <p>{t("add.intro")}</p>
-          <form
-            className="mr-line"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void edit(id, (p) => askForSteps(p, text)).then(() => run(id));
-            }}
-          >
-            <label className="mr-field">
-              {t("add.what")}
-              <input
-                type="text"
-                required
-                maxLength={500}
-                value={text}
-                placeholder={t("add.example")}
-                onChange={(e) => setText(e.target.value)}
-              />
-            </label>
-            <Button type="submit" kind="primary" disabled={!text.trim()}>
-              {t("add.go")}
-            </Button>
-          </form>
+          <AskForm
+            ask={ask}
+            keeps
+            label={t("add.what")}
+            placeholder={t("add.example")}
+            submit={t("add.go")}
+            onSend={(words, given) =>
+              void edit(id, (p) => askForSteps(giveMaterials(p, given), words)).then(() => run(id))
+            }
+          />
         </>
       )}
       <div role="status">
@@ -63,7 +57,18 @@ export const AddSteps = ({ project }: { project: Project }) => {
             <p>
               <strong>{addition.wish}</strong>
             </p>
-            <p>{t(planning ? "add.working" : paused ? "make.paused" : "change.waits")}</p>
+            <p>
+              {t(
+                planning
+                  ? planning.kind === "digest"
+                    ? "make.digest"
+                    : "add.working"
+                  : paused
+                    ? "make.paused"
+                    : "change.waits",
+              )}{" "}
+              {!planning && <SeeQueue />}
+            </p>
           </>
         )}
         {steps && <p>{t("add.ready")}</p>}
@@ -98,7 +103,7 @@ export const AddSteps = ({ project }: { project: Project }) => {
               kind="primary"
               onClick={() => {
                 setOpen(false);
-                setText("");
+                ask.clear();
                 void edit(id, acceptAddition).then(() => run(id));
               }}
             >

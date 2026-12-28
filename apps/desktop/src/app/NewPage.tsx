@@ -1,7 +1,8 @@
-import type { Request } from "@mindroads/engine";
+import { linksIn, type Request } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT } from "../i18n.tsx";
+import { AskBox, useAsk } from "./Ask.tsx";
 import { LANGUAGES, languageIn } from "./languages.ts";
 import { create, useMaker } from "./maker.ts";
 import { choiceOf, fitsOf, look, nameOf, useModels } from "./models.ts";
@@ -43,6 +44,16 @@ const Choices = <T extends string>({
   </fieldset>
 );
 
+const LONGEST_TOPIC = 200;
+/** A topic is a few words. Links and whole paragraphs belong in the box below it. */
+const partTopic = (text: string): [topic: string, rest: string] => {
+  const links = linksIn(text);
+  const words = links.reduce((x, link) => x.replace(link, " "), text).replace(/\s+/g, " ");
+  return words.length > LONGEST_TOPIC
+    ? ["", text]
+    : [links.length ? words.trim() : text, links.join(" ")];
+};
+
 export const NewPage = ({ topic: asked }: { topic: string }) => {
   const { t, locale } = useT();
   const models = useModels();
@@ -51,14 +62,20 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
   const name = models.installed.includes(chosen) ? chosen : (choiceOf(models) ?? "");
   const fit = fitsOf(models).find((f) => f.model.file === name);
   const [problem, setProblem] = useState<string | null>(null);
-  const [topic, setTopic] = useState(asked);
-  const [purpose, setPurpose] = useState("");
+  const [topic, setTopic] = useState(() => partTopic(asked)[0]);
+  const purpose = useAsk(partTopic(asked)[1]);
+  const { look: readLinks, text: about } = purpose;
   const [level, setLevel] = useState<Request["level"]>("starter");
   const [depth, setDepth] = useState<Request["depth"]>("solid");
   const [language, setLanguage] = useState(() => {
     const own = new Intl.Locale(locale).language;
     return LANGUAGES.includes(own) ? own : "en";
   });
+  useEffect(() => {
+    // Only for what came along from the start page.
+    readLinks(about);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     void look(working);
   }, [working]);
@@ -68,14 +85,16 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
     e.preventDefault();
     setProblem(null);
     try {
+      const given = await purpose.collect();
+      if (!given) return;
       const request: Request = {
         topic: topic.trim(),
         level,
         depth,
         language,
-        ...(purpose.trim() ? { purpose: purpose.trim() } : {}),
+        ...(about.trim() ? { purpose: about.trim() } : {}),
       };
-      location.hash = `#/road/${await create(request, name)}`;
+      location.hash = `#/road/${await create(request, name, given)}`;
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
     }
@@ -99,21 +118,20 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
           <input
             type="text"
             required
-            maxLength={200}
+            maxLength={2000}
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
+            onBlur={() => {
+              const [words, rest] = partTopic(topic);
+              if (!rest) return;
+              setTopic(words);
+              const all = `${about} ${rest}`.trim();
+              purpose.setText(all);
+              readLinks(all);
+            }}
           />
         </label>
-        <label className="mr-field">
-          {t("new.purpose")}
-          <input
-            type="text"
-            maxLength={300}
-            value={purpose}
-            placeholder={t("new.purposeExample")}
-            onChange={(e) => setPurpose(e.target.value)}
-          />
-        </label>
+        <AskBox ask={purpose} label={t("new.purpose")} placeholder={t("new.purposeExample")} />
         <Choices
           name="level"
           title={t("new.level")}
@@ -174,7 +192,7 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
           type="submit"
           kind="primary"
           className="mr-button mr-wide"
-          disabled={!name || !topic.trim()}
+          disabled={!name || !topic.trim() || purpose.sending}
         >
           {t("new.plan")}
         </Button>

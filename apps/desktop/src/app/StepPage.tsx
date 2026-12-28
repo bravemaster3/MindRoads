@@ -3,14 +3,16 @@ import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engi
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useT } from "../i18n.tsx";
+import { Speaking, useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
-import { writeNext } from "./maker.ts";
+import { useChangeable, writeNext } from "./maker.ts";
 import { nextAfter } from "./next.ts";
-import { finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
+import { ChooseHelp, RULES } from "./HelpStyle.tsx";
+import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
+import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useSnippets } from "./Reading.tsx";
-import { useReading } from "./asides.ts";
+import { useReading, useWords } from "./asides.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 
 /** `?all` shows the lesson and the questions together, for the screen tests. */
@@ -72,6 +74,9 @@ const Finished = ({
   const { t } = useT();
   const { next, waits } = useNext(content, step, project);
   const more = next ?? waits;
+  const progress = useProgress();
+  const stage = content.roadmap.stages.find((s) => s.stepIds.includes(step.id));
+  const check = aloneChecks(content, progress).find((c) => c.id === stage?.id && !c.last);
   // The step that the learner wants now is written before the others.
   const [road, wanted] = [project?.id, waits && !project?.failed[waits.id] ? waits.id : undefined];
   useEffect(() => {
@@ -108,6 +113,11 @@ const Finished = ({
           {t(waits ? "step.meanwhile" : "step.next", { title: next.title })}
         </a>
       )}
+      {check && (
+        <a className="mr-plain" href={`${roadmapHref(content)}/alone/${check.id}`}>
+          {t("alone.offer", { stage: check.title })}
+        </a>
+      )}
       <a className="mr-plain" href={roadmapHref(content)}>
         {t("step.toMap")}
       </a>
@@ -127,11 +137,14 @@ export const StepPage = ({
   /** Only for roadmaps that were made here. */
   project?: Project | undefined;
 }) => {
-  const { t, locale } = useT();
+  const { t: app } = useT();
   const { id } = original.roadmap;
+  const words = useWords(id, original.roadmap.language);
+  const { t, locale } = words;
   const read = useReading(id);
   const content = useMemo(() => read.content(original), [read, original]);
   const project = useMemo(() => made && read.project(made), [read, made]);
+  const changeable = useChangeable(original, made);
   const translated = useMemo(() => read.step(step), [read, step]);
   const after = useNext(original, step, made).next?.id;
   useFollow(original, made, step.id, after);
@@ -162,6 +175,14 @@ export const StepPage = ({
   /** A test goes on in the language it began in, also when a translation comes meanwhile. */
   const [test, setTest] = useState<Step | null>(null);
   const lesson = translated ?? step;
+  const { help } = useProgress().habits;
+  const asked = useMemo(
+    () =>
+      (test ?? lesson).blocks
+        .filter(isQuestion)
+        .map((block) => ({ block, claims: (test ?? lesson).claims })),
+    [test, lesson],
+  );
   const sources = useMemo(
     () =>
       draft && made
@@ -180,14 +201,18 @@ export const StepPage = ({
     window.scrollTo(0, 0);
   };
   if (phase === "finished")
-    return <Finished content={content} step={lesson} project={project} result={result} />;
+    return (
+      <Speaking words={words}>
+        <Finished content={content} step={lesson} project={project} result={result} />
+      </Speaking>
+    );
   return (
     <>
       <div className="mr-bar">
         <a className="mr-back" href={roadmapHref(content)}>
-          {t("step.toMap")}
+          {app("step.toMap")}
         </a>
-        {made && phase === "learn" && (
+        {changeable && phase === "learn" && (
           <Button
             kind="quiet"
             onClick={() => {
@@ -196,7 +221,7 @@ export const StepPage = ({
               tools?.focus({ preventScroll: true });
             }}
           >
-            {t("change.open")}
+            {app("change.open")}
           </Button>
         )}
       </div>
@@ -207,38 +232,67 @@ export const StepPage = ({
         data-failed={JSON.stringify(Object.values(drawn).filter((e) => e !== null))}
       >
         {phase === "test" ? (
-          <StepTest step={test ?? lesson} look={look} onDone={finish} onBack={() => go("learn")} />
+          <Speaking words={words}>
+            <StepTest
+              questions={asked}
+              look={look}
+              help={RULES[help]}
+              words={{
+                allRight: t("test.allRight"),
+                missed: t("test.missed"),
+                finish: t("test.finish"),
+              }}
+              onAnswer={({ block }, answer) =>
+                answered(id, { ...answer, step: step.id, block: block.id, during: "test" })
+              }
+              onDone={finish}
+              onBack={() => go("learn")}
+            />
+          </Speaking>
         ) : (
           <>
-            <ReadIn roadmap={id} original={own} step={step} problemHere />
+            <ReadIn
+              roadmap={id}
+              original={own}
+              step={step}
+              whole={translated !== null}
+              problemHere
+            />
             {made && (
               <VersionBar project={made} step={step} showNew={showNew} onShow={setShowNew} />
             )}
-            <StepView
-              step={(draft && (read.step(draft) ?? draft)) ?? lesson}
-              sources={sources}
-              look={look}
-              whole={everything || draft !== null}
-            >
-              {draft ? null : questions > 0 ? (
-                <div className="mr-totest">
-                  <h2>{t("test.title")}</h2>
-                  <p>{t("test.intro", { count: questions })}</p>
-                  <div className="mr-actions">
-                    <Button kind="primary" className="mr-button mr-wide" onClick={() => go("test")}>
-                      {t("test.start")}
-                    </Button>
-                    <Button onClick={() => finish(null)}>{t("test.without")}</Button>
+            <Speaking words={words}>
+              <StepView
+                step={(draft && (read.step(draft) ?? draft)) ?? lesson}
+                sources={sources}
+                look={look}
+                whole={everything || draft !== null}
+              >
+                {draft ? null : questions > 0 ? (
+                  <div className="mr-totest">
+                    <h2>{t("test.title")}</h2>
+                    <p>{t("test.intro", { count: questions })}</p>
+                    <ChooseHelp />
+                    <div className="mr-actions">
+                      <Button
+                        kind="primary"
+                        className="mr-button mr-wide"
+                        onClick={() => go("test")}
+                      >
+                        {t("test.start")}
+                      </Button>
+                      <Button onClick={() => finish(null)}>{t("test.without")}</Button>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <Button kind="primary" className="mr-button mr-wide" onClick={() => finish(null)}>
-                  {t("step.finish")}
-                </Button>
-              )}
-            </StepView>
-            {!draft && <Onward content={content} step={lesson} project={project} />}
-            {made && <StepTools project={made} step={step} />}
+                ) : (
+                  <Button kind="primary" className="mr-button mr-wide" onClick={() => finish(null)}>
+                    {t("step.finish")}
+                  </Button>
+                )}
+              </StepView>
+              {!draft && <Onward content={content} step={lesson} project={project} />}
+            </Speaking>
+            {changeable && <StepTools project={changeable} step={step} />}
           </>
         )}
       </main>

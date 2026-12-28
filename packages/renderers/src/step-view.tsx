@@ -67,8 +67,31 @@ const codeName = (language: string) =>
   CODE_NAMES[language] ?? language.charAt(0).toUpperCase() + language.slice(1);
 const inLanguage = ({ language, locale }: StepLook) => language ?? { lang: locale };
 
-const Reveal = ({ label, children }: { label: string; children: ReactNode }) => (
-  <details className="mr-reveal">
+/** The first try at a question, and what it took. */
+export interface Attempted {
+  right: boolean;
+  /** Hints that were open. */
+  hints: number;
+  /** The answer was open already. */
+  shown: boolean;
+  sure?: "guess" | "think" | "sure" | undefined;
+}
+/** Which help is there at this moment. The rules live outside, because this only draws. */
+export type HelpRule = (now: { hints: number; opened: number; tries: number; right: boolean }) => {
+  hints: number;
+  answer: boolean;
+};
+
+const Reveal = ({
+  label,
+  onOpen,
+  children,
+}: {
+  label: string;
+  onOpen?: () => void;
+  children: ReactNode;
+}) => (
+  <details className="mr-reveal" onToggle={(e) => e.currentTarget.open && onOpen?.()}>
     <summary>{label}</summary>
     <div>{children}</div>
   </details>
@@ -289,18 +312,26 @@ const Attempt = ({
   id,
   exercise: e,
   look,
-  onAnswer,
+  helped,
+  rate,
+  onTry,
 }: {
   id: Id;
   exercise: Marked;
   look: StepLook;
-  onAnswer?: OnAnswer | undefined;
+  /** There are hints to open. */
+  helped: boolean;
+  /** Asks how sure the learner is, before the first try. */
+  rate: boolean;
+  onTry: (right: boolean, sure: Attempted["sure"]) => void;
 }) => {
   const { say } = look;
   const name = useId();
   const [picked, setPicked] = useState<readonly number[]>([]);
   const [words, setWords] = useState("");
   const [result, setResult] = useState<boolean | null>(null);
+  const [sure, setSure] = useState<Attempted["sure"]>();
+  const [tried, setTried] = useState(false);
   const change = (next: readonly number[]) => {
     setResult(null);
     setPicked(next);
@@ -400,17 +431,35 @@ const Attempt = ({
         if (!complete()) return;
         const right = isRight(e, given, words);
         setResult(right);
-        onAnswer?.(right);
+        setTried(true);
+        onTry(right, sure);
       }}
     >
       {field()}
+      {rate && !tried && (
+        <div className="mr-sure-of" role="group" aria-label={say("sure.ask")}>
+          <span>{say("sure.ask")}</span>
+          {(["guess", "think", "sure"] as const).map((x) => (
+            <button
+              key={x}
+              type="button"
+              aria-pressed={sure === x}
+              onClick={() => setSure(sure === x ? undefined : x)}
+            >
+              {say(`sure.${x}`)}
+            </button>
+          ))}
+        </div>
+      )}
       <Button type="submit" kind="primary" disabled={!complete()}>
         {say("block.check")}
       </Button>
       <div aria-live="polite" className="mr-result">
         {result !== null && (
           <Notice tone={result ? "good" : "info"}>
-            <strong>{say(result ? "block.right" : "block.notYet")}</strong>
+            <strong>
+              {say(result ? "block.right" : helped ? "block.notYet" : "block.notYetAlone")}
+            </strong>
             {result && <RichText text={e.explanation} />}
           </Notice>
         )}
@@ -420,7 +469,7 @@ const Attempt = ({
 };
 
 /** Called for every answer. The first one counts, but learners may correct their own mark. */
-type OnAnswer = (right: boolean, own?: boolean) => void;
+type OnAnswer = (answer: Attempted, own?: boolean) => void;
 
 /** What a program cannot mark, the learner compares and marks. */
 const SelfMark = ({ say, onAnswer }: { say: Say; onAnswer?: OnAnswer | undefined }) => {
@@ -435,7 +484,7 @@ const SelfMark = ({ say, onAnswer }: { say: Say; onAnswer?: OnAnswer | undefined
           aria-pressed={mark === right}
           onClick={() => {
             setMark(right);
-            onAnswer(right, true);
+            onAnswer({ right, hints: 0, shown: false }, true);
           }}
         >
           {say(right ? "block.hadIt" : "block.hadNot")}
@@ -493,17 +542,31 @@ const Practice = ({
   exercise,
   look,
   onAnswer,
+  help,
 }: {
   id: Id;
   exercise: Exercise;
   look: StepLook;
   onAnswer?: OnAnswer | undefined;
+  help?: HelpRule | undefined;
 }) => {
   const { say } = look;
+  const [opened, setOpened] = useState(0);
+  const [tries, setTries] = useState(0);
+  const [right, setRight] = useState(false);
+  const [shown, setShown] = useState(false);
+  const own = exercise.kind === "do_it_offline";
+  const count = exercise.hints.length;
+  const now = help?.({ hints: count, opened, tries, right }) ?? { hints: count, answer: true };
+  /** All that can ever be opened here. */
+  const total = help?.({ hints: count, opened: count, tries, right }).hints ?? count;
   // Each hint sits inside the one before, so the strong ones cannot be opened first.
-  const hints = exercise.hints.reduceRight<ReactNode>(
+  const hints = exercise.hints.slice(0, now.hints).reduceRight<ReactNode>(
     (next, hint, i) => (
-      <Reveal label={say("block.hint", { number: i + 1, total: exercise.hints.length })}>
+      <Reveal
+        label={say("block.hint", { number: i + 1, total })}
+        onOpen={() => setOpened((n) => Math.max(n, i + 1))}
+      >
         <RichText text={hint} />
         {next}
       </Reveal>
@@ -524,14 +587,31 @@ const Practice = ({
       {exercise.kind === "do_it_offline" ? (
         <Items items={exercise.data.checklist} />
       ) : (
-        <Attempt id={id} exercise={exercise} look={look} onAnswer={onAnswer} />
+        <Attempt
+          id={id}
+          exercise={exercise}
+          look={look}
+          helped={total > 0}
+          rate={onAnswer !== undefined}
+          onTry={(ok, sure) => {
+            setTries((n) => n + 1);
+            if (ok) setRight(true);
+            // The hints and the answer that count are those from before the first try.
+            onAnswer?.({ right: ok && !shown, hints: opened, shown, sure });
+          }}
+        />
       )}
       {hints}
-      <Reveal label={say("block.showAnswer")}>
-        <Answer exercise={exercise} look={look} />
-        <RichText text={exercise.explanation} />
-      </Reveal>
-      {exercise.kind === "do_it_offline" && <SelfMark say={say} onAnswer={onAnswer} />}
+      {/* What was done away from the screen is compared by the learner, so they need it. */}
+      {now.answer || own ? (
+        <Reveal label={say("block.showAnswer")} onOpen={() => setShown(true)}>
+          <Answer exercise={exercise} look={look} />
+          <RichText text={exercise.explanation} />
+        </Reveal>
+      ) : (
+        <p className="mr-kind">{say(total > 1 ? "help.afterHints" : "help.afterTry")}</p>
+      )}
+      {own && <SelfMark say={say} onAnswer={onAnswer} />}
     </>
   );
 };
@@ -569,11 +649,14 @@ export const BlockView = ({
   sources,
   look,
   onAnswer,
+  help,
 }: {
   block: Block;
   sources: Readonly<Record<Id, Source>>;
   look: StepLook;
   onAnswer?: OnAnswer | undefined;
+  /** Without it all help is there. */
+  help?: HelpRule | undefined;
 }) => {
   const { say } = look;
   switch (b.type) {
@@ -630,7 +713,9 @@ export const BlockView = ({
         />
       );
     case "practice":
-      return <Practice id={b.id} exercise={b.exercise} look={look} onAnswer={onAnswer} />;
+      return (
+        <Practice id={b.id} exercise={b.exercise} look={look} onAnswer={onAnswer} help={help} />
+      );
     case "explain_back":
       return (
         <>
@@ -782,59 +867,85 @@ export interface TestResult {
   total: number;
 }
 
-/** The questions of a step, one at a time. Nothing is lost by a wrong answer: it can be tried again. */
+export interface Question {
+  block: Block;
+  claims: readonly Claim[];
+  /** Where it comes from, when the questions come from several lessons. */
+  from?: { title: string; href: string } | undefined;
+  /** Of the question, where it is not that of the page. */
+  language?: StepLook["language"];
+}
+
+/**
+ * Questions one after the other, from one lesson or from many.
+ * Nothing is lost by a wrong answer: it can be tried again.
+ */
 export const StepTest = ({
-  step,
+  questions: all,
   look,
+  help,
+  words,
+  onAnswer,
   onDone,
   onBack,
 }: {
-  step: Step;
+  /** The ones of the moment when it began. */
+  questions: readonly Question[];
   look: StepLook;
+  help?: HelpRule | undefined;
+  /** What the last screen says. */
+  words: { allRight: string; missed: string; finish: string };
+  /** Once for each question that was answered in the first round. */
+  onAnswer: (question: Question, answer: Attempted) => void;
   onDone: (result: TestResult) => void;
   /** To look something up in the lesson. */
-  onBack: () => void;
+  onBack?: () => void;
 }) => {
   const { say } = look;
-  const all = useMemo(() => step.blocks.filter(isQuestion), [step]);
   /** The questions of this round. The second round has only those that were missed. */
-  const [round, setRound] = useState({ number: 1, blocks: all });
+  const [round, setRound] = useState({ number: 1, questions: all });
   const [at, setAt] = useState(0);
-  const [first, setFirst] = useState<Readonly<Record<Id, boolean>>>({});
+  const [first, setFirst] = useState<Readonly<Record<Id, Attempted>>>({});
   const [score, setScore] = useState<TestResult | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const context = useMemo(() => ({ claims: step.claims, say, open: () => undefined }), [step, say]);
-  const block = round.blocks[at];
-  const missed = round.blocks.filter((b) => !first[b.id]);
+  const question = round.questions[at];
+  const block = question?.block;
+  const context = useMemo(
+    () => ({ claims: question?.claims ?? [], say, open: () => undefined }),
+    [question, say],
+  );
+  const missed = round.questions.filter((q) => !first[q.block.id]?.right);
   // Before the next key can be pressed, so that no key goes to a question that is gone.
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, [at, round]);
   const next = () => {
+    const answer = question && first[question.block.id];
+    if (answer && round.number === 1) onAnswer(question, answer);
     setAt(at + 1);
-    if (at + 1 < round.blocks.length) return;
+    if (at + 1 < round.questions.length) return;
     // The first round is the honest one.
     setScore((s) => s ?? { right: all.length - missed.length, total: all.length });
   };
-  if (!block)
+  if (!question || !block)
     return (
       <Claims value={context}>
         <article className="mr-step mr-test" {...inLanguage(look)}>
           <h1 ref={heading} tabIndex={-1}>
             {say("test.result", {
-              right: round.blocks.length - missed.length,
-              total: round.blocks.length,
+              right: round.questions.length - missed.length,
+              total: round.questions.length,
             })}
           </h1>
-          <p>{say(missed.length ? "test.missed" : "test.allRight")}</p>
+          <p>{missed.length ? words.missed : words.allRight}</p>
           <ul className="mr-marks">
-            {round.blocks.map((b) => (
-              <li key={b.id} data-right={first[b.id] ?? false}>
+            {round.questions.map(({ block: b, language }) => (
+              <li key={b.id} data-right={first[b.id]?.right ?? false} {...language}>
                 <span>
                   <InlineText text={promptOf(b)} />
                 </span>{" "}
-                <small>{say(first[b.id] ? "test.right" : "test.notYet")}</small>
+                <small>{say(first[b.id]?.right ? "test.right" : "test.notYet")}</small>
               </li>
             ))}
           </ul>
@@ -844,12 +955,12 @@ export const StepTest = ({
               className="mr-button mr-wide"
               onClick={() => onDone(score ?? { right: 0, total: all.length })}
             >
-              {say("test.finish")}
+              {words.finish}
             </Button>
             {missed.length > 0 && (
               <Button
                 onClick={() => {
-                  setRound({ number: round.number + 1, blocks: missed });
+                  setRound({ number: round.number + 1, questions: missed });
                   setFirst({});
                   setAt(0);
                 }}
@@ -857,7 +968,7 @@ export const StepTest = ({
                 {say("test.again", { count: missed.length })}
               </Button>
             )}
-            <Button onClick={onBack}>{say("test.back")}</Button>
+            {onBack && <Button onClick={onBack}>{say("test.back")}</Button>}
           </div>
         </article>
       </Claims>
@@ -865,18 +976,27 @@ export const StepTest = ({
   const answered = Object.hasOwn(first, block.id);
   return (
     <Claims value={context}>
-      <article className="mr-step mr-test" {...inLanguage(look)}>
+      <article
+        className="mr-step mr-test"
+        {...inLanguage(question.language ? { ...look, language: question.language } : look)}
+      >
         <h1 ref={heading} tabIndex={-1}>
-          {say("test.question", { number: at + 1, total: round.blocks.length })}
+          {say("test.question", { number: at + 1, total: round.questions.length })}
         </h1>
+        {question.from && (
+          <p className="mr-from">
+            <a href={question.from.href}>{question.from.title}</a>
+          </p>
+        )}
         <Section key={`${round.number} ${block.id}`} block={block}>
           <BlockView
             block={block}
             sources={{}}
             look={look}
-            onAnswer={(right, own = false) =>
+            help={help}
+            onAnswer={(answer, own = false) =>
               setFirst((f) =>
-                Object.hasOwn(f, block.id) && !own ? f : { ...f, [block.id]: right },
+                Object.hasOwn(f, block.id) && !own ? f : { ...f, [block.id]: answer },
               )
             }
           />
@@ -886,12 +1006,12 @@ export const StepTest = ({
             {say(
               !answered
                 ? "test.skip"
-                : at + 1 < round.blocks.length
+                : at + 1 < round.questions.length
                   ? "test.next"
                   : "test.toResult",
             )}
           </Button>
-          <Button onClick={onBack}>{say("test.back")}</Button>
+          {onBack && <Button onClick={onBack}>{say("test.back")}</Button>}
         </div>
       </article>
     </Claims>

@@ -810,3 +810,33 @@ figure[data-visual="code"] :is(pre, .mr-codehead) {
   direction: ltr;
   text-align: left;
 }
+
+.mr-sure-of {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block: var(--mr-space-4);
+  gap: var(--mr-space-2);
+}
+.mr-sure-of span {
+  margin-inline-end: var(--mr-space-2);
+  color: var(--mr-ink-soft);
+}
+.mr-sure-of button {
+  min-height: 44px;
+  padding-inline: var(--mr-space-4);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 22px;
+  background: transparent;
+  color: var(--mr-ink);
+  cursor: pointer;
+  font: inherit;
+}
+.mr-sure-of button[aria-pressed="true"] {
+  border-color: var(--mr-accent);
+  box-shadow: inset 0 0 0 2px var(--mr-accent);
+  font-weight: 650;
+}
+.mr-from {
+  margin-block-start: 0;
+}

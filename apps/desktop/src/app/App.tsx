@@ -11,7 +11,10 @@ import { useLibrary, type Entry } from "./library.ts";
 import { useMaker } from "./maker.ts";
 import { ModelsPage } from "./ModelsPage.tsx";
 import { NewPage } from "./NewPage.tsx";
+import { Queue } from "./Queue.tsx";
 import { ProjectPage } from "./ProjectPage.tsx";
+import { useProgress } from "./progress.ts";
+import { AlonePage, ReviewPage } from "./ReviewPage.tsx";
 import { RoadmapPage } from "./RoadmapPage.tsx";
 import { StepPage } from "./StepPage.tsx";
 
@@ -21,6 +24,10 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   const project = projects.find((p) => p.id === roadId);
   const more = project !== undefined && !isFinished(project);
   const content = entries.find((e) => e.content.roadmap.id === roadId)?.content;
+  const [, aloneIn, stage] = /^#\/road\/(\w+)\/alone\/(\w+)$/.exec(hash) ?? [];
+  const alone = entries.find((e) => e.content.roadmap.id === aloneIn)?.content;
+  if (alone && stage) return <AlonePage key={stage} content={alone} stage={stage} dark={dark} />;
+  if (hash === "#/review") return <ReviewPage entries={entries} dark={dark} />;
   const step = content && stepId ? content.steps[stepId] : undefined;
   if (content && step)
     return <StepPage key={step.id} content={content} step={step} dark={dark} project={project} />;
@@ -44,12 +51,13 @@ const Shell = ({ hash }: { hash: string }) => {
   const { t } = useT();
   const dark = useDark();
   const maker = useMaker();
+  const learning = useProgress();
   // Read again after a file was opened.
   const files = useLibrary(hash);
   const made = Object.values(maker.contents).map((content) => ({ content, own: true }));
   // The project knows more than a file that was saved from it.
   const entries =
-    files && maker.loaded
+    files && maker.loaded && learning.loaded
       ? [...made, ...files.filter((f) => !maker.contents[f.content.roadmap.id])]
       : null;
   return (
@@ -76,6 +84,7 @@ const Shell = ({ hash }: { hash: string }) => {
           </svg>
           {APP_NAME}
         </a>
+        {inDesktopApp && entries && <Queue entries={entries} />}
         {inDesktopApp && (
           <a href="#/models" className="mr-plain">
             {t("models.title")}

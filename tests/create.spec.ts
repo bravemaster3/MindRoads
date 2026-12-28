@@ -1,6 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { drawing, more, plan, scope, stages, step } from "../packages/engine/src/samples.ts";
+import { examples } from "../apps/desktop/src/examples/index.ts";
+import {
+  drawing,
+  more,
+  nothingWrong,
+  plan,
+  scope,
+  solution,
+  stages,
+  step,
+} from "../packages/engine/src/samples.ts";
 
 /**
  * The create screens need the desktop core. Here Node plays the core: a store that survives a
@@ -25,13 +35,47 @@ const core = async (
   let planned = 1;
   const answer = (schema: { properties: object }, asked: string): unknown => {
     const keys = Object.keys(schema.properties);
+    if (keys.includes("results")) return solution;
     if (keys.includes("fits"))
       return { fits: "yes", code: 'print("from R")', note: "R needs no import here." };
     if (keys.includes("risk")) return scope;
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
-    if (keys.includes("stages")) return stages;
+    if (keys.includes("isPlan"))
+      return asked.includes("Kirchhoff")
+        ? {
+            isPlan: "yes",
+            points: [
+              { quote: "analysera nät med Ohms och Kirchhoffs lagar", point: "Analyse circuits" },
+              { quote: "förenkla nät med Thevenin", point: "Simplify circuits with Thevenin" },
+            ],
+            alsoNamed: [],
+          }
+        : { isPlan: "no", points: [], alsoNamed: [] };
+    const shape = JSON.stringify(schema);
+    if (keys.includes("stages"))
+      return {
+        ...(keys.includes("outcomes") ? { outcomes: scope.outcomes } : {}),
+        stages: stages.stages.map((x, i) =>
+          shape.includes('"covers"') ? { ...x, covers: [i + 1] } : x,
+        ),
+      };
     if (keys.includes("goal")) return more;
-    if (keys.includes("steps")) return plan((planned += 2) - 2);
+    if (keys.includes("steps")) {
+      const { steps } = plan((planned += 2) - 2);
+      // The first lesson that exists is used again. The point of the second stage is forgotten.
+      return {
+        steps: steps.map((x, i) => ({
+          ...x,
+          ...(shape.includes('"covers"')
+            ? { covers: i === 0 && asked.includes("Plan stage 1") ? [1] : [] }
+            : {}),
+          ...(shape.includes('"existing"')
+            ? { existing: i === 0 && asked.includes("Plan stage 1") ? 1 : 0 }
+            : {}),
+        })),
+      };
+    }
+    if (keys.includes("parts")) return nothingWrong;
     if (keys.includes("explanation")) return step;
     const { n1 } = schema.properties as { n1?: { properties: object; type?: string } };
     if (n1?.type === "string") {
@@ -76,12 +120,14 @@ const core = async (
       case "model_start":
         return { loadMs: 1 };
       case "store_list":
-        return [...store.values()];
+        return [...store].flatMap(([key, value]) =>
+          key.startsWith(`${args["kind"]} `) ? [value] : [],
+        );
       case "store_put":
-        store.set(args["id"]!, args["value"]!);
+        store.set(`${args["kind"]} ${args["id"]}`, args["value"]!);
         return null;
       case "store_remove":
-        store.delete(args["id"]!);
+        store.delete(`${args["kind"]} ${args["id"]}`);
         return null;
       case "fetch_page": {
         const url = args["url"]!;
@@ -91,6 +137,14 @@ const core = async (
             url,
             contentType: "application/json",
             body: JSON.stringify({ title: "Dividers, seen slowly", author_name: "A teacher" }),
+          };
+        if (url.includes("robots.txt")) throw new Error("the page answered with status 404");
+        if (url.includes("/closed")) throw new Error("the page answered with status 403");
+        if (url.includes("/course"))
+          return {
+            url,
+            contentType: "text/html",
+            body: `<html><head><title>Sensorer och elektronik</title></head><body><main><h1>Kursplan</h1><p>${"Kursen behandlar sensorer och elektroniska komponenter. ".repeat(8)}</p><ul><li>analysera nät med Ohms och Kirchhoffs lagar,</li><li>förenkla nät med Thevenin,</li></ul></main></body></html>`,
           };
         const text = "A divider lowers the voltage in proportion to its two resistors.";
         return url.includes("/w/api.php")
@@ -188,7 +242,15 @@ const check = async (page: Page, name: string) => {
       const extra = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
-      expect(extra, `${name} scrolls sideways at ${width}`).toBeLessThanOrEqual(0);
+      const wide = await page.evaluate(() =>
+        [...document.querySelectorAll("body *")]
+          .filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth)
+          .slice(0, 5)
+          .map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 40)}`),
+      );
+      expect(extra, `${name} scrolls sideways at ${width}: ${wide.join("; ")}`).toBeLessThanOrEqual(
+        0,
+      );
       if (shots)
         await page.screenshot({
           path: `${shots}/${name}-${colorScheme}-${width}.png`,
@@ -259,7 +321,8 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await expect(page.getByRole("button", { name: "Keep it" })).toBeFocused();
   await page.getByRole("button", { name: "Delete roadmap" }).click();
   await expect(page.locator(".mr-card")).toHaveCount(4);
-  expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toEqual([]);
+  const kept = [...fake.store.keys()].filter((key) => !/^(speed|learner|habits) /.test(key));
+  expect(kept).toEqual([]);
 });
 
 test("a learner who is faster than the writing sees what comes next", async ({ page }) => {
@@ -349,6 +412,83 @@ test("steps that are missing are proposed first, and then written", async ({ pag
   fake.letGo();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
   await expect(page.locator(".mr-skill-step")).toHaveCount(6);
+});
+
+test("a roadmap that came with the app can be changed, and its original comes back", async ({
+  page,
+}) => {
+  const { roadmap, steps } = await examples.piano();
+  const [first] = roadmap.stages[0]!.stepIds;
+  const fake = await core(page);
+  await page.goto(`/?lang=en#/road/${roadmap.id}/${first}`);
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await check(page, "example-lesson");
+  // Looking at it saves nothing.
+  expect([...fake.store.keys()].filter((k) => k.startsWith("project "))).toEqual([]);
+  await page.getByRole("button", { name: "Make it simpler" }).click();
+  await page.getByRole("button", { name: "Use the new version" }).click();
+  await expect(page.getByText("1 earlier version")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(steps[first!]!.title);
+
+  await page.getByRole("link", { name: "Back to the map" }).click();
+  await expect(page.locator(".mr-skill-step")).toHaveCount(Object.keys(steps).length);
+  await expect(page.getByText("Add steps", { exact: true })).toBeVisible();
+  await check(page, "example-map");
+  await page.goto("/?lang=en#/");
+  // It took the place of the original, so nothing is there twice.
+  await expect(page.locator(".mr-card")).toHaveCount(4);
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  await page.getByRole("button", { name: "Go back to the original" }).click();
+  await page.getByRole("button", { name: "Delete my changes" }).click();
+  await expect(page.locator(".mr-card")).toHaveCount(4);
+  await page.goto(`/?lang=en#/road/${roadmap.id}/${first}`);
+  await expect(page.getByText("1 earlier version")).toHaveCount(0);
+});
+
+test("the line says what is made now, what comes next, and what waits for the learner", async ({
+  page,
+}) => {
+  const fake = await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  // The plan waits for a yes, and the line says so.
+  await page.getByRole("button", { name: "1 thing waits for you" }).click();
+  const sheet = page.getByRole("dialog", { name: "What is being made" });
+  await expect(sheet.getByText("Look over the plan and say yes")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  fake.settings.hold = /explanation/;
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await page.getByRole("button", { name: "4 things in line" }).click();
+  const now = sheet.locator("[aria-current=step]").first();
+  const next = sheet.locator("[data-numbered] > li");
+  await expect(now).toContainText("Write: Step number 1");
+  await expect(sheet.getByText(/^alpha does one thing at a time/)).toBeVisible();
+  await expect(next).toHaveCount(1);
+  await expect(next).toContainText("Write 3 lessons");
+  await page.keyboard.press("Escape");
+
+  // A change that the learner waits for goes before the other lessons.
+  const { roadmap } = await examples.piano();
+  await page.goto(`/?lang=en#/road/${roadmap.id}/${roadmap.stages[0]!.stepIds[0]}`);
+  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByRole("button", { name: "Make it simpler" }).click();
+  await page.getByRole("button", { name: "See what is in line" }).click();
+  await expect(next).toHaveCount(2);
+  await expect(next.first()).toContainText("Rewrite: A map of the keys");
+  await expect(next.first()).toContainText("Make it simpler");
+  await expect(next.last()).toContainText("Write 3 lessons");
+  await sheet.getByText("3 parts").click();
+  await check(page, "queue");
+  await next.first().getByRole("button", { name: "Leave it as it is" }).click();
+  await expect(next).toHaveCount(1);
+  await next.first().getByRole("button", { name: "Pause" }).click();
+  await expect(sheet.getByText("Paused, and not finished")).toBeVisible();
+  await expect(sheet.getByText("Nothing is being made at the moment.")).toBeVisible();
+  await sheet.getByRole("button", { name: "Go on" }).click();
+  await expect(now).toContainText("Write: Step number 1");
+  fake.letGo();
+  await expect(sheet.getByText("Nothing is being made at the moment.")).toBeVisible();
 });
 
 test("a model that breaks off once is started again, and twice is said", async ({ page }) => {
@@ -501,7 +641,7 @@ test("without internet it says so, and goes on only when told", async ({ page })
   await check(page, "offline");
   await page.getByRole("button", { name: "Go on without sources" }).click();
   await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
-  expect([...fake.store.keys()].filter((id) => !id.endsWith(".gguf"))).toHaveLength(1);
+  expect([...fake.store.keys()].filter((key) => key.startsWith("project "))).toHaveLength(1);
 });
 
 test("the web version does not offer what it cannot do", async ({ page }) => {
@@ -520,11 +660,15 @@ test("a lesson is read in Swedish, and the original is one press away", async ({
   await check(page, "read-working");
   fake.letGo();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ på$/);
-  await expect(page.getByText(/^Translated by your computer/)).toBeVisible();
+  await expect(page.getByText(/^Translated from English by alpha, an AI model/)).toBeVisible();
   await check(page, "read-map");
 
-  await page.getByRole("link", { name: /^Start: .* på$/ }).click();
+  // The words around the lessons are in Swedish too, and not in the language of the app.
+  await expect(page.locator(".mr-roadhead .mr-go")).toHaveText(/^Stårt: .* på$/);
+  await page.locator(".mr-roadhead .mr-go").click();
   await expect(page.locator("article")).toHaveAttribute("lang", "sv");
+  await expect(page.locator("article").getByText("Wårkåd åxåmplå på").first()).toBeVisible();
+  await expect(page.locator("article").getByText("Worked example")).toHaveCount(0);
   await expect(page.locator("article h1")).toHaveText(/ på$/);
   await page.getByText("Key words in English").click();
   await check(page, "read-lesson");
@@ -536,8 +680,38 @@ test("a lesson is read in Swedish, and the original is one press away", async ({
   await page.getByRole("button", { name: "Show in Swedish" }).click();
   await expect(page.locator("article h1")).toHaveText(/ på$/);
   // A test begins in that language too.
-  await page.getByRole("button", { name: "Start the test" }).click();
+  await page.getByRole("button", { name: "Stårt thå tåst på" }).click();
   await expect(page.locator("article")).toHaveAttribute("lang", "sv");
+});
+
+test("an English lesson has English headings in a French app", async ({ page }) => {
+  await core(page);
+  await page.goto("/?lang=fr#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).click();
+  await expect(page.getByRole("heading", { name: "After this you can" })).toBeVisible();
+  await page.getByRole("link", { name: /^Start: / }).click();
+  const lesson = page.locator("article");
+  await expect(lesson.getByText("Worked example").first()).toBeVisible();
+  await expect(lesson).not.toContainText(/En bref|Exemple résolu|Entraînement/);
+  // What belongs to the app stays in the language of the app.
+  await expect(page.getByLabel("Lire en")).toBeVisible();
+  await check(page, "french-app");
+});
+
+test("examples from before are checked when the learner asks", async ({ page }) => {
+  const fake = await core(page);
+  await page.goto("/?lang=en#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).click();
+  await page.getByText("Change all steps").click();
+  await check(page, "examples-before");
+  fake.settings.hold = /results/;
+  await page.getByRole("button", { name: "Check the worked example" }).click();
+  await expect(page.getByText(/worked example is still to be checked/)).toBeVisible();
+  await page.getByText("Change all steps").click({ trial: true });
+  await check(page, "examples-working");
+  fake.letGo();
+  await expect(page.getByText(/^Checked so far: 1 right, 0 corrected, 0 left out/)).toBeVisible();
+  await expect(page.getByText(/still to be checked/)).toHaveCount(0);
 });
 
 test("a snippet names its language, and can be had in another one", async ({ page }) => {
@@ -568,4 +742,79 @@ test("a snippet names its language, and can be had in another one", async ({ pag
   await expect(code.locator("pre")).toHaveText('print("from R")');
   await code.getByLabel("Code in").selectOption("python");
   await expect(code.locator("pre")).toHaveText(own!);
+});
+
+test("a written roadmap follows the curriculum behind a link", async ({ page }) => {
+  const fake = await core(page);
+  const { roadmap, steps: lessons } = await examples.electronics();
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  const steps = page.locator(".mr-skill-step");
+  const before = Object.keys(lessons).length;
+  await page.getByText("Plan it again", { exact: true }).click();
+  const box = page.getByLabel("What should it follow?");
+  // A page that cannot be read is said at once, and nothing starts without it.
+  await box.fill("Follow https://example.org/closed please");
+  await expect(page.getByText("This site does not let programs read the page.")).toBeVisible();
+  await page.getByRole("button", { name: "Make a new plan" }).click();
+  await expect(page.getByRole("button", { name: "Go on without this page" })).toBeVisible();
+  await check(page, "replan-closed");
+  await box.fill("Follow https://example.org/course, please");
+  await expect(page.getByText("Sensorer och elektronik")).toBeVisible();
+  await expect(page.getByText("This site does not let programs read the page.")).toHaveCount(0);
+  await page.getByText("See what was read").click();
+  await expect(page.getByText("analysera nät med Ohms och Kirchhoffs lagar")).toBeVisible();
+  await check(page, "replan-read");
+
+  fake.settings.hold = /isPlan/;
+  await page.getByRole("button", { name: "Make a new plan" }).click();
+  await expect(page.locator("#plan-again").getByText("Reading what you gave")).toBeVisible();
+  fake.letGo();
+  await expect(page.getByText("This is the new plan. Nothing has changed yet.")).toBeVisible();
+  await expect(page.getByText("1 point of the course plan has no step.")).toBeVisible();
+  await expect(steps).toHaveCount(before);
+  await check(page, "replan-ready");
+
+  await page.getByRole("button", { name: "Keep the lesson Temperature with a thermistor" }).click();
+  await expect(page.getByText("9 lessons are left out")).toBeVisible();
+  await page.getByRole("button", { name: "Use this plan and write 4 lessons" }).click();
+  await expect(steps).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await expect(page.locator('[data-state="waiting"]')).toHaveCount(0);
+  await page.getByText("Plan it again", { exact: true }).click();
+  await expect(
+    page.locator("#plan-again").getByText("2 points to learn were found in it"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Bring back the plan from before" }).click();
+  await expect(steps).toHaveCount(before);
+});
+
+test("a long pasted curriculum becomes something to work from", async ({ page }) => {
+  await core(page);
+  await page.goto("/?lang=en#/");
+  // A link in the topic is moved to where it is read.
+  await page.getByLabel("What do you want to learn?").fill("Sensors https://example.org/course");
+  await page.getByRole("button", { name: "Make a roadmap" }).click();
+  await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Sensors");
+  await expect(page.getByText("Sensorer och elektronik")).toBeVisible();
+  const box = page.getByLabel(/^What do you want to do with it/);
+  await expect(box).toHaveValue("https://example.org/course");
+  await box.evaluate((node) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData(
+      "text/plain",
+      `My own notes\n${"About Kirchhoff and more. ".repeat(200)}`,
+    );
+    node.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  });
+  await expect(page.getByText("Your text, 803 words.")).toBeVisible();
+  await expect(box).toHaveValue("https://example.org/course");
+  await check(page, "new-given");
+  await page.getByRole("button", { name: "Take out My own notes" }).click();
+  await expect(page.getByText("Your text, 803 words.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
+  await page.getByText("Change all steps").click();
+  await expect(page.getByText("2 points to learn were found in it")).toBeVisible();
 });

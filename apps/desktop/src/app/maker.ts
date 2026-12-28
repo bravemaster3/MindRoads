@@ -5,26 +5,31 @@ import {
   nextInLine,
   nextJob,
   plannedSteps,
+  projectOf,
   readProject,
   rebase,
   runJob,
   type Job,
+  type Material,
   type Project,
   type Request,
 } from "@mindroads/engine";
 import { newId, type Content, type Id } from "@mindroads/format";
 import { generateJson } from "@mindroads/providers";
 import { patient } from "@mindroads/retrieval";
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
 import {
   chooseCode,
   choose,
+  dropCode,
+  isFirst,
   loadAsides,
   lookAt,
   nextPiece,
   removeAsides,
   retryKept,
+  type CodeWish,
 } from "./asides.ts";
 import { learnSpeed, usable } from "./models.ts";
 
@@ -39,8 +44,12 @@ interface MakerState {
   contents: Record<Id, Content>;
   running: Id | null;
   job: Job | null;
+  /** The file of the model that works now, once it is ready. */
+  model: string | null;
   /** A translation or a snippet that is being made, for the roadmap in "running". */
   aside: { kind: "texts" | "code"; done: number; total: number } | null;
+  /** The roadmap that the learner put before the others. */
+  ahead: Id | null;
   /** What stopped the work, in the words of the computer. */
   problem: { project: Id; reason: string } | null;
   /** Milliseconds for each step that was made since the app opened. */
@@ -55,7 +64,9 @@ let state: MakerState = {
   contents: {},
   running: null,
   job: null,
+  model: null,
   aside: null,
+  ahead: null,
   problem: null,
   paces: [],
 };
@@ -95,6 +106,18 @@ export const usePulse = () =>
   );
 
 const find = (id: Id) => state.projects.find((p) => p.id === id);
+/**
+ * Roadmaps that were not made here, as they would be if they were. The first change makes one of
+ * them a project of its own. Until then nothing is saved.
+ */
+const offered = new Map<Id, Project>();
+export const useChangeable = (content: Content, project: Project | undefined) =>
+  useMemo(() => {
+    if (project || !inDesktopApp) return project;
+    const made = projectOf(content);
+    offered.set(made.id, made);
+    return made;
+  }, [content, project]);
 let saving: Promise<unknown> = Promise.resolve();
 const keep = async (project: Project) => {
   // At once, so that the next change starts from this one.
@@ -153,7 +176,7 @@ const services = {
 const interrupt = async () => {
   turn += 1;
   modelInUse = null;
-  change({ running: null, job: null, aside: null });
+  change({ running: null, job: null, aside: null, model: null });
   // This also frees the memory.
   await model.stop();
 };
@@ -178,6 +201,7 @@ const work = async () => {
       return false;
     }
     modelInUse = file;
+    change({ model: file });
     beat({ loading: false });
     return true;
   };
@@ -200,7 +224,7 @@ const work = async () => {
         if (mine !== turn) return;
         continue;
       }
-      const project = nextInLine(state.projects, { running: id, ahead });
+      const project = nextInLine(state.projects, { running: id, ahead: state.ahead });
       const job = project && nextJob(project);
       if (!project || !job) break;
       if (project.id !== id) started = 0;
@@ -250,12 +274,9 @@ const work = async () => {
   }
 };
 
-/** The roadmap that the learner put before the others. */
-let ahead: Id | null = null;
 /** The learner wants this one to go on. It waits in line, or takes the next free moment. */
 export const run = async (id: Id, first = false) => {
-  if (first) ahead = id;
-  change({ problem: null });
+  change({ problem: null, ...(first ? { ahead: id } : {}) });
   await edit(id, (p) => ({ ...p, paused: false }));
   void work();
 };
@@ -298,6 +319,12 @@ export const showCodeIn = async (...wish: Parameters<typeof chooseCode>) => {
   if (busy) await interrupt();
   void work();
 };
+export const leaveCode = async (wish: CodeWish) => {
+  const first = isFirst(wish);
+  dropCode(wish);
+  if (first && state.aside?.kind === "code") await interrupt();
+  void work();
+};
 /** After the work stopped by itself. A roadmap that the learner paused stays paused. */
 export const resume = () => {
   change({ problem: null });
@@ -329,14 +356,18 @@ export const tryModel = async (file: string) => {
   }
 };
 
-export const create = async (request: Request, modelName: string): Promise<Id> => {
-  const project = newProject(newId(), request, modelName);
+export const create = async (
+  request: Request,
+  modelName: string,
+  given: Material[] = [],
+): Promise<Id> => {
+  const project = newProject(newId(), request, modelName, undefined, given);
   await keep(project);
   void work();
   return project.id;
 };
 export const edit = async (id: Id, act: (p: Project) => Project) => {
-  const project = find(id);
+  const project = find(id) ?? offered.get(id);
   if (project) await keep(act(project));
 };
 export const removeProject = async (id: Id) => {

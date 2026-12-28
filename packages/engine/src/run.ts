@@ -49,11 +49,25 @@ import {
 import {
   codeLanguages,
   draftReady,
+  examplesOf,
+  isRevisionReady,
   hasSureSubject,
   keepDraft,
+  replace,
   stepAsText,
   withResourcesOf,
 } from "./improve.ts";
+import {
+  DIGEST_VERSION,
+  DigestDraft,
+  digested,
+  digestMessages,
+  givenForPlan,
+  givenForStep,
+  wordsInText,
+  partsOf,
+  pointsOf,
+} from "./materials.ts";
 import {
   ADD_VERSION,
   AddDraft,
@@ -62,8 +76,9 @@ import {
   STAGES_VERSION,
   STEPS_VERSION,
   ScopeDraft,
-  StagesDraft,
-  StepsDraft,
+  stagesDraft,
+  stepsDraft,
+  type StepsDraft,
   FitDraft,
   fitMessages,
   NAME_VERSION,
@@ -74,7 +89,7 @@ import {
   stagesMessages,
   stepsMessages,
 } from "./plan.prompt.ts";
-import { languageName, slidIntoEnglish } from "./own-language.ts";
+import { languageName, slidIntoEnglish, someInEnglish } from "./own-language.ts";
 import { isBoxes, picturesFor, type PictureKind } from "./pictures.ts";
 import {
   aboutOf,
@@ -86,6 +101,7 @@ import {
   type Trouble,
   type Written,
 } from "./project.ts";
+import { checkedExample, EXAMPLE_VERSION } from "./example.ts";
 import { mendCode } from "./python.ts";
 import {
   buildStep,
@@ -130,18 +146,23 @@ export interface Services {
 
 /** One piece of work. Which one comes next follows from the project alone. */
 export type Job =
+  | { kind: "digest"; material: Id }
+  | { kind: "replan"; stage: number | null; total: number }
   | { kind: "scope" }
   | { kind: "search"; query: string; done: number; total: number }
   | { kind: "stages" }
   | { kind: "steps"; stage: number; total: number }
   | { kind: "extend" }
-  | { kind: "write" | "draw" | "check" | "improve"; step: Id };
+  | { kind: "write" | "draw" | "check" | "improve" | "example"; step: Id };
 
 /** What is being worked on: a new version if there is one, otherwise the step itself. */
 const slotOf = (p: Project, id: Id): Written | undefined => p.drafts[id] ?? p.written[id];
 
 export const nextJob = (p: Project): Job | null => {
   if (p.trouble) return null;
+  // Everything else depends on what the learner gave.
+  const unread = p.materials.find((m) => !m.kind);
+  if (unread) return { kind: "digest", material: unread.id };
   if (!p.scope) return { kind: "scope" };
   if (!p.stages) {
     const open = p.scope.queries.filter((q) => !p.searched.includes(q));
@@ -161,8 +182,21 @@ export const nextJob = (p: Project): Job | null => {
   }
   // The learner waits for these two, so they go before new steps.
   if (p.addition && !p.addition.stage && !p.addition.failed) return { kind: "extend" };
-  const wish = steps.find(({ id }) => p.wishes[id] && !p.wishes[id].failed && !p.drafts[id]);
+  const held = p.revision !== null && !p.revision.failed;
+  if (held && !isRevisionReady(p)) {
+    const { stages } = p.revision!;
+    const open = stages?.findIndex((s) => s.steps === null) ?? null;
+    return { kind: "replan", stage: open, total: stages?.length ?? 0 };
+  }
+  const wish = steps.find(({ id }) => {
+    const w = p.wishes[id];
+    return w && !w.failed && !p.drafts[id] && !(held && w.auto);
+  });
   if (wish) return { kind: "improve", step: wish.id };
+  const [unsure] = examplesOf(p).waiting;
+  if (unsure) return { kind: "example", step: unsure };
+  // Lessons of a plan that may be gone tomorrow are not worth the time.
+  if (held) return null;
   const waiting = steps.filter((s) => !p.written[s.id] && !p.failed[s.id]);
   const next = waiting.find((s) => s.id === p.first) ?? waiting[0];
   return next ? { kind: "write", step: next.id } : null;
@@ -189,6 +223,7 @@ export const nextInLine = (
     const { kind } = nextJob(p)!;
     if (kind === "check" || kind === "draw") return p.id === now.running ? 0 : 3;
     if (kind === "improve") return p.wishes[(nextJob(p) as { step: Id }).step]?.auto ? 3 : 1;
+    if (kind === "example") return 3;
     if (kind !== "write") return 1;
     return p.id === now.ahead ? 2 : 3;
   };
@@ -273,7 +308,10 @@ export const fits = (query: string, title: string, text: string) => {
 const makeRoom = (p: Project, pages: Project["pages"]) => {
   if (Object.keys(pages).length < MAX_PAGES) return;
   const quoted = JSON.stringify([p.written, p.drafts]);
-  const old = Object.keys(pages).find((id) => !quoted.includes(id));
+  const chosen = new Set(p.materials.map((m) => m.url));
+  const old = Object.keys(pages).find(
+    (id) => !quoted.includes(id) && !chosen.has(pages[id]!.source.url),
+  );
   if (old) delete pages[old];
 };
 
@@ -283,7 +321,8 @@ const FEW_PAGES = 4;
 /** Looks up one thing and keeps the pages that can be read. */
 const collect = async (p: Project, query: string, s: Services, alone = false) => {
   const pages = { ...p.pages };
-  const have = new Set(Object.values(pages).map((x) => x.source.url));
+  // The sources of a roadmap from elsewhere come without their text.
+  const have = new Set(Object.values(pages).flatMap((x) => (x.text ? [x.source.url] : [])));
   // Projects from before the field existed do without.
   const field = p.scope?.field ?? "";
   const about = aboutOf(p);
@@ -300,6 +339,11 @@ const collect = async (p: Project, query: string, s: Services, alone = false) =>
     if (text.length < 600 || (wanted !== null && !fits(wanted, found.title, text))) return null;
     have.add(found.url);
     makeRoom(p, pages);
+    const empty = Object.values(pages).find((x) => !x.text && x.source.url === found.url);
+    if (empty) {
+      pages[empty.source.id] = { ...empty, text: text.slice(0, MAX_TEXT) };
+      return page.body;
+    }
     const id = newId();
     const { licence, year, ...rest } = found;
     pages[id] = {
@@ -366,6 +410,8 @@ const collect = async (p: Project, query: string, s: Services, alone = false) =>
 };
 
 /** Makers and teachers before encyclopedias, and those before the rest of the web (SPEC 7.3). */
+/** What the learner chose comes before all of them. */
+const CHOSEN = 1.5;
 const TRUST = { official: 1.25, textbook: 1.25, other: 0.8 } as Record<string, number>;
 const readable = (p: Project) =>
   Object.entries(p.pages).map(([sourceId, { source, text }]) => ({
@@ -373,7 +419,7 @@ const readable = (p: Project) =>
     title: source.title,
     text,
     ...(source.publisher ? { publisher: source.publisher } : {}),
-    weight: TRUST[source.kind] ?? 1,
+    weight: p.materials.some((m) => m.url === source.url) ? CHOSEN : (TRUST[source.kind] ?? 1),
   }));
 const passagesFor = (p: Project, step: PlannedStep) => {
   const query = [step.title, step.goal, step.search, ...step.topics.map((t) => t.label)].join(" ");
@@ -480,7 +526,12 @@ const used = (p: Project, ...versions: string[]): Project => ({
 
 /** A roadmap that teaches English may be full of it. */
 const planInEnglish = (p: Project, texts: string[], subject: string = p.scope!.subject) =>
-  subject === "language" ? [] : slidIntoEnglish(p.request.language, texts);
+  subject === "language"
+    ? []
+    : [
+        ...slidIntoEnglish(p.request.language, texts),
+        ...someInEnglish(p.request.language, texts),
+      ].slice(0, 1);
 
 type StepDraft = z.infer<typeof StepsDraft>["steps"][number];
 const stepProblems = (p: Project, before: PlannedStep[], steps: StepDraft[]) => {
@@ -517,20 +568,158 @@ const placed = (before: PlannedStep[], steps: StepDraft[]): PlannedStep[] => {
   });
 };
 
-const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
+/** Asked for twice. A model that still forgets a point must not cost the learner the plan. */
+const missingPoints = (all: readonly string[], wanted: readonly string[]) => {
+  let patience = 2;
+  return (parts: readonly { covers?: number[] }[]) => {
+    const has = new Set(parts.flatMap((x) => x.covers ?? []));
+    const open = wanted.map((x) => all.indexOf(x) + 1).filter((n) => !has.has(n));
+    return open.length && (patience -= 1) >= 0
+      ? [`covers misses the points ${open.join(", ")}. Teach them too`]
+      : [];
+  };
+};
+const pick = (all: readonly string[], numbers: readonly number[] = []) => [
+  ...new Set(numbers.flatMap((n) => all[n - 1] ?? [])),
+];
+
+const planStages = async (p: Project, s: Services, old: PlannedStep[] = []) => {
+  const points = pointsOf(p);
+  const Draft = stagesDraft({ points: points.length > 0, outcomes: old.length > 0 });
+  const missing = missingPoints(points, points);
+  const { stages, outcomes = [] } = await insist(
+    s,
+    stagesMessages(p, old),
+    jsonSchemaOf(Draft),
+    2000,
+    reading(Draft, (x) => [
+      ...planInEnglish(p, [...(x.outcomes ?? []), ...x.stages.flatMap((y) => [y.title, y.goal])]),
+      ...missing(x.stages),
+    ]),
+  );
+  // A point that nobody took goes where its neighbours in the course plan went.
+  const home = points.map((_, i) => {
+    const near = stages
+      .flatMap((x, at) => (x.covers ?? []).map((n) => ({ at, far: Math.abs(n - 1 - i) })))
+      .sort((a, b) => a.far - b.far);
+    return near[0]?.at ?? 0;
+  });
+  return {
+    outcomes,
+    stages: stages.map(({ covers: _, ...x }, at) => ({
+      id: newId(),
+      ...x,
+      steps: null,
+      ...(points.length ? { covers: points.filter((_, i) => home[i] === at) } : {}),
+    })),
+  };
+};
+
+const planSteps = async (
+  p: Project,
+  at: number,
+  s: Services,
+  old: PlannedStep[] = [],
+): Promise<Project> => {
   const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
+  const points = pointsOf(p);
+  const wanted = p.stages![at]!.covers ?? [];
+  // What an earlier stage uses already is not offered again.
+  const free = old.filter((x) => !before.some((b) => b.id === x.id));
+  const Draft = stepsDraft({ points: wanted.length > 0, existing: free.length > 0 });
+  const missing = missingPoints(points, wanted);
   const draft = await insist(
     s,
-    stepsMessages(p, at),
-    jsonSchemaOf(StepsDraft),
-    3000,
-    reading(StepsDraft, ({ steps }) => stepProblems(p, before, steps)),
+    stepsMessages(p, at, free),
+    jsonSchemaOf(Draft),
+    3500,
+    reading(Draft, ({ steps }) => [...stepProblems(p, before, steps), ...missing(steps)]),
   );
-  const steps = placed(before, draft.steps);
+  const steps = reused(placed(before, draft.steps), draft.steps, free).map((x, i) => {
+    const { covers: _, ...rest } = x;
+    const covers = pick(points, draft.steps[i]!.covers);
+    return covers.length ? { ...rest, covers } : rest;
+  });
   return used(
     { ...p, stages: p.stages!.map((x, i) => (i === at ? { ...x, steps } : x)) },
     STEPS_VERSION,
   );
+};
+
+/** A lesson that exists keeps its id, and with it the progress of the learner. */
+const reused = (
+  steps: PlannedStep[],
+  drafts: readonly { existing?: number }[],
+  old: readonly PlannedStep[],
+): PlannedStep[] => {
+  const taken = new Map<Id, Id>();
+  const used = new Set<Id>();
+  const next = steps.map((x, i) => {
+    const same = old[(drafts[i]!.existing ?? 0) - 1];
+    if (!same || used.has(same.id)) return x;
+    used.add(same.id);
+    taken.set(x.id, same.id);
+    const { helps: _, ...lesson } = same;
+    return { ...lesson, needs: x.needs };
+  });
+  return next.map((x) => ({ ...x, needs: x.needs.map((id) => taken.get(id) ?? id) }));
+};
+
+/** One part of another plan for a roadmap that is written. */
+const planOther = async (p: Project, at: number | null, s: Services): Promise<Project> => {
+  const revision = p.revision!;
+  const old = plannedSteps(p);
+  const { request } = p;
+  /** As if this were the only plan. */
+  const as: Project = {
+    ...p,
+    request: { ...request, wishes: [...(request.wishes ?? []), revision.wish] },
+    scope: { ...p.scope!, outcomes: revision.outcomes },
+    stages: revision.stages,
+  };
+  if (at === null) {
+    const { outcomes, stages } = await planStages(as, s, old);
+    return used({ ...p, revision: { ...revision, outcomes, stages } }, STAGES_VERSION);
+  }
+  const { stages } = await planSteps(as, at, s, old);
+  return used({ ...p, revision: { ...revision, stages } }, STEPS_VERSION);
+};
+
+/** Reads a page or a text of the learner, and finds out whether it is the plan of a course. */
+const digest = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const { title, text } = p.materials.find((m) => m.id === id)!;
+  const answers = [];
+  for (const part of partsOf(text)) {
+    let strict = true;
+    try {
+      answers.push(
+        await insist(
+          s,
+          digestMessages(title, part, p.request.language),
+          jsonSchemaOf(DigestDraft),
+          3000,
+          reading(DigestDraft, (x) => {
+            const wrong = strict
+              ? [...x.points, ...x.alsoNamed].filter((y) => wordsInText(y.quote, part) === null)
+              : [];
+            strict = false;
+            return [
+              ...wrong.map((y) => `this quote is not in the text: ${y.quote.slice(0, 80)}`),
+              ...planInEnglish(
+                p,
+                [...x.points, ...x.alsoNamed].map((y) => y.point),
+                p.scope?.subject ?? "knowledge",
+              ),
+            ];
+          }),
+        ),
+      );
+    } catch (error) {
+      // One part that nobody understands must not cost the others.
+      if (!(error instanceof GaveUp)) throw error;
+    }
+  }
+  return used(digested(p, id, answers), DIGEST_VERSION);
 };
 
 /** Proposes the steps that the learner misses. They wait beside the plan for a yes. */
@@ -588,7 +777,7 @@ const CUT = 69;
  * made with the title in hand, so it is compared with what the learner typed.
  */
 const settleName = async (p: Project, s: Services): Promise<Project> => {
-  if (p.prompts.includes(NAME_VERSION)) return p;
+  if (p.opened || p.prompts.includes(NAME_VERSION)) return p;
   const done = used(p, NAME_VERSION);
   try {
     if (p.scope!.title.length < CUT) {
@@ -649,6 +838,7 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
       language: p.request.language,
       passages,
       rules: p.rules,
+      ...givenForStep(project, plan),
       ...(coding ? { languages: codeLanguages(p, id) } : {}),
       ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
     }),
@@ -871,6 +1061,64 @@ const solve = async (step: Step, s: Services): Promise<Step> => {
   return { ...step, blocks: step.blocks.filter((b) => !wrong.has(b.id)) };
 };
 
+/** The worked example is solved again without looking at it. See example.ts. */
+const settleExample = async (
+  p: Project,
+  written: Written,
+  s: Services,
+): Promise<Pick<Written, "step" | "example">> => {
+  const { step } = written;
+  const block = step.blocks.find((b) => b.type === "worked_example");
+  if (!block) return { step };
+  const old = { problem: block.problem, parts: block.parts.map((x) => x.text) };
+  const now = await checkedExample(
+    old,
+    { title: step.title, goal: step.goal, text: textOf(step) },
+    p.request.language,
+    async (messages, schema, maxTokens, problems, seed) => {
+      // Another number, or the second solution would be a copy of the first.
+      const ask: Services["ask"] = (r) => s.ask({ ...r, seed: r.seed + 10 * (seed - 1) });
+      try {
+        return await insist(
+          { ...s, ask },
+          messages,
+          jsonSchemaOf(schema),
+          maxTokens,
+          reading(schema, problems),
+        );
+      } catch (error) {
+        if (error instanceof GaveUp) return null;
+        throw error;
+      }
+    },
+  );
+  if (now === old) return { step, example: "right" };
+  const blocks = now
+    ? step.blocks.map((b) =>
+        b === block
+          ? {
+              ...block,
+              problem: now.problem,
+              parts: now.parts.map((text) => ({ text, hidden: false })),
+            }
+          : b,
+      )
+    : step.blocks.filter((b) => b !== block);
+  return { step: { ...step, blocks }, example: now ? "mended" : "removed" };
+};
+/** For a lesson that is there already. The old one stays an earlier version. */
+const checkOld = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const old = p.written[id]!;
+  const next = { ...old, ...(await settleExample(p, old, s)) };
+  const done = {
+    ...used(p, EXAMPLE_VERSION),
+    recheck: (p.recheck ?? []).filter((x) => x !== id),
+  };
+  return next.step === old.step
+    ? { ...done, written: { ...p.written, [id]: next } }
+    : replace(done, id, next);
+};
+
 const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const written = slotOf(p, id)!;
   // Unread, a fact keeps its careful label.
@@ -885,9 +1133,11 @@ const check = async (p: Project, id: Id, s: Services): Promise<Project> => {
     if (error instanceof GaveUp) return judged;
     throw error;
   });
-  const step = await solve(reviewed, s);
+  const settled = await settleExample(p, { ...written, step: reviewed }, s);
+  const step = await solve(settled.step, s);
   return used(
-    withWritten(p, id, { ...written, step, judged: true }),
+    withWritten(p, id, { ...written, ...settled, step, judged: true }),
+    ...(settled.example ? [EXAMPLE_VERSION] : []),
     JUDGE_VERSION,
     ...(claims === read ? [] : [PROOF_VERSION]),
     ...(reviewed === judged ? [] : [REVIEW_VERSION]),
@@ -991,10 +1241,14 @@ export const runJob = async (p: Project, job: Job, s: Services): Promise<Project
 const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
   try {
     switch (job.kind) {
+      case "digest":
+        return await digest(p, job.material, s);
+      case "replan":
+        return await planOther(p, job.stage, s);
       case "scope": {
         const { risk, subject, ...scope } = await insist(
           s,
-          scopeMessages(p.request),
+          scopeMessages(p.request, givenForPlan(p)),
           jsonSchemaOf(ScopeDraft),
           1500,
           reading(ScopeDraft, (x) =>
@@ -1033,22 +1287,8 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         return { ...p, pages, searched };
       }
       case "stages": {
-        const { stages } = await insist(
-          s,
-          stagesMessages(p),
-          jsonSchemaOf(StagesDraft),
-          1500,
-          reading(StagesDraft, (x) =>
-            planInEnglish(
-              p,
-              x.stages.flatMap((y) => [y.title, y.goal]),
-            ),
-          ),
-        );
-        return used(
-          { ...p, stages: stages.map((x) => ({ id: newId(), ...x, steps: null })) },
-          STAGES_VERSION,
-        );
+        const { stages } = await planStages(p, s);
+        return used({ ...p, stages }, STAGES_VERSION);
       }
       case "steps":
         return await planSteps(p, job.stage, s);
@@ -1059,6 +1299,8 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         return await write(p, job.step, s);
       case "check":
         return await check(p, job.step, s);
+      case "example":
+        return await checkOld(p, job.step, s);
       case "draw":
         return await drawIt(p, job.step, s);
     }
@@ -1080,6 +1322,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         ...p,
         wishes: { ...p.wishes, [job.step]: { ...p.wishes[job.step]!, failed: error.message } },
       };
+    if (job.kind === "replan") return { ...p, revision: { ...p.revision!, failed: error.message } };
     if (job.kind === "extend") return { ...p, addition: { ...p.addition!, failed: error.message } };
     if (job.kind === "write") return { ...p, failed: { ...p.failed, [job.step]: error.message } };
     return noteProblem(p, "failed", error.message);
@@ -1111,7 +1354,7 @@ export const contentOf = async (p: Project, appVersion: string): Promise<Content
       assumedKnowledge,
       estimatedHours: Math.max(1, Math.round(steps.reduce((n, s) => n + s.minutes, 0) / 60)),
       category: subject,
-      tags: [{ label: p.request.topic.slice(0, 80) }],
+      tags: p.opened?.tags ?? [{ label: p.request.topic.slice(0, 80) }],
       stages: (p.stages ?? [])
         .map((s) => ({
           id: s.id,
@@ -1119,12 +1362,16 @@ export const contentOf = async (p: Project, appVersion: string): Promise<Content
           stepIds: (s.steps ?? []).map((x) => x.id).filter((id) => objects[id]),
         }))
         .filter((s) => s.stepIds.length > 0),
-      links: steps.flatMap((s) =>
-        s.needs
+      links: steps.flatMap((s) => [
+        ...s.needs
           .filter((n) => objects[n])
           .map((from) => ({ from, to: s.id, kind: "requires" as const })),
-      ),
+        ...(s.helps ?? [])
+          .filter((n) => objects[n] && !s.needs.includes(n))
+          .map((from) => ({ from, to: s.id, kind: "helps" as const })),
+      ]),
       madeWith: { appVersion, model: p.model, provider: "local", date: p.created },
+      ...(p.opened?.basedOn ? { basedOn: p.opened.basedOn } : {}),
       licence: "CC-BY-SA-4.0",
     },
     objects,

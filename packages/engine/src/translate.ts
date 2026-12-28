@@ -447,8 +447,13 @@ export const translateTexts = async (
       const after = given[i]!.trim();
       const { parts } = protect(text);
       const problem = stuckText(after) ? "it repeats itself" : translationProblem(text, after, max);
-      if (problem) {
-        problems.push(`${JSON.stringify(protect(text).text.slice(0, 60))}: ${problem}`);
+      // A title such as "Structure R-Tree" may be the same in both, but not without a second look.
+      const same =
+        seed === 1 && after === protect(text).text.trim() && count(after, /\p{L}{2,}/gu) >= 2
+          ? "it is the same as the original. Translate it, unless the field really says it so"
+          : null;
+      if (problem ?? same) {
+        problems.push(`${JSON.stringify(protect(text).text.slice(0, 60))}: ${problem ?? same}`);
         return true;
       }
       done[text] = restore(after, parts);

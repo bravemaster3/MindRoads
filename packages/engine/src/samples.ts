@@ -81,3 +81,19 @@ export const drawing = {
   caption: "Watch the ratio.",
   altText: "The formula of a voltage divider.",
 };
+
+/** A second solution of a worked example that asks for no number, and nothing wrong in it. */
+export const solution = {
+  given: "Two parts share one voltage.",
+  doubt: "",
+  canBeSolved: "yes",
+  steps: ["The rule holds, because both parts share the voltage."],
+  asksFor: "something_else",
+  results: [],
+  answer: "It is as the lesson says.",
+};
+export const nothingWrong = {
+  wrong: "",
+  problem: "The problem as it is.",
+  parts: ["The first step.", "The last step."],
+};

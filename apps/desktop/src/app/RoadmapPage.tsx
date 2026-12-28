@@ -3,16 +3,18 @@ import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
-import { useT } from "../i18n.tsx";
+import { Speaking, useT } from "../i18n.tsx";
 import { AddSteps } from "./AddSteps.tsx";
 import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
-import { stepHref } from "./Home.tsx";
+import { roadmapHref, stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
-import { resume, useMaker } from "./maker.ts";
+import { resume, useChangeable, useMaker } from "./maker.ts";
 import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
-import { useReading } from "./asides.ts";
+import { useReading, useWords } from "./asides.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
+import { aloneChecks } from "./review.ts";
+import { PlanAgain } from "./PlanAgain.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { StepSheet } from "./StepSheet.tsx";
 
@@ -27,8 +29,11 @@ export const RoadmapPage = ({
   const { t } = useT();
   const progress = useProgress();
   const { problem } = useMaker();
+  const changeable = useChangeable(original, project);
   const read = useReading(original.roadmap.id);
   const content = useMemo(() => read.content(original), [read, original]);
+  const words = useWords(original.roadmap.id, original.roadmap.language);
+  const own = words.t;
   const { roadmap, steps } = content;
   const spoken = languageOf(read.layer?.language ?? original.roadmap.language);
   const next = nextStep(content, progress);
@@ -45,14 +50,15 @@ export const RoadmapPage = ({
         return {
           id,
           title: step.title,
-          note: t("step.minutes", { count: step.minutes }),
+          note: own("step.minutes", { count: step.minutes }),
           state,
-          stateLabel: t(`lab.map.${state}`),
+          stateLabel: own(`lab.map.${state}`),
           topics: step.topics ?? [],
         };
       }),
     }));
-  }, [roadmap, steps, progress, next, t]);
+  }, [roadmap, steps, progress, next, own]);
+  const checks = useMemo(() => aloneChecks(content, progress), [content, progress]);
   const [done, total] = [doneCount(content, progress), Object.keys(steps).length];
   return (
     <main className="mr-page">
@@ -69,14 +75,18 @@ export const RoadmapPage = ({
         <p {...spoken}>{roadmap.summary}</p>
         {next ? (
           <a className="mr-go" href={stepHref(content, next.step.id)}>
-            {t(done > 0 ? "road.continue" : "road.start", { title: next.step.title })}
+            {own(done > 0 ? "road.continue" : "road.start", { title: next.step.title })}
           </a>
         ) : (
-          <p className="mr-finished">{t("home.finished")}</p>
+          <p className="mr-finished">{own("home.finished")}</p>
         )}
-        {done > 0 && next && <p className="mr-finished">{t("home.progress", { done, total })}</p>}
+        {done > 0 && next && <p className="mr-finished">{own("home.progress", { done, total })}</p>}
       </header>
-      <ReadIn roadmap={roadmap.id} original={roadmap.language} />
+      <ReadIn
+        roadmap={roadmap.id}
+        original={roadmap.language}
+        whole={read.whole(original, project)}
+      />
       {problem?.project === roadmap.id && (
         <Notice tone="error">
           <p>{t("make.problem", { reason: problem.reason })}</p>
@@ -84,33 +94,50 @@ export const RoadmapPage = ({
         </Notice>
       )}
       {project && <Shorten project={project} />}
-      {project && <ChangeAllSection project={project} />}
-      {project && <AddSteps project={project} />}
+      {changeable && <ChangeAllSection project={changeable} />}
+      {changeable && <AddSteps project={changeable} />}
+      {changeable && <PlanAgain project={changeable} />}
       <SkillMap
         stages={stages}
         links={roadmap.links}
-        label={t("road.map")}
+        label={own("road.map")}
         onOpen={(step, topic) => setOpen({ step, topic })}
       />
+      {checks.length > 0 && (
+        <section className="mr-card-plain" {...spoken}>
+          <h2>{own("alone.title")}</h2>
+          <p>{own("alone.what")}</p>
+          <ul className="mr-checks">
+            {checks.map((c) => (
+              <li key={c.id}>
+                <a href={`${roadmapHref(content)}/alone/${c.id}`}>{c.title}</a>
+                {c.last && <small>{own("alone.last", { ...c.last })}</small>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <aside className="mr-outcomes">
-        <h2>{t("road.outcomes")}</h2>
-        <ul>
+        <h2 {...spoken}>{own("road.outcomes")}</h2>
+        <ul {...spoken}>
           {roadmap.outcomes.map((o) => (
             <li key={o}>{o}</li>
           ))}
         </ul>
         <Button onClick={() => void saveFile(original)}>{t("road.save")}</Button>
       </aside>
-      {project && <RemoveRoadmap id={roadmap.id} />}
+      {project && <RemoveRoadmap id={roadmap.id} original={project.opened !== undefined} />}
       {open && (
-        <StepSheet
-          road={{ id: roadmap.id, links: roadmap.links, steps }}
-          stepId={open.step}
-          topicId={open.topic}
-          next={next?.step}
-          onStep={(step) => setOpen({ step })}
-          onClose={() => setOpen(null)}
-        />
+        <Speaking words={words}>
+          <StepSheet
+            road={{ id: roadmap.id, links: roadmap.links, steps }}
+            stepId={open.step}
+            topicId={open.topic}
+            next={next?.step}
+            onStep={(step) => setOpen({ step })}
+            onClose={() => setOpen(null)}
+          />
+        </Speaking>
       )}
     </main>
   );

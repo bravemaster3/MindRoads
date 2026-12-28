@@ -9,7 +9,8 @@ import { useT } from "../i18n.tsx";
 import { codeOf, useAsides, useReading } from "./asides.ts";
 import { CODE_LANGUAGES, LANGUAGES, languageIn } from "./languages.ts";
 import { follow, readIn, resume, showCodeIn, translateAgain, useMaker } from "./maker.ts";
-import { useModels } from "./models.ts";
+import { nameOf as nameOfModel, useModels } from "./models.ts";
+import { SeeQueue } from "./SeeQueue.tsx";
 
 /** Says what is on the screen, so that this is translated first, and the next lesson after it. */
 export const useFollow = (
@@ -31,6 +32,7 @@ export const ReadIn = ({
   roadmap,
   original,
   step,
+  whole,
   problemHere = false,
 }: {
   roadmap: Id;
@@ -38,13 +40,15 @@ export const ReadIn = ({
   original: string;
   /** The open lesson, as it was written. */
   step?: Step;
+  /** Everything on this page is there in the other language. */
+  whole: boolean;
   /** The page does not say itself that the work stopped. */
   problemHere?: boolean;
 }) => {
   const { t, locale } = useT();
   const { installed } = useModels();
   const { running, aside, problem } = useMaker();
-  const { language, layer, known, step: inOther } = useReading(roadmap);
+  const { language, layer, kept, known, step: inOther } = useReading(roadmap);
   const id = useId();
   if (!inDesktopApp) return null;
   const nameOf = languageIn(locale);
@@ -61,8 +65,7 @@ export const ReadIn = ({
         })
       : [];
   const busy = running === roadmap && aside?.kind === "texts" ? aside : null;
-  // A map is ready when its names are. A lesson is shown whole or not at all.
-  const waits = language !== null && (step ? !translated : !layer) && problem === null;
+  const waits = language !== null && !whole && problem === null;
   const last = known.find((l) => l !== language);
   return (
     <div className="mr-reading">
@@ -105,14 +108,21 @@ export const ReadIn = ({
                   percent: Math.round((100 * busy.done) / busy.total),
                 })
               : t("change.waits")}{" "}
-            {waits && t("lang.meanwhile")}
+            {waits && t(step ? "lang.meanwhile" : "lang.meanwhileMap")} {!busy && <SeeQueue />}
           </p>
         )}
-        {language !== null && !waits && !busy && <p>{t("lang.note")}</p>}
+        {language !== null && whole && !busy && (
+          <p>
+            {t("lang.note", {
+              from: nameOf(own),
+              model: layer?.model ? nameOfModel(layer.model) : t("lang.aModel"),
+            })}
+          </p>
+        )}
       </div>
-      {layer && layer.kept.length > 0 && !busy && (
+      {kept > 0 && !busy && (
         <p>
-          {t("lang.kept", { count: layer.kept.length })}{" "}
+          {t("lang.kept", { count: kept })}{" "}
           <button type="button" className="mr-link" onClick={() => void translateAgain(roadmap)}>
             {t("make.again")}
           </button>
@@ -194,13 +204,18 @@ export const useSnippets = (
               <p>
                 {t(making ? "code.working" : "change.waits", {
                   language: CODE_LANGUAGES[waiting]!,
-                })}
+                })}{" "}
+                {!making && <SeeQueue />}
               </p>
             ) : failed[0] ? (
               <p>{t("code.failed", { language: CODE_LANGUAGES[failed[0]]! })}</p>
             ) : made ? (
               <p>
-                {made.note} {made.visual.source && t("code.note")}
+                {made.note}{" "}
+                {made.visual.source &&
+                  t("code.note", {
+                    model: made.model ? nameOfModel(made.model) : t("lang.aModel"),
+                  })}
               </p>
             ) : null}
           </div>

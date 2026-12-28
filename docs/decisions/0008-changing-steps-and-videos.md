@@ -38,3 +38,7 @@ Added on 2026-12-28. The learner says what is missing. The model proposes one mo
 - **Nothing changes before the learner says yes.** The proposal waits beside the plan (`addition`), also after the app was closed. Single steps can be taken out of it.
 - **New steps come last.** What is written keeps its place, its versions and the progress of the learner. New steps can need any step before them.
 - **The rules of the roadmap count here too**, for the plan and for the lessons.
+
+## Roadmaps from elsewhere (2026-12-28)
+
+The owner could not find where to change some roadmaps: the four that come with the app had no tools for it, and neither had opened files. Now every roadmap in the app has them. The first change makes a project out of the roadmap (`projectOf`), with the same ids, so progress and translations stay. It takes the place of the original on the home screen. The original is not touched and comes back when the learner deletes the changes. The project says that it was opened, so the app does not offer to shorten or redraw lessons that somebody else designed. Before roadmaps are published (Phase 5), a changed one needs an id of its own and `basedOn`.
