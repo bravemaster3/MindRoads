@@ -348,5 +348,15 @@
   "all.go": "{count, plural, one {Rewrite the lesson} other {Rewrite all # lessons}}",
   "all.stop": "Leave the others as they are",
   "all.failed": "{count, plural, one {# lesson could not be changed. It is} other {# lessons could not be changed. They are}} as before.",
-  "all.rules": "Every new version follows this"
+  "all.rules": "Every new version follows this",
+  "add.title": "Add steps",
+  "add.intro": "Say what this roadmap does not teach yet. You see the new steps first, and decide. The steps you have stay as they are.",
+  "add.what": "What is missing?",
+  "add.example": "Put the finished work online",
+  "add.go": "Plan the new steps",
+  "add.working": "Planning the new steps",
+  "add.ready": "These steps would come after the others. Take out what you do not need.",
+  "add.accept": "{count, plural, one {Add this step} other {Add these # steps}}",
+  "add.other": "Do not add them",
+  "add.failed": "The model did not manage to plan these steps. The roadmap is as before. Try again, or use other words."
 }

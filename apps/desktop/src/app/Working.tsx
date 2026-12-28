@@ -18,24 +18,27 @@ export const Working = ({ job }: { job: Job }) => {
     const timer = setInterval(() => setNow(performance.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  const phases = PLANNING.some((p) => p === job.kind) ? PLANNING : WRITING;
+  const phases =
+    job.kind === "extend" ? [] : PLANNING.some((p) => p === job.kind) ? PLANNING : WRITING;
   const kind = job.kind === "improve" ? "write" : job.kind;
   const at = phases.findIndex((p) => p === kind);
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   return (
     <div className="mr-working">
-      <ol>
-        {phases.map((phase, i) => (
-          <li
-            key={phase}
-            data-state={i < at ? "done" : i === at ? "now" : "later"}
-            aria-current={i === at ? "step" : undefined}
-          >
-            {t(`work.${phase}`)}
-          </li>
-        ))}
-      </ol>
+      {phases.length > 0 && (
+        <ol>
+          {phases.map((phase, i) => (
+            <li
+              key={phase}
+              data-state={i < at ? "done" : i === at ? "now" : "later"}
+              aria-current={i === at ? "step" : undefined}
+            >
+              {t(`work.${phase}`)}
+            </li>
+          ))}
+        </ol>
+      )}
       <p>
         <span className="mr-time">{time}</span>{" "}
         {loading

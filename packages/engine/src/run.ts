@@ -55,6 +55,9 @@ import {
   withResourcesOf,
 } from "./improve.ts";
 import {
+  ADD_VERSION,
+  AddDraft,
+  addMessages,
   SCOPE_VERSION,
   STAGES_VERSION,
   STEPS_VERSION,
@@ -130,6 +133,7 @@ export type Job =
   | { kind: "search"; query: string; done: number; total: number }
   | { kind: "stages" }
   | { kind: "steps"; stage: number; total: number }
+  | { kind: "extend" }
   | { kind: "write" | "draw" | "check" | "improve"; step: Id };
 
 /** What is being worked on: a new version if there is one, otherwise the step itself. */
@@ -154,7 +158,8 @@ export const nextJob = (p: Project): Job | null => {
     if (w && !w.judged) return { kind: "check", step: id };
     if (w?.drawing) return { kind: "draw", step: id };
   }
-  // The learner waits for this one, so it goes before new steps.
+  // The learner waits for these two, so they go before new steps.
+  if (p.addition && !p.addition.stage && !p.addition.failed) return { kind: "extend" };
   const wish = steps.find(({ id }) => p.wishes[id] && !p.wishes[id].failed && !p.drafts[id]);
   if (wish) return { kind: "improve", step: wish.id };
   const waiting = steps.filter((s) => !p.written[s.id] && !p.failed[s.id]);
@@ -476,29 +481,24 @@ const used = (p: Project, ...versions: string[]): Project => ({
 const planInEnglish = (p: Project, texts: string[], subject: string = p.scope!.subject) =>
   subject === "language" ? [] : slidIntoEnglish(p.request.language, texts);
 
-const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
-  const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
+type StepDraft = z.infer<typeof StepsDraft>["steps"][number];
+const stepProblems = (p: Project, before: PlannedStep[], steps: StepDraft[]) => {
   const titles = new Set(before.map((x) => x.title.toLowerCase()));
-  const draft = await insist(
-    s,
-    stepsMessages(p, at),
-    jsonSchemaOf(StepsDraft),
-    3000,
-    reading(StepsDraft, ({ steps }) => {
-      const own = steps.map((x) => x.title.toLowerCase());
-      return [
-        ...(own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
-          ? ["two steps have the same title, or repeat an earlier step"]
-          : []),
-        ...planInEnglish(
-          p,
-          steps.flatMap((x) => [x.title, x.goal, ...x.topics.map((t) => t.detail)]),
-        ),
-      ];
-    }),
-  );
-  const ids = [...before.map((x) => x.id), ...draft.steps.map(() => newId())];
-  const steps = draft.steps.map((x, i): PlannedStep => {
+  const own = steps.map((x) => x.title.toLowerCase());
+  return [
+    ...(own.some((t, i) => titles.has(t) || own.indexOf(t) !== i)
+      ? ["two steps have the same title, or repeat an earlier step"]
+      : []),
+    ...planInEnglish(
+      p,
+      steps.flatMap((x) => [x.title, x.goal, ...x.topics.map((t) => t.detail)]),
+    ),
+  ];
+};
+/** Numbers become ids. */
+const placed = (before: PlannedStep[], steps: StepDraft[]): PlannedStep[] => {
+  const ids = [...before.map((x) => x.id), ...steps.map(() => newId())];
+  return steps.map((x, i) => {
     const number = before.length + i;
     // Only earlier steps count, so a circle cannot exist.
     const needs = [...new Set(x.needs)]
@@ -514,9 +514,46 @@ const planSteps = async (p: Project, at: number, s: Services): Promise<Project> 
       search: x.search,
     };
   });
+};
+
+const planSteps = async (p: Project, at: number, s: Services): Promise<Project> => {
+  const before = p.stages!.slice(0, at).flatMap((x) => x.steps ?? []);
+  const draft = await insist(
+    s,
+    stepsMessages(p, at),
+    jsonSchemaOf(StepsDraft),
+    3000,
+    reading(StepsDraft, ({ steps }) => stepProblems(p, before, steps)),
+  );
+  const steps = placed(before, draft.steps);
   return used(
     { ...p, stages: p.stages!.map((x, i) => (i === at ? { ...x, steps } : x)) },
     STEPS_VERSION,
+  );
+};
+
+/** Proposes the steps that the learner misses. They wait beside the plan for a yes. */
+const planMore = async (p: Project, s: Services): Promise<Project> => {
+  const before = plannedSteps(p);
+  const { steps, ...stage } = await insist(
+    s,
+    addMessages(p),
+    jsonSchemaOf(AddDraft),
+    3000,
+    reading(AddDraft, (x) => [
+      ...stepProblems(p, before, x.steps),
+      ...planInEnglish(p, [x.title, x.goal]),
+    ]),
+  );
+  return used(
+    {
+      ...p,
+      addition: {
+        ...p.addition!,
+        stage: { id: newId(), ...stage, steps: placed(before, steps) },
+      },
+    },
+    ADD_VERSION,
   );
 };
 
@@ -1014,6 +1051,8 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
       }
       case "steps":
         return await planSteps(p, job.stage, s);
+      case "extend":
+        return await planMore(p, s);
       case "write":
       case "improve":
         return await write(p, job.step, s);
@@ -1040,6 +1079,7 @@ const doJob = async (p: Project, job: Job, s: Services): Promise<Project> => {
         ...p,
         wishes: { ...p.wishes, [job.step]: { ...p.wishes[job.step]!, failed: error.message } },
       };
+    if (job.kind === "extend") return { ...p, addition: { ...p.addition!, failed: error.message } };
     if (job.kind === "write") return { ...p, failed: { ...p.failed, [job.step]: error.message } };
     return noteProblem(p, "failed", error.message);
   }

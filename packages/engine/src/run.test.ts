@@ -2,7 +2,11 @@ import { contentProblems, drawable } from "@mindroads/format";
 import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
 import {
+  acceptAddition,
   addResource,
+  askForSteps,
+  dropAddition,
+  withoutProposed,
   draftReady,
   dropWish,
   goBackTo,
@@ -23,7 +27,7 @@ import {
 import type { PictureKind } from "./pictures.ts";
 import { newProject, plannedSteps, readProject, withoutStep, type Project } from "./project.ts";
 import { picturesFor } from "./pictures.ts";
-import { drawing, plan, scope, stages, step } from "./samples.ts";
+import { drawing, more, plan, scope, stages, step } from "./samples.ts";
 import {
   contentOf,
   isFinished,
@@ -65,7 +69,8 @@ type Answers = Partial<
     | "numbers"
     | "words"
     | "missing"
-    | "drawing",
+    | "drawing"
+    | "more",
     unknown
   >
 >;
@@ -93,6 +98,7 @@ const model = (answers: Answers = {}) => {
       }
       if (keys.join() === "title,summary") return say("name", answers.name);
       if (keys.includes("stages")) return say("stages", stages);
+      if (keys.includes("goal")) return say("more", answers.more ?? more);
       if (keys.includes("steps")) {
         const value = plan(planned);
         planned += 2;
@@ -299,6 +305,52 @@ describe("improving", () => {
       again = await runJob(again, job, services);
     expect(again.stages).not.toEqual(old);
     expect(planBefore(again).stages).toBe(old);
+  });
+  it("adds steps to a written roadmap, when the learner says yes", async () => {
+    const { p } = await ready();
+    const old = plannedSteps(p);
+    const asked = askForSteps(p, " Show it to others ");
+    expect(nextJob(asked)).toEqual({ kind: "extend" });
+    const { services } = model();
+    const proposed = await finish(asked, services);
+    // Nothing changed yet, and it waits.
+    expect(proposed.stages).toEqual(p.stages);
+    expect(nextJob(proposed)).toBeNull();
+    const [first, second, third] = proposed.addition!.stage!.steps!;
+    expect([first!.needs, second!.needs, third!.needs]).toEqual([
+      [old[1]!.id],
+      [first!.id],
+      [second!.id],
+    ]);
+    expect(dropAddition(proposed)).toEqual({ ...p, prompts: proposed.prompts });
+
+    // Whoever needed the step that was taken out needs what it needed.
+    const less = withoutProposed(proposed, second!.id);
+    expect(less.addition!.stage!.steps!.map((s) => s.needs)).toEqual([[old[1]!.id], [first!.id]]);
+    const none = [first!, second!, third!].reduce((x, s) => withoutProposed(x, s.id), proposed);
+    expect(none.addition).toBeNull();
+    expect(none.stages).toEqual(p.stages);
+
+    const accepted = acceptAddition(less);
+    expect(isFinished(accepted)).toBe(false);
+    const done = await finish(accepted, services);
+    expect(isFinished(done)).toBe(true);
+    for (const { id } of old) expect(done.written[id]).toEqual(p.written[id]);
+    const content = (await contentOf(done, "0"))!;
+    expect(await contentProblems(content)).toEqual([]);
+    expect(content.roadmap.stages.at(-1)!.title).toBe(more.title);
+  });
+  it("leaves the roadmap alone when the new steps repeat it", async () => {
+    const { p } = await ready();
+    const title = plannedSteps(p)[0]!.title;
+    const again = { ...more, steps: [{ ...more.steps[0]!, title }] };
+    const failed = await finish(askForSteps(p, "More"), model({ more: again }).services);
+    expect(failed.addition!.failed).toContain("repeat an earlier step");
+    expect(failed.trouble).toBeNull();
+    expect(failed.stages).toEqual(p.stages);
+    // Saved by a version that did not know this.
+    const { addition: _, ...old } = p;
+    expect(readProject(JSON.stringify(old))!.addition).toBeNull();
   });
   it("keeps what the learner did while a job was running", async () => {
     const { p, id } = await ready();

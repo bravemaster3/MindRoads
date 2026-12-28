@@ -494,7 +494,11 @@ button.mr-go {
   margin-block-end: var(--mr-space-4);
 }
 .mr-all {
+  display: block;
   margin-block-start: 0;
+}
+.mr-all > .mr-sheet-actions {
+  margin-block-start: var(--mr-space-4);
 }
 .mr-all > summary {
   display: list-item;
@@ -507,6 +511,7 @@ button.mr-go {
   margin-block-end: var(--mr-space-4);
 }
 .mr-tools h3 {
+  font-weight: 700;
   margin-block: var(--mr-space-6) var(--mr-space-2);
   font-size: 1rem;
 }

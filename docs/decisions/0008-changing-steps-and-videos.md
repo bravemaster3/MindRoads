@@ -28,5 +28,13 @@ Added on 2026-12-25. The learner can say once what should be different in every 
 
 - **It is kept with the roadmap** (`rules`, at most 6), so lessons that are written later follow it too. It is never part of a shared file. Taking it out changes nothing that is written.
 - **New versions take the place of the old ones by themselves.** Choosing twelve times would be a burden. Each old version stays, and the rest can be stopped at any time. A step that the learner was changing already gets both wishes, and there they still choose.
-- **It changes lessons, not the plan.** The steps and their goals stay. Once the lessons are being written, the plan cannot be made again.
+- **It changes lessons, not the plan.** The steps and their goals stay. Once the lessons are being written, the plan cannot be made again, but steps can be added (see below).
 - **Programming language.** A lesson on Leaflet was written in R, because one of its pages was about R. Lessons are now told which languages the other steps use, and that a page never decides it.
+
+## Adding steps to a roadmap that is written
+
+Added on 2026-12-28. The learner says what is missing. The model proposes one more stage with one to six steps, and sees the whole plan, so that it does not repeat it.
+
+- **Nothing changes before the learner says yes.** The proposal waits beside the plan (`addition`), also after the app was closed. Single steps can be taken out of it.
+- **New steps come last.** What is written keeps its place, its versions and the progress of the learner. New steps can need any step before them.
+- **The rules of the roadmap count here too**, for the plan and for the lessons.

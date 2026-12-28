@@ -29,6 +29,16 @@ export const plan = (first: number) => ({
     search: "Voltage divider",
   })),
 });
+/** One more stage. Its steps go on from the four that are there. */
+export const more = {
+  title: "Show it",
+  goal: "Show the readings to others",
+  steps: ["Draw the readings", "Send them", "Put it together"].map((title, i) => ({
+    ...plan(5 + i).steps[0]!,
+    title,
+    needs: i === 0 ? [2] : [4 + i],
+  })),
+};
 export const step = {
   title: "Dividers",
   warning: "",

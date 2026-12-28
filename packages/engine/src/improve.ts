@@ -8,7 +8,7 @@ import {
   type Step,
 } from "@mindroads/format";
 import { picturesFor } from "./pictures.ts";
-import { aboutOf, plannedSteps, type Project, type Written } from "./project.ts";
+import { aboutOf, plannedSteps, withoutStep, type Project, type Written } from "./project.ts";
 
 /** How a learner changes what was made: a wish becomes a new version, and the learner chooses. */
 const KEEP = 10;
@@ -154,6 +154,22 @@ export const planAgain = (p: Project, wish: string): Project => ({
 });
 export const planBefore = (p: Project): Project =>
   p.earlierPlan ? { ...p, stages: p.earlierPlan, earlierPlan: p.stages } : p;
+
+/** The learner misses something in the plan. What is there stays, and the new steps come after it. */
+export const askForSteps = (p: Project, wish: string): Project =>
+  wish.trim() ? { ...p, addition: { wish: wish.trim().slice(0, 500) } } : p;
+export const dropAddition = (p: Project): Project => ({ ...p, addition: null });
+/** Takes one step out of the proposal. The last one takes the proposal with it. */
+export const withoutProposed = (p: Project, id: Id): Project => {
+  const stage = p.addition?.stage;
+  if (!stage?.steps?.some((s) => s.id === id)) return p;
+  // In the place where it will stand, so that needs are mended as everywhere else.
+  const { stages } = withoutStep({ ...p, stages: [...p.stages!, stage] }, id);
+  const left = stages!.find((s) => s.id === stage.id);
+  return left ? { ...p, addition: { ...p.addition!, stage: left } } : dropAddition(p);
+};
+export const acceptAddition = (p: Project): Project =>
+  p.addition?.stage ? { ...p, stages: [...(p.stages ?? []), p.addition.stage], addition: null } : p;
 
 /** Adds a page or a video that the learner found, before the questions. */
 export const addResource = (p: Project, id: Id, source: Omit<Source, "id">, why = ""): Project => {

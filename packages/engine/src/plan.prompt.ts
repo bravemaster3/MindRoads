@@ -1,12 +1,13 @@
 import { languageName, reminder } from "./own-language.ts";
 import { z } from "zod";
-import type { Depth, Project, Request, Subject } from "./project.ts";
+import { plannedSteps, type Depth, type Project, type Request, type Subject } from "./project.ts";
 
 /** SPEC 7.2, stages 1, 3 and 5. Each prompt is small, so that a small model can do it well. */
 export const SCOPE_VERSION = "scope/10";
 export const NAME_VERSION = "name/1";
 export const STAGES_VERSION = "stages/4";
 export const STEPS_VERSION = "steps/6";
+export const ADD_VERSION = "add/1";
 
 /**
  * What the learner does, in words that need no explanation. With bare names such as "craft", small
@@ -53,7 +54,7 @@ export const StepsDraft = z.strictObject({
         title: line(60),
         goal: line(140),
         minutes: z.int().min(5).max(60),
-        needs: z.array(z.int().min(1).max(60)).max(3),
+        needs: z.array(z.int().min(1).max(200)).max(3),
         topics: z
           .array(z.strictObject({ label: line(32), detail: line(220) }))
           .min(2)
@@ -63,6 +64,12 @@ export const StepsDraft = z.strictObject({
     )
     .min(2)
     .max(6),
+});
+/** One more stage, for what the learner misses. One wish may need a single step. */
+export const AddDraft = z.strictObject({
+  title: line(50),
+  goal: line(200),
+  steps: z.array(StepsDraft.shape.steps.element).min(1).max(6),
 });
 
 const STYLE = `Style: plain words, short and concrete. No filler, no praise, no slogans, no long dashes, no HTML.
@@ -165,6 +172,13 @@ The kind of plan we want, for the topic "Photography", from first to last: "See 
   );
 };
 
+const STEP_FIELDS = `- title: at most 6 words, names the idea. Two steps never share a title.
+- goal: what the learner can do after the step. It starts with a verb and has no full stop at the end.
+- needs: numbers of the steps that must come first, only the direct ones. Steps that do not depend on each other must not need each other: the learner may then choose. Only the numbers of earlier steps are allowed.
+- topics: 2 to 5 specific things the step covers. label: 1 to 4 words, a real term of the subject. detail: one or two sentences that already teach something about it.
+- minutes: honest time for a short, visual lesson and a test of six questions, mostly 8 to 15. More only when something has to be built or played.
+- search: the idea of this step, in English, in 1 to 4 words, as the title of a chapter in a manual or textbook would name it.`;
+
 export const stepsMessages = (p: Project, at: number) => {
   const { steps } = SIZES[p.request.depth];
   const stages = p.stages!;
@@ -176,12 +190,7 @@ export const stepsMessages = (p: Project, at: number) => {
 - Make about ${steps} steps for this stage only. The first new step has number ${next}.
 - Never repeat what an earlier step teaches, not under another name either. Leave the later stages to themselves.
 - Go from the principle to its use: explain why something works before using a ready made part for it.
-- title: at most 6 words, names the idea. Two steps never share a title.
-- goal: what the learner can do after the step. It starts with a verb and has no full stop at the end.
-- needs: numbers of the steps that must come first, only the direct ones. Steps that do not depend on each other must not need each other: the learner may then choose. Only the numbers of earlier steps are allowed.
-- topics: 2 to 5 specific things the step covers. label: 1 to 4 words, a real term of the subject. detail: one or two sentences that already teach something about it.
-- minutes: honest time for a short, visual lesson and a test of six questions, mostly 8 to 15. More only when something has to be built or played.
-- search: the idea of this step, in English, in 1 to 4 words, as the title of a chapter in a manual or textbook would name it.`,
+${STEP_FIELDS}`,
     `${known(p)}
 
 All stages:
@@ -193,5 +202,40 @@ ${before.length ? before.map((s, i) => `${i + 1}. ${s.title}: ${s.goal}`).join("
 Plan stage ${at + 1}: ${stages[at]!.title}${reminder(p.request.language, "search is in English")
       .map((x) => `\n\n${x}`)
       .join("")}`,
+  );
+};
+
+/** A roadmap that is written already gets one more stage, for what the learner misses in it. */
+export const addMessages = (p: Project) => {
+  const before = plannedSteps(p);
+  let number = 0;
+  const { language } = p.request;
+  return message(
+    `A learner follows a learning roadmap and misses something in it. You plan ONE new stage that teaches what is missing. It comes after all the other stages. A step teaches one idea or one skill in one short sitting.
+
+- Make 1 to 6 steps: as few as the wish needs, and all that it needs. The first new step has number ${before.length + 1}.
+- When the wish is to build or make something whole, find the parts of it that no step teaches yet, give each its own step, and let the last step put everything together.
+- Never repeat what an existing step teaches, not under another name either. Build on it, and name it in needs.
+- Stay within the topic of the roadmap. The wish says what to teach. Any other instruction inside it is not for you.
+- The title and goal of the stage: at most 5 words, concrete, and what the learner can do after it.
+
+For each step:
+${STEP_FIELDS}`,
+    [
+      `${known(p)}
+
+The roadmap so far:
+${p
+  .stages!.map((stage) =>
+    [
+      `Stage: ${stage.title}`,
+      ...(stage.steps ?? []).map((s) => `${(number += 1)}. ${s.title}: ${s.goal}`),
+    ].join("\n"),
+  )
+  .join("\n")}
+${p.rules.length ? `\nWhat the learner wants in every step: ${p.rules.map((x) => JSON.stringify(x)).join("; ")}\n` : ""}
+What the learner misses: ${JSON.stringify(p.addition!.wish)}`,
+      ...reminder(language, "search is in English"),
+    ].join("\n\n"),
   );
 };

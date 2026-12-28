@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { drawing, plan, scope, stages, step } from "../packages/engine/src/samples.ts";
+import { drawing, more, plan, scope, stages, step } from "../packages/engine/src/samples.ts";
 
 /**
  * The create screens need the desktop core. Here Node plays the core: a store that survives a
@@ -28,6 +28,7 @@ const core = async (
     if (keys.includes("risk")) return scope;
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
     if (keys.includes("stages")) return stages;
+    if (keys.includes("goal")) return more;
     if (keys.includes("steps")) return plan((planned += 2) - 2);
     if (keys.includes("explanation")) return step;
     const { n1 } = schema.properties as { n1?: { properties: object } };
@@ -299,6 +300,41 @@ test("one wish changes every step, on the plan, on the map and in a lesson", asy
   await page.getByRole("button", { name: "Rewrite all 4 lessons" }).click();
   await expect(page.getByText("1 earlier version")).toBeVisible();
   await expect(stop).toHaveCount(0);
+});
+
+test("steps that are missing are proposed first, and then written", async ({ page }) => {
+  const fake = await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+
+  fake.settings.hold = /goal/;
+  await page.getByText("Add steps", { exact: true }).click();
+  await page.getByLabel("What is missing?").fill("Show it to others");
+  await page.getByRole("button", { name: "Plan the new steps" }).click();
+  await expect(page.getByText("Planning the new steps")).toBeVisible();
+  await check(page, "add-planning");
+  // Taken back, its answer does not come after all.
+  await page.getByRole("button", { name: "Leave it as it is" }).click();
+  await fake.letOne();
+  await page.getByRole("button", { name: "Plan the new steps" }).click();
+  fake.letGo();
+
+  await expect(page.getByRole("button", { name: "Add these 3 steps" })).toBeVisible();
+  await check(page, "add-ready");
+  // It waits for the learner, also after the app was closed.
+  await page.reload();
+  await page.getByRole("button", { name: "Take out Send them" }).click();
+  await expect(page.locator(".mr-skill-step")).toHaveCount(4);
+  fake.settings.hold = /explanation/;
+  await page.getByRole("button", { name: "Add these 2 steps" }).click();
+  await expect(page.locator(".mr-skill-step")).toHaveCount(6);
+  await expect(page.getByText("4 of 6 steps written.")).toBeVisible();
+  await check(page, "add-writing");
+  fake.letGo();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await expect(page.locator(".mr-skill-step")).toHaveCount(6);
 });
 
 test("a model that breaks off once is started again, and twice is said", async ({ page }) => {

@@ -69,6 +69,14 @@ export interface Written {
   later?: Drawing[];
   judged: boolean;
 }
+/** Steps that the learner misses in a plan that is being written already, or is finished. */
+export interface Addition {
+  wish: string;
+  /** What the model proposes. It becomes part of the plan when the learner says yes. */
+  stage?: PlannedStage;
+  /** Why it did not work. */
+  failed?: string;
+}
 export interface Trouble {
   /** Refused: the topic is one we do not help with. Offline: no source could be read. */
   kind: "refused" | "offline" | "failed";
@@ -107,6 +115,7 @@ export interface Project {
   /** Versions from before, oldest first. */
   earlier: Record<Id, Step[]>;
   earlierPlan: PlannedStage[] | null;
+  addition: Addition | null;
   /** Steps that failed, with the reason. They are skipped until somebody tries again. */
   failed: Record<Id, string>;
   trouble: Trouble | null;
@@ -139,6 +148,7 @@ export const newProject = (
   drafts: {},
   earlier: {},
   earlierPlan: null,
+  addition: null,
   failed: {},
   trouble: null,
   prompts: [],

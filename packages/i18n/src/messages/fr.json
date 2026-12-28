@@ -348,5 +348,15 @@
   "all.go": "{count, plural, one {Réécrire la leçon} other {Réécrire les # leçons}}",
   "all.stop": "Laisser les autres comme avant",
   "all.failed": "{count, plural, one {# leçon n'a pas pu être modifiée. Elle est} other {# leçons n'ont pas pu être modifiées. Elles sont}} comme avant.",
-  "all.rules": "Chaque nouvelle version suit ceci"
+  "all.rules": "Chaque nouvelle version suit ceci",
+  "add.title": "Ajouter des étapes",
+  "add.intro": "Dites ce que ce parcours n'enseigne pas encore. Vous verrez d'abord les nouvelles étapes, puis vous déciderez. Celles que vous avez restent comme elles sont.",
+  "add.what": "Que manque-t-il ?",
+  "add.example": "Mettre en ligne le travail terminé",
+  "add.go": "Préparer les nouvelles étapes",
+  "add.working": "Préparation des nouvelles étapes",
+  "add.ready": "Ces étapes viendraient après les autres. Enlevez celles dont vous n'avez pas besoin.",
+  "add.accept": "{count, plural, one {Ajouter cette étape} other {Ajouter ces # étapes}}",
+  "add.other": "Ne pas les ajouter",
+  "add.failed": "Le modèle n'a pas réussi à préparer ces étapes. Le parcours est comme avant. Réessayez, ou dites-le autrement."
 }

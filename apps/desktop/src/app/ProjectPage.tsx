@@ -20,6 +20,7 @@ import { askedToWait } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
+import { AddSteps } from "./AddSteps.tsx";
 import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
@@ -253,6 +254,8 @@ export const ProjectPage = ({ project }: { project: Project }) => {
         return t("make.stages");
       case "steps":
         return t("make.steps", { number: j.stage + 1, total: j.total });
+      case "extend":
+        return t("add.working");
       default:
         return t(`make.${j.kind}`, { title: steps.find((s) => s.id === j.step)?.title ?? "" });
     }
@@ -357,6 +360,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {planned && <ChangeAllSection key={`all-${id}`} project={project} />}
+      {approved && <AddSteps key={`add-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}

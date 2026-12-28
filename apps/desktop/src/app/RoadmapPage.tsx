@@ -1,13 +1,15 @@
 import type { Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
-import { Button } from "@mindroads/ui";
+import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { useT } from "../i18n.tsx";
+import { AddSteps } from "./AddSteps.tsx";
 import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
+import { run, useMaker } from "./maker.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { StepSheet } from "./StepSheet.tsx";
@@ -22,6 +24,7 @@ export const RoadmapPage = ({
 }) => {
   const { t } = useT();
   const progress = useProgress();
+  const { problem } = useMaker();
   const { roadmap, steps } = content;
   const next = nextStep(content, progress);
   const [open, setOpen] = useState<{ step: Id; topic?: Id | undefined } | null>(null);
@@ -65,8 +68,15 @@ export const RoadmapPage = ({
         )}
         {done > 0 && next && <p className="mr-finished">{t("home.progress", { done, total })}</p>}
       </header>
+      {project && problem?.project === project.id && (
+        <Notice tone="error">
+          <p>{t("make.problem", { reason: problem.reason })}</p>
+          <Button onClick={() => void run(project.id)}>{t("make.again")}</Button>
+        </Notice>
+      )}
       {project && <Shorten project={project} />}
       {project && <ChangeAllSection project={project} />}
+      {project && <AddSteps project={project} />}
       <SkillMap
         stages={stages}
         links={roadmap.links}
