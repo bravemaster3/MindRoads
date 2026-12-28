@@ -202,10 +202,10 @@ export const isFinished = (p: Project) => {
   return p.approved && steps.length > 0 && steps.every((s) => isReady(p, s.id));
 };
 
-class GaveUp extends Error {}
+export class GaveUp extends Error {}
 const TRIES = 3;
 /** Asks until the answer is usable. The model sees its own exact mistake. */
-const insist = async <T>(
+export const insist = async <T>(
   services: Services,
   messages: Message[],
   schema: object,
@@ -237,7 +237,7 @@ const insist = async <T>(
   }
   throw new GaveUp(reason);
 };
-const reading =
+export const reading =
   <T>(schema: z.ZodType<T>, problems: (value: T) => string[] = () => []) =>
   (answer: unknown) => {
     const parsed = schema.safeParse(withoutLongDashes(answer));

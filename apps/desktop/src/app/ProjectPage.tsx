@@ -27,6 +27,8 @@ import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } fro
 import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
 import { nameOf, useModels } from "./models.ts";
+import { ReadIn, useFollow } from "./Reading.tsx";
+import { useReading } from "./asides.ts";
 import { Working } from "./Working.tsx";
 
 export const RemoveRoadmap = ({ id }: { id: Id }) => {
@@ -228,13 +230,15 @@ const LiveMap = ({
 };
 
 /** A roadmap while it is being made: the plan to look over, then a map that fills. */
-export const ProjectPage = ({ project }: { project: Project }) => {
+export const ProjectPage = ({ project: original }: { project: Project }) => {
   const { t } = useT();
   const maker = useMaker();
   const progress = useProgress();
   const [open, setOpen] = useState<{ step: Id; topic?: Id | undefined } | null>(null);
+  const read = useReading(original.id);
+  const project = useMemo(() => read.project(original), [read, original]);
   const { id, scope, stages, approved, trouble } = project;
-  const running = maker.running === id;
+  const running = maker.running === id && !maker.aside;
   const job = running ? maker.job : null;
   const steps = plannedSteps(project);
   const planned = stages?.every((s) => s.steps !== null) ?? false;
@@ -242,6 +246,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
   const ready = steps.filter((s) => isReady(project, s.id));
   const finished = progress.done[id] ?? NONE;
   const next = nextOf(id, ready, progress);
+  useFollow(maker.contents[id], original, next?.id);
   const failed = Object.keys(project.failed).length;
   const left = minutesLeft(maker, project);
   const doing = (j: Job): string => {
@@ -305,7 +310,11 @@ export const ProjectPage = ({ project }: { project: Project }) => {
             !running && (
               <p>
                 {inLine
-                  ? t("make.inLine", { title: other?.scope?.title ?? other?.request.topic ?? "" })
+                  ? maker.aside
+                    ? t("lang.first")
+                    : t("make.inLine", {
+                        title: other?.scope?.title ?? other?.request.topic ?? "",
+                      })
                   : t("make.paused")}
               </p>
             )
@@ -323,7 +332,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
             <span style={{ transform: `scaleX(${ready.length / steps.length})` }} />
           </span>
         )}
-        {inLine && (
+        {inLine && !maker.aside && (
           <Button kind="primary" onClick={() => void run(id, true)}>
             {t("make.before")}
           </Button>
@@ -356,6 +365,7 @@ export const ProjectPage = ({ project }: { project: Project }) => {
           )}
         </Notice>
       )}
+      {approved && <ReadIn roadmap={id} original={project.request.language} />}
       <Shorten project={project} />
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
@@ -405,7 +415,11 @@ export const ProjectPage = ({ project }: { project: Project }) => {
                   {t("make.startHere")}
                 </Button>
                 <p>{t("make.startHereNote")}</p>
-                <PlanTools key={open.step} project={project} step={opened} />
+                <PlanTools
+                  key={open.step}
+                  project={project}
+                  step={plannedSteps(original).find((s) => s.id === open.step)!}
+                />
               </>
             )
           ) : open.step === working ? (

@@ -17,6 +17,15 @@ import { generateJson } from "@mindroads/providers";
 import { patient } from "@mindroads/retrieval";
 import { useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
+import {
+  chooseCode,
+  choose,
+  loadAsides,
+  lookAt,
+  nextPiece,
+  removeAsides,
+  retryKept,
+} from "./asides.ts";
 import { learnSpeed, usable } from "./models.ts";
 
 /**
@@ -30,6 +39,8 @@ interface MakerState {
   contents: Record<Id, Content>;
   running: Id | null;
   job: Job | null;
+  /** A translation or a snippet that is being made, for the roadmap in "running". */
+  aside: { kind: "texts" | "code"; done: number; total: number } | null;
   /** What stopped the work, in the words of the computer. */
   problem: { project: Id; reason: string } | null;
   /** Milliseconds for each step that was made since the app opened. */
@@ -44,6 +55,7 @@ let state: MakerState = {
   contents: {},
   running: null,
   job: null,
+  aside: null,
   problem: null,
   paces: [],
 };
@@ -107,6 +119,7 @@ const load = async () => {
     .flatMap((text) => readProject(text) ?? [])
     // Ids begin with the time.
     .sort((a, b) => (a.id < b.id ? 1 : -1));
+  await loadAsides().catch(() => undefined);
   const contents: Record<Id, Content> = {};
   for (const p of projects) {
     // One damaged project must not hide the others.
@@ -140,7 +153,7 @@ const services = {
 const interrupt = async () => {
   turn += 1;
   modelInUse = null;
-  change({ running: null, job: null });
+  change({ running: null, job: null, aside: null });
   // This also frees the memory.
   await model.stop();
 };
@@ -154,15 +167,46 @@ const work = async () => {
   const mine = (turn += 1);
   let started = 0;
   let id: Id | null = null;
+  /** False when the learner stopped it while the model was loading. */
+  const load = async (file: string) => {
+    if (modelInUse === file) return true;
+    beat({ loading: true });
+    await model.start({ model: file, contextTokens: 16_384 });
+    if (mine !== turn) {
+      // Paused while it was loading, and nobody else needs a model.
+      if (!state.running) await model.stop();
+      return false;
+    }
+    modelInUse = file;
+    beat({ loading: false });
+    return true;
+  };
   try {
     for (;;) {
+      const piece = nextPiece(state.projects, state.contents);
+      if (piece) {
+        const { roadmap, kind, done, total } = piece;
+        id = roadmap;
+        // The time for a lesson would count this too.
+        started = 0;
+        beat({ since: performance.now(), words: 0, loading: false });
+        change({ running: id, job: null, aside: { kind, done, total } });
+        const file = await usable(piece.model ?? modelInUse ?? "");
+        if (mine !== turn || !(await load(file))) return;
+        const save = await piece.run(services, file);
+        if (mine !== turn) return;
+        broken = null;
+        await save();
+        if (mine !== turn) return;
+        continue;
+      }
       const project = nextInLine(state.projects, { running: id, ahead });
       const job = project && nextJob(project);
       if (!project || !job) break;
       if (project.id !== id) started = 0;
       id = project.id;
       beat({ since: performance.now(), words: 0, loading: false });
-      change({ running: id, job });
+      change({ running: id, job, aside: null });
       if (job.kind !== "search" && modelInUse !== project.model) {
         beat({ loading: true });
         // Its own model may have been removed, or the roadmap came from another computer.
@@ -172,14 +216,7 @@ const work = async () => {
           if (mine !== turn) return;
           continue;
         }
-        await model.start({ model: file, contextTokens: 16_384 });
-        if (mine !== turn) {
-          // Paused while it was loading, and nobody else needs a model.
-          if (!state.running) await model.stop();
-          return;
-        }
-        modelInUse = project.model;
-        beat({ loading: false });
+        if (!(await load(file))) return;
       }
       if (job.kind === "write") started = performance.now();
       const result = await runJob(project, job, services);
@@ -196,7 +233,7 @@ const work = async () => {
     await interrupt();
   } catch (error) {
     if (mine !== turn) return;
-    const job = id + JSON.stringify(state.job);
+    const job = id + JSON.stringify([state.job, state.aside]);
     await interrupt().catch(() => undefined);
     // The model program goes away now and then. Nobody should find a whole line waiting for that
     // in the morning, so it is started again and the job gets one more try.
@@ -233,6 +270,37 @@ export const pause = async (id: Id) => {
 export const editNow = async (id: Id, act: (p: Project) => Project) => {
   if (state.running === id) await interrupt();
   await edit(id, act);
+  void work();
+};
+
+/** The page that is open. What it needs in another language is made first. */
+export const follow = (page: Parameters<typeof lookAt>[0]) => {
+  lookAt(page);
+  if (inDesktopApp && state.loaded && !state.problem) void work();
+};
+/** Reads a roadmap in another language, or with null in its own. */
+export const readIn = async (roadmap: Id, language: string | null) => {
+  choose(roadmap, language);
+  change({ problem: null });
+  // The part that is being translated is no longer wanted.
+  if (state.running === roadmap && state.aside?.kind === "texts") await interrupt();
+  void work();
+};
+export const translateAgain = async (roadmap: Id) => {
+  await retryKept(roadmap);
+  resume();
+};
+export const showCodeIn = async (...wish: Parameters<typeof chooseCode>) => {
+  const [{ roadmap }] = wish;
+  const busy = state.running === roadmap && state.aside?.kind === "code";
+  chooseCode(...wish);
+  change({ problem: null });
+  if (busy) await interrupt();
+  void work();
+};
+/** After the work stopped by itself. A roadmap that the learner paused stays paused. */
+export const resume = () => {
+  change({ problem: null });
   void work();
 };
 
@@ -275,6 +343,7 @@ export const removeProject = async (id: Id) => {
   if (state.running === id) await interrupt();
   await saving;
   await documents.remove(KIND, id);
+  await removeAsides(id).catch(() => undefined);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });
   void work();

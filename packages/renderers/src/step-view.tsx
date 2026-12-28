@@ -7,6 +7,7 @@ import {
   type Id,
   type Source,
   type Step,
+  type Visual,
 } from "@mindroads/format";
 import "./renderers.css";
 import { Button, Notice } from "@mindroads/ui";
@@ -29,7 +30,42 @@ export interface StepLook {
   say: Say;
   /** Called once per drawing, with the reason when it failed. */
   onVisual?: (id: Id, error: string | null) => void;
+  /** The language of the lesson, where it is not that of the interface. */
+  language?: { lang: string; dir: "ltr" | "rtl" } | undefined;
+  /** Another version of a snippet, and what stands above and below it. */
+  snippet?:
+    | ((
+        visual: Snippet,
+        shows: string,
+      ) => { visual: Snippet; head: ReactNode; note: ReactNode } | null)
+    | undefined;
 }
+type Snippet = Extract<Visual, { type: "code" }>;
+
+/** Names as people write them. What is not here is shown as it is. */
+const CODE_NAMES: Readonly<Record<string, string>> = {
+  js: "JavaScript",
+  javascript: "JavaScript",
+  ts: "TypeScript",
+  typescript: "TypeScript",
+  python: "Python",
+  r: "R",
+  sql: "SQL",
+  html: "HTML",
+  css: "CSS",
+  json: "JSON",
+  yaml: "YAML",
+  toml: "TOML",
+  xml: "XML",
+  cpp: "C++",
+  csharp: "C#",
+  php: "PHP",
+  sh: "Shell",
+  dockerfile: "Dockerfile",
+};
+const codeName = (language: string) =>
+  CODE_NAMES[language] ?? language.charAt(0).toUpperCase() + language.slice(1);
+const inLanguage = ({ language, locale }: StepLook) => language ?? { lang: locale };
 
 const Reveal = ({ label, children }: { label: string; children: ReactNode }) => (
   <details className="mr-reveal">
@@ -53,10 +89,15 @@ const VisualFigure = ({
 }) => {
   const { onVisual } = look;
   const onResult = useCallback((error: string | null) => onVisual?.(id, error), [onVisual, id]);
+  const other = visual.type === "code" ? look.snippet?.(visual, caption ?? altText) : null;
   return (
     <figure data-visual={visual.type} data-visual-id={id}>
+      {visual.type === "code" && (other || visual.language !== "text") && (
+        <div className="mr-codehead">{other?.head ?? codeName(visual.language)}</div>
+      )}
+      {other?.note}
       <VisualView
-        visual={visual}
+        visual={other?.visual ?? visual}
         altText={altText}
         dark={look.dark}
         locale={look.locale}
@@ -707,7 +748,7 @@ export const StepView = ({
   const questions = step.blocks.filter(isQuestion);
   return (
     <Claims value={context}>
-      <article ref={root} className="mr-step" lang={look.locale}>
+      <article ref={root} className="mr-step" {...inLanguage(look)}>
         <header>
           <h1>{step.title}</h1>
           <p>
@@ -779,7 +820,7 @@ export const StepTest = ({
   if (!block)
     return (
       <Claims value={context}>
-        <article className="mr-step mr-test" lang={look.locale}>
+        <article className="mr-step mr-test" {...inLanguage(look)}>
           <h1 ref={heading} tabIndex={-1}>
             {say("test.result", {
               right: round.blocks.length - missed.length,
@@ -824,7 +865,7 @@ export const StepTest = ({
   const answered = Object.hasOwn(first, block.id);
   return (
     <Claims value={context}>
-      <article className="mr-step mr-test" lang={look.locale}>
+      <article className="mr-step mr-test" {...inLanguage(look)}>
         <h1 ref={heading} tabIndex={-1}>
           {say("test.question", { number: at + 1, total: round.blocks.length })}
         </h1>

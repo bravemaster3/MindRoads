@@ -358,5 +358,20 @@
   "add.ready": "Ces étapes viendraient après les autres. Enlevez celles dont vous n'avez pas besoin.",
   "add.accept": "{count, plural, one {Ajouter cette étape} other {Ajouter ces # étapes}}",
   "add.other": "Ne pas les ajouter",
-  "add.failed": "Le modèle n'a pas réussi à préparer ces étapes. Le parcours est comme avant. Réessayez, ou dites-le autrement."
+  "add.failed": "Le modèle n'a pas réussi à préparer ces étapes. Le parcours est comme avant. Réessayez, ou dites-le autrement.",
+  "lang.title": "Lire en",
+  "lang.original": "{language} (original)",
+  "lang.show": "Afficher en {language}",
+  "lang.showOriginal": "Afficher l'original",
+  "lang.note": "Traduit par votre ordinateur, donc des erreurs sont possibles. Le code, les formules et les citations restent tels quels.",
+  "lang.working": "Traduction en {language} : {percent} % de cette partie.",
+  "lang.meanwhile": "Vous voyez l'original en attendant.",
+  "lang.kept": "{count, plural, one {# texte reste} other {# textes restent}} dans la langue d'origine, faute d'une bonne traduction.",
+  "lang.terms": "Mots clés en {language}",
+  "lang.noModel": "Pour traduire, votre ordinateur a besoin d'un modèle.",
+  "lang.first": "Une traduction ou un extrait de code passe d'abord. La suite reprend ensuite toute seule.",
+  "code.language": "Code en",
+  "code.working": "Écriture de cet extrait en {language}. Vous voyez l'original en attendant.",
+  "code.failed": "Le modèle n'a pas réussi cet extrait en {language}. Choisissez-le encore une fois pour réessayer.",
+  "code.note": "Écrit par votre ordinateur, relu une fois, mais pas exécuté."
 }

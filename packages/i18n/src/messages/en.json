@@ -358,5 +358,20 @@
   "add.ready": "These steps would come after the others. Take out what you do not need.",
   "add.accept": "{count, plural, one {Add this step} other {Add these # steps}}",
   "add.other": "Do not add them",
-  "add.failed": "The model did not manage to plan these steps. The roadmap is as before. Try again, or use other words."
+  "add.failed": "The model did not manage to plan these steps. The roadmap is as before. Try again, or use other words.",
+  "lang.title": "Read in",
+  "lang.original": "{language} (original)",
+  "lang.show": "Show in {language}",
+  "lang.showOriginal": "Show the original",
+  "lang.note": "Translated by your computer, so it can contain mistakes. Code, formulas and quotes stay as they are.",
+  "lang.working": "Translating into {language}: {percent}% of this part.",
+  "lang.meanwhile": "You see the original until it is ready.",
+  "lang.kept": "{count, plural, one {# text stays} other {# texts stay}} in the original language, because no good translation came out.",
+  "lang.terms": "Key words in {language}",
+  "lang.noModel": "To translate, your computer needs a model.",
+  "lang.first": "A translation or a snippet is made first. This goes on by itself after it.",
+  "code.language": "Code in",
+  "code.working": "Writing this snippet in {language}. You see the original until it is ready.",
+  "code.failed": "The model did not manage this snippet in {language}. Choose it again for another try.",
+  "code.note": "Written by your computer, looked over once, and not run."
 }

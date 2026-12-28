@@ -23,15 +23,26 @@ const core = async (
   const GB = 1024 ** 3;
   const hold = () => new Promise<void>((go) => waiting.push(go));
   let planned = 1;
-  const answer = (schema: { properties: object }): unknown => {
+  const answer = (schema: { properties: object }, asked: string): unknown => {
     const keys = Object.keys(schema.properties);
+    if (keys.includes("fits"))
+      return { fits: "yes", code: 'print("from R")', note: "R needs no import here." };
     if (keys.includes("risk")) return scope;
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
     if (keys.includes("stages")) return stages;
     if (keys.includes("goal")) return more;
     if (keys.includes("steps")) return plan((planned += 2) - 2);
     if (keys.includes("explanation")) return step;
-    const { n1 } = schema.properties as { n1?: { properties: object } };
+    const { n1 } = schema.properties as { n1?: { properties: object; type?: string } };
+    if (n1?.type === "string") {
+      const texts = JSON.parse(asked.slice(asked.lastIndexOf("\n{") + 1)) as Record<string, string>;
+      // Not English any more, or it would be sent back.
+      const other = (text: string) => text.replace(/[aeiou]/g, "å");
+      return Object.fromEntries(
+        Object.entries(texts).map(([key, text]) => [key, `${other(text)} på`]),
+      );
+    }
+    if (n1 && "wrong" in n1.properties) return { n1: { names: "", wrong: "", code: "" } };
     if (n1 && "verdict" in n1.properties) return { n1: { missing: "", verdict: "supports" } };
     if (n1) return { n1: { reasoning: "Equal ones.", numbers: [1], words: "" } };
     return drawing;
@@ -96,7 +107,10 @@ const core = async (
       }
       case "model_chat": {
         const { body } = args as unknown as {
-          body: { response_format: { json_schema: { schema: { properties: object } } } };
+          body: {
+            messages: { content: string }[];
+            response_format: { json_schema: { schema: { properties: object } } };
+          };
         };
         const { schema } = body.response_format.json_schema;
         if (settings.hold?.test(Object.keys(schema.properties).join())) await hold();
@@ -104,7 +118,7 @@ const core = async (
           settings.breaks -= 1;
           throw new Error("the model program went away");
         }
-        return JSON.stringify(answer(schema));
+        return JSON.stringify(answer(schema, body.messages.at(-1)!.content));
       }
       default:
         return null;
@@ -494,4 +508,64 @@ test("the web version does not offer what it cannot do", async ({ page }) => {
   await page.goto("/?lang=en#/new/Rust");
   await expect(page.locator(".mr-card")).toHaveCount(4);
   await expect(page.getByLabel("What do you want to learn?")).toHaveCount(0);
+});
+
+test("a lesson is read in Swedish, and the original is one press away", async ({ page }) => {
+  const fake = await core(page);
+  await page.goto("/?lang=en#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).click();
+  fake.settings.hold = /n1/;
+  await page.getByLabel("Read in").selectOption("sv");
+  await expect(page.getByText(/^Translating into Swedish: 0%/)).toBeVisible();
+  await check(page, "read-working");
+  fake.letGo();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ på$/);
+  await expect(page.getByText(/^Translated by your computer/)).toBeVisible();
+  await check(page, "read-map");
+
+  await page.getByRole("link", { name: /^Start: .* på$/ }).click();
+  await expect(page.locator("article")).toHaveAttribute("lang", "sv");
+  await expect(page.locator("article h1")).toHaveText(/ på$/);
+  await page.getByText("Key words in English").click();
+  await check(page, "read-lesson");
+  await page.getByRole("button", { name: "Show the original" }).click();
+  await expect(page.locator("article")).toHaveAttribute("lang", "en");
+  // It is there already, also after the app was closed, and no model is asked again.
+  await page.reload();
+  fake.settings.hold = /./;
+  await page.getByRole("button", { name: "Show in Swedish" }).click();
+  await expect(page.locator("article h1")).toHaveText(/ på$/);
+  // A test begins in that language too.
+  await page.getByRole("button", { name: "Start the test" }).click();
+  await expect(page.locator("article")).toHaveAttribute("lang", "sv");
+});
+
+test("a snippet names its language, and can be had in another one", async ({ page }) => {
+  const fake = await core(page);
+  await page.goto("/?lang=en#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).click();
+  const code = page.locator('figure[data-visual="code"]').first();
+  const links = await page.evaluate(() => location.hash);
+  await page.locator(".mr-skill-step").last().waitFor();
+  const steps = await page.locator(".mr-skill-step").count();
+  for (let i = 0; i < steps && (await code.count()) === 0; i += 1) {
+    await page.goto(`/?lang=en${links}`);
+    await page.locator(".mr-skill-step").nth(i).click();
+    await page.getByRole("link", { name: "Start this step" }).click();
+    await page.locator("article h1").waitFor();
+  }
+  const own = await code.locator("pre").textContent();
+  await expect(code.getByLabel("Code in")).toHaveValue("python");
+  fake.settings.hold = /fits/;
+  await code.getByLabel("Code in").selectOption("r");
+  await expect(code.getByText(/^Writing this snippet in R/)).toBeVisible();
+  await expect(code.locator("pre")).toHaveText(own!);
+  fake.letGo();
+  await expect(code.locator("pre")).toHaveText('print("from R")');
+  await expect(code.getByText(/^R needs no import here/)).toBeVisible();
+  await check(page, "code-lesson");
+  await page.reload();
+  await expect(code.locator("pre")).toHaveText('print("from R")');
+  await code.getByLabel("Code in").selectOption("python");
+  await expect(code.locator("pre")).toHaveText(own!);
 });

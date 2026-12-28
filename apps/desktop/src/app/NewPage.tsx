@@ -2,11 +2,11 @@ import type { Request } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT } from "../i18n.tsx";
+import { LANGUAGES, languageIn } from "./languages.ts";
 import { create, useMaker } from "./maker.ts";
 import { choiceOf, fitsOf, look, nameOf, useModels } from "./models.ts";
 import { Suggestion } from "./ModelsPage.tsx";
 
-const LANGUAGES = "en fr es pt de it nl sv pl tr ar hi bn zh ja ko vi id sw".split(" ");
 const LEVELS = ["starter", "intermediate", "advanced"] as const;
 const DEPTHS = ["quick", "solid", "deep"] as const;
 
@@ -62,7 +62,7 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
   useEffect(() => {
     void look(working);
   }, [working]);
-  const names = new Intl.DisplayNames([locale], { type: "language" });
+  const named = languageIn(locale);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -142,7 +142,7 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
             <select value={language} onChange={(e) => setLanguage(e.target.value)}>
               {LANGUAGES.map((l) => (
                 <option key={l} value={l}>
-                  {names.of(l)}
+                  {named(l)}
                 </option>
               ))}
             </select>

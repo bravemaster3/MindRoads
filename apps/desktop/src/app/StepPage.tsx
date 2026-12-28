@@ -9,6 +9,8 @@ import { roadmapHref, stepHref } from "./Home.tsx";
 import { writeNext } from "./maker.ts";
 import { nextAfter } from "./next.ts";
 import { finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
+import { ReadIn, languageOf, useFollow, useSnippets } from "./Reading.tsx";
+import { useReading } from "./asides.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 
 /** `?all` shows the lesson and the questions together, for the screen tests. */
@@ -114,10 +116,10 @@ const Finished = ({
 };
 
 export const StepPage = ({
-  content,
+  content: original,
   step,
   dark,
-  project,
+  project: made,
 }: {
   content: Content;
   step: Step;
@@ -126,7 +128,14 @@ export const StepPage = ({
   project?: Project | undefined;
 }) => {
   const { t, locale } = useT();
-  const { id } = content.roadmap;
+  const { id } = original.roadmap;
+  const read = useReading(id);
+  const content = useMemo(() => read.content(original), [read, original]);
+  const project = useMemo(() => made && read.project(made), [read, made]);
+  const translated = useMemo(() => read.step(step), [read, step]);
+  const after = useNext(original, step, made).next?.id;
+  useFollow(original, made, step.id, after);
+  const own = original.roadmap.language;
   const [phase, setPhase] = useState<"learn" | "test" | "finished">("learn");
   const [result, setResult] = useState<TestResult | null>(null);
   const questions = step.blocks.filter(isQuestion).length;
@@ -136,7 +145,12 @@ export const StepPage = ({
     (block: string, error: string | null) => setDrawn((d) => ({ ...d, [block]: error })),
     [],
   );
-  const look = useMemo(() => ({ dark, locale, say: t, onVisual }), [dark, locale, t, onVisual]);
+  const spoken = (translated && read.language) || own;
+  const snippet = useSnippets(id, `${original.roadmap.title}, ${step.title}`, spoken);
+  const look = useMemo(
+    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken) }),
+    [dark, locale, t, onVisual, snippet, spoken],
+  );
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -144,13 +158,16 @@ export const StepPage = ({
   }, [id, step.id]);
 
   const [showNew, setShowNew] = useState(true);
-  const draft = project && showNew ? draftReady(project, step.id) : null;
+  const draft = made && showNew ? draftReady(made, step.id) : null;
+  /** A test goes on in the language it began in, also when a translation comes meanwhile. */
+  const [test, setTest] = useState<Step | null>(null);
+  const lesson = translated ?? step;
   const sources = useMemo(
     () =>
-      draft && project
-        ? Object.fromEntries(Object.entries(project.pages).map(([key, x]) => [key, x.source]))
+      draft && made
+        ? Object.fromEntries(Object.entries(made.pages).map(([key, x]) => [key, x.source]))
         : content.sources,
-    [draft, project, content],
+    [draft, made, content],
   );
   const finish = (score: TestResult | null) => {
     finishStep(id, step.id);
@@ -158,18 +175,19 @@ export const StepPage = ({
     setPhase("finished");
   };
   const go = (to: "learn" | "test") => {
+    setTest(to === "test" ? lesson : null);
     setPhase(to);
     window.scrollTo(0, 0);
   };
   if (phase === "finished")
-    return <Finished content={content} step={step} project={project} result={result} />;
+    return <Finished content={content} step={lesson} project={project} result={result} />;
   return (
     <>
       <div className="mr-bar">
         <a className="mr-back" href={roadmapHref(content)}>
           {t("step.toMap")}
         </a>
-        {project && phase === "learn" && (
+        {made && phase === "learn" && (
           <Button
             kind="quiet"
             onClick={() => {
@@ -189,14 +207,15 @@ export const StepPage = ({
         data-failed={JSON.stringify(Object.values(drawn).filter((e) => e !== null))}
       >
         {phase === "test" ? (
-          <StepTest step={step} look={look} onDone={finish} onBack={() => go("learn")} />
+          <StepTest step={test ?? lesson} look={look} onDone={finish} onBack={() => go("learn")} />
         ) : (
           <>
-            {project && (
-              <VersionBar project={project} step={step} showNew={showNew} onShow={setShowNew} />
+            <ReadIn roadmap={id} original={own} step={step} problemHere />
+            {made && (
+              <VersionBar project={made} step={step} showNew={showNew} onShow={setShowNew} />
             )}
             <StepView
-              step={draft ?? step}
+              step={(draft && (read.step(draft) ?? draft)) ?? lesson}
               sources={sources}
               look={look}
               whole={everything || draft !== null}
@@ -218,8 +237,8 @@ export const StepPage = ({
                 </Button>
               )}
             </StepView>
-            {!draft && <Onward content={content} step={step} project={project} />}
-            {project && <StepTools project={project} step={step} />}
+            {!draft && <Onward content={content} step={lesson} project={project} />}
+            {made && <StepTools project={made} step={step} />}
           </>
         )}
       </main>

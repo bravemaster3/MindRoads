@@ -799,3 +799,14 @@
   margin-block-start: var(--mr-space-2);
   color: var(--mr-ink-soft);
 }
+
+/* Which programming language it is, before the first line is read. */
+.mr-codehead {
+  margin-block-end: var(--mr-space-2);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+figure[data-visual="code"] :is(pre, .mr-codehead) {
+  direction: ltr;
+  text-align: left;
+}

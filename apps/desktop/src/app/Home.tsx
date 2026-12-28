@@ -1,11 +1,12 @@
 import { isFinished, isReady, plannedSteps, type Project } from "@mindroads/engine";
 import { RoadmapFileError, type Content } from "@mindroads/format";
 import { Notice } from "@mindroads/ui";
-import { useRef, useState, type CSSProperties } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { RoadArt, Stations, coverColour } from "./Cover.tsx";
 import { openFile, type Entry } from "./library.ts";
+import { useNames, useReading } from "./asides.ts";
 import { useMaker } from "./maker.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 
@@ -91,8 +92,9 @@ const Ask = () => {
 };
 
 /** A roadmap that is still being made. */
-const MakingCard = ({ project }: { project: Project }) => {
+const MakingCard = ({ project: original }: { project: Project }) => {
   const { t } = useT();
+  const project = useReading(original.id).project(original);
   const { running } = useMaker();
   const progress = useProgress();
   const steps = plannedSteps(project);
@@ -138,7 +140,8 @@ export const Home = ({ entries }: { entries: Entry[] }) => {
   };
   const { projects } = useMaker();
   const making = projects.filter((p) => !isFinished(p));
-  const all = entries.map((e) => e.content);
+  const originals = useMemo(() => entries.map((e) => e.content), [entries]);
+  const all = useNames(originals);
   const unfinished = all.filter((c) => nextStep(c, progress));
   const current = unfinished.find((c) => c.roadmap.id === progress.last) ?? unfinished[0];
   const begun = all.some((c) => doneCount(c, progress) > 0) || progress.last !== undefined;

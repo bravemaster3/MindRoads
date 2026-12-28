@@ -813,3 +813,59 @@ button.mr-go {
 .mr-brand {
   margin-inline-end: auto;
 }
+
+.mr-reading {
+  display: grid;
+  gap: var(--mr-space-2);
+  margin-block-end: var(--mr-space-6);
+}
+.mr-reading p {
+  margin: 0;
+  color: var(--mr-ink-soft);
+}
+.mr-reading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-3);
+}
+:is(.mr-reading, .mr-codein) select {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: var(--mr-space-3);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 10px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+}
+.mr-reading dl {
+  margin: var(--mr-space-2) 0 0;
+}
+.mr-reading dl > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--mr-space-3);
+  padding-block: var(--mr-space-2);
+  border-block-end: 1px solid var(--mr-rule);
+}
+.mr-reading dt {
+  font-weight: 650;
+}
+.mr-reading dd {
+  margin: 0;
+}
+.mr-reading summary {
+  min-height: 28px;
+  cursor: pointer;
+}
+.mr-codein {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-codenote p {
+  margin-block: 0 var(--mr-space-2);
+  font-size: 0.95rem;
+}
