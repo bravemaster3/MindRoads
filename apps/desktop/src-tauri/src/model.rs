@@ -253,6 +253,15 @@ mod tests {
         assert_eq!(event_data(b"\n"), None);
     }
 
+    /// The model writes the fields in this order. Sorted, it answers before it has reasoned, and
+    /// can no longer write some kinds of question at all.
+    #[test]
+    fn a_request_keeps_the_order_of_its_fields() {
+        let request = r#"{"schema":{"reasoning":1,"kind":2,"answer":3},"messages":[]}"#;
+        let body: Value = serde_json::from_str(request).unwrap();
+        assert_eq!(serde_json::to_string(&body).unwrap(), request);
+    }
+
     #[test]
     fn keys_are_long_and_different() {
         let (a, b) = (random_key().unwrap(), random_key().unwrap());
