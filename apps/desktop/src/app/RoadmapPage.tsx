@@ -13,6 +13,7 @@ import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
 import { useReading, useWords } from "./asides.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
+import { ShareRoadmap } from "./ShareRoadmap.tsx";
 import { RoadmapTools } from "./RoadmapTools.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { numbersOf } from "./next.ts";
@@ -131,6 +132,7 @@ export const RoadmapPage = ({
           ))}
         </ul>
         <Button onClick={() => void saveFile(original)}>{t("road.save")}</Button>
+        <ShareRoadmap content={original} />
       </aside>
       {project && <RemoveRoadmap id={roadmap.id} original={project.opened !== undefined} />}
       {open && (

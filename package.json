@@ -22,7 +22,11 @@
     "eval:generate": "tsx evals/generate/run.ts",
     "eval:subjects": "tsx evals/generate/subjects.ts",
     "eval:examples": "tsx evals/examples/check-quotes.ts",
-    "test:screens": "pnpm --filter @mindroads/desktop exec vite build --outDir ../../.cache/preview && playwright test"
+    "test:screens": "pnpm --filter @mindroads/desktop exec vite build --outDir ../../.cache/preview && playwright test",
+    "hub": "pnpm --filter @mindroads/hub local",
+    "get:meaning": "node apps/hub/get-meaning.mjs",
+    "test:hub": "pnpm --filter @mindroads/hub build && playwright test -c playwright.hub.config.ts",
+    "check:deploy": "tsx scripts/check-deploy.ts"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

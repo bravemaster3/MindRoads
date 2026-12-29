@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextAfter, numbersOf, type Stop } from "./next.ts";
+import { following, nextAfter, numbersOf, type Stop } from "./next.ts";
 
 const stop = (id: string, ...needs: string[]): Stop => ({ id, title: id, needs });
 /** Two ways from "a", which meet in "e". */
@@ -10,9 +10,13 @@ const after = (from: string | undefined, ...done: string[]) =>
 it("begins at the beginning", () => {
   expect(after(undefined)).toBe("a");
 });
-it("goes on to what the step opens, before what only follows it", () => {
+it("goes on in the order of the numbers, also when a later step builds on this one", () => {
   expect(after("a", "a")).toBe("b");
-  expect(after("b", "a", "b")).toBe("d");
+  expect(after("b", "a", "b")).toBe("c");
+});
+it("follows the numbers and never jumps", () => {
+  expect(road.map((s) => following(road, s.id)?.id)).toEqual(["b", "c", "d", "e", undefined]);
+  expect(following(road, "gone")).toBeUndefined();
 });
 it("goes on from where the learner is, and not back to the start", () => {
   expect(after("c", "c")).toBe("a");

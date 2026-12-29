@@ -32,7 +32,18 @@ const boundaries = Object.entries(allowed).map(([folder, names]) => ({
 }));
 
 export default ts.config(
-  { ignores: ["**/dist", "**/target", "**/gen", "**/generated", "**/test-results", ".cache"] },
+  {
+    ignores: [
+      "**/dist",
+      "**/build",
+      "**/.react-router",
+      "**/target",
+      "**/gen",
+      "**/generated",
+      "**/test-results",
+      ".cache",
+    ],
+  },
   js.configs.recommended,
   ts.configs.recommendedTypeChecked,
   {

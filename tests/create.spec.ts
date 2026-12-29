@@ -25,6 +25,8 @@ const core = async (
   page: Page,
   options: {
     offline?: boolean;
+    /** How often a roadmap was handed to the hub. */
+    sent?: number;
     breaks?: number;
     hold?: RegExp;
     models?: string[];
@@ -231,6 +233,9 @@ const core = async (
               body: `<html><head><title>Divider</title></head><body><article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article></body></html>`,
             };
       }
+      case "send_to_hub":
+        settings.sent = (settings.sent ?? 0) + 1;
+        return null;
       case "fetch_file":
         if (args["url"]!.includes("paper-1.")) throw new Error("the page answered with status 404");
         if (args["url"]!.includes("curves"))
@@ -357,6 +362,28 @@ const ask = async (page: Page) => {
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Sensors & 50% more");
 };
 
+test("the Share button hands the roadmap to the hub, and says what stays here", async ({
+  page,
+}) => {
+  const { settings } = await core(page);
+  const { roadmap } = await examples.bread();
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  await page.getByRole("button", { name: "Share with others" }).click();
+  await expect(page.getByText("Your progress and your notes stay on this computer.")).toBeVisible();
+  await check(page, "share");
+  await page.getByLabel("Address of the hub").fill("not an address");
+  await page.getByRole("button", { name: "Continue in the browser" }).click();
+  await expect(page.getByText("This is not an address.")).toBeVisible();
+  await page.getByLabel("Address of the hub").fill("roads.example.org");
+  await page.getByRole("button", { name: "Continue in the browser" }).click();
+  await expect(page.getByText("Go on in your browser.")).toBeVisible();
+  expect(settings.sent).toBe(1);
+  // It is remembered for the next time.
+  await page.reload();
+  await page.getByRole("button", { name: "Share with others" }).click();
+  await expect(page.getByLabel("Address of the hub")).toHaveValue("https://roads.example.org");
+});
+
 test("from a typed topic to a step, closing the app halfway", async ({ page }) => {
   const fake = await core(page, { hold: /explanation/ });
   await ask(page);
@@ -426,7 +453,7 @@ test("a learner who is faster than the writing sees what comes next", async ({ p
   await check(page, "finished-waiting");
   // It opens from here, without a look at the map.
   fake.letGo();
-  await page.getByRole("link", { name: "Next: Step number 2" }).click();
+  await page.getByRole("link", { name: "Next: 2. Step number 2" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("2. Step number 2");
 });
 

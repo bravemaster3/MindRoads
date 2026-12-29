@@ -19,5 +19,6 @@
     "renderers",
     "retrieval",
     "ui"
-  ]
+  ],
+  "apps/hub": ["format", "i18n", "learning", "renderers", "ui"]
 }

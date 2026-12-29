@@ -10,6 +10,7 @@ import {
   type Content,
   type Exercise,
   type Id,
+  type Source,
   type Step,
 } from "@mindroads/format";
 import { against, mendPlan, type Doubt } from "./correct.ts";
@@ -1635,6 +1636,30 @@ export const tryAgain = (p: Project): Project => {
   return { ...p, trouble: null, failed: {}, ...(offline ? { searched: [] } : {}) };
 };
 
+/** The old exams that shaped the course are named, also when no lesson cites a line of them. */
+const examSources = (p: Project, cited: ReadonlySet<Id>): Record<Id, Source> => {
+  const named = new Set([...cited].map((id) => p.pages[id]!.source.url));
+  return Object.fromEntries(
+    p.materials.flatMap((m): [Id, Source][] =>
+      m.kind === "exam" && m.url && !named.has(m.url)
+        ? [
+            [
+              m.id,
+              {
+                id: m.id,
+                url: m.url,
+                title: m.title,
+                publisher: new URL(m.url).hostname.replace(/^www\./, ""),
+                kind: "other",
+                accessed: m.accessed ?? p.created,
+              },
+            ],
+          ]
+        : [],
+    ),
+  );
+};
+
 /** The part that is ready, as a real roadmap: learning starts while the rest is being written. */
 export const contentOf = async (p: Project, appVersion: string): Promise<Content | null> => {
   const steps = plannedSteps(p).filter((s) => isReady(p, s.id));
@@ -1675,6 +1700,11 @@ export const contentOf = async (p: Project, appVersion: string): Promise<Content
       licence: "CC-BY-SA-4.0",
     },
     objects,
-    Object.fromEntries([...cited].map((id) => [id, p.pages[id]!.source])),
+    {
+      ...examSources(p, cited),
+      ...Object.fromEntries(
+        [...cited, ...(p.opened?.credits ?? [])].map((id) => [id, p.pages[id]!.source]),
+      ),
+    },
   );
 };

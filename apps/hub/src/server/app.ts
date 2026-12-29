@@ -1,0 +1,139 @@
+import { getConnInfo } from "@hono/node-server/conninfo";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
+import { readRoadmapFile } from "@mindroads/format";
+import { proxies, visitorOf } from "./address.ts";
+import type { Accounts } from "./auth.ts";
+import type { Settings } from "./config.ts";
+import { hub, type Hub } from "./context.ts";
+import { keepDraft } from "./drafts.ts";
+import { perHour } from "./limits.ts";
+import type { Meaning } from "./meaning.ts";
+import type { Database } from "./db.ts";
+import type { Post } from "./mail.ts";
+import { stopMail } from "./notices.ts";
+import { read } from "./sharing.ts";
+import type { Store } from "./store.ts";
+
+/** Above what a roadmap file may weigh, for the rest of the form around it. */
+const LARGEST = 1_200_000;
+
+export interface Parts {
+  settings: Settings;
+  db: Database;
+  store: Store;
+  accounts: Accounts;
+  post?: Post | undefined;
+  meaning?: Meaning | undefined;
+  build: ServerBuild;
+  /** The folder with the built scripts and styles, from where the process was started. */
+  assets?: string;
+}
+
+export const createApp = ({
+  settings,
+  db,
+  store,
+  accounts,
+  post,
+  meaning,
+  build,
+  assets,
+}: Parts) => {
+  const isProxy = proxies(settings.TRUSTED_PROXIES);
+  const own = new URL(settings.HUB_URL).origin;
+  const page = createRequestHandler(build);
+  const direct = (c: Parameters<typeof getConnInfo>[0]) =>
+    getConnInfo(c).remote.address ?? "0.0.0.0";
+  const app = new Hono();
+
+  app.get("/healthz", (c) => c.text("ok"));
+  app.get("/readyz", async (c) => {
+    try {
+      await Promise.all([db.query("select 1 from migrations limit 1"), store.check()]);
+      return c.text("ready");
+    } catch (error) {
+      console.error("not ready:", error instanceof Error ? error.message : error);
+      return c.text("not ready", 503);
+    }
+  });
+
+  app.use(async (c, next) => {
+    await next();
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "strict-origin-when-cross-origin");
+    c.header("X-Frame-Options", "DENY");
+    if (own.startsWith("https:")) c.header("Strict-Transport-Security", "max-age=31536000");
+  });
+  // Mail programs press this themselves (RFC 8058), so it comes from no site. The key is the proof.
+  app.post("/mail/stop", async (c) => {
+    await stopMail(db, c.req.query("key") ?? "");
+    return c.redirect("/mail/stop?done", 303);
+  });
+  // From the app, so there is no page and no cookie. It grants nothing: see drafts.ts.
+  const mayDraft = perHour(20);
+  app.post("/api/v1/drafts", bodyLimit({ maxSize: LARGEST }), async (c) => {
+    if (!mayDraft(visitorOf(direct(c), c.req.header("x-forwarded-for"), isProxy)))
+      return c.json({ error: "too_many" }, 429);
+    const file = new Uint8Array(await c.req.arrayBuffer());
+    try {
+      await readRoadmapFile(file);
+    } catch {
+      return c.json({ error: "invalid" }, 400);
+    }
+    const id = await keepDraft(db, file);
+    if (!id) return c.json({ error: "too_many" }, 503);
+    return c.json({ url: `${own}/share?draft=${id}` });
+  });
+  // A form on another site must not act for somebody who is signed in here.
+  app.use(async (c, next) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method) && c.req.header("origin") !== own)
+      return c.text("This request came from another site.", 403);
+    return next();
+  });
+  app.use(bodyLimit({ maxSize: LARGEST }));
+
+  if (assets)
+    app.use(
+      "/assets/*",
+      serveStatic({
+        root: assets,
+        // Their names change with their content.
+        onFound: (_path, c) => c.header("Cache-Control", "public, max-age=31536000, immutable"),
+      }),
+    );
+
+  if (assets)
+    for (const file of ["/theme.js", "/icon.svg"]) app.get(file, serveStatic({ root: assets }));
+
+  /** The same request, with an address that the visitor could not choose. */
+  const asked = (request: Request, direct: string) => {
+    const headers = new Headers(request.headers);
+    headers.set(
+      "x-client-address",
+      visitorOf(direct, headers.get("x-forwarded-for") ?? undefined, isProxy),
+    );
+    return new Request(request, { headers });
+  };
+
+  app.all("/api/auth/*", (c) => accounts.auth.handler(asked(c.req.raw, direct(c))));
+  app.get("/api/v1/roadmaps/:id", async (c) => {
+    const found = await read({ db, store }, c.req.param("id"));
+    if (!found) return c.json({ error: "not_found" }, 404);
+    const { card, versions, content } = found;
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json({ card, versions, content });
+  });
+  app.all("*", (c) => {
+    const context = new RouterContextProvider();
+    context.set(hub, { settings, db, store, accounts, post, meaning } satisfies Hub);
+    return page(asked(c.req.raw, direct(c)), context);
+  });
+  app.onError((error, c) => {
+    console.error(error);
+    return c.text("Something went wrong here. Please try again.", 500);
+  });
+  return app;
+};

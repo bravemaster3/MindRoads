@@ -1,6 +1,7 @@
 //! Thin desktop core (SPEC 4.4). It knows about files, processes and time, never about roadmaps.
 mod computer;
 mod fetch;
+mod hub;
 mod install;
 mod jobs;
 mod model;
@@ -27,6 +28,7 @@ pub fn run() {
             fetch::fetch_page,
             fetch::fetch_file,
             fetch::open_link,
+            hub::send_to_hub,
             store::store_list,
             store::store_put,
             store::store_remove,

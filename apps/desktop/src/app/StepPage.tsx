@@ -7,7 +7,7 @@ import { Speaking, useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { useChangeable, writeNext } from "./maker.ts";
-import { nextAfter, numbersOf } from "./next.ts";
+import { following, nextAfter, numbersOf } from "./next.ts";
 import { ChooseHelp, RULES } from "./HelpStyle.tsx";
 import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
@@ -19,14 +19,14 @@ import { WordBox } from "./WordBox.tsx";
 /** `?all` shows the lesson and the questions together, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
 
-/** What comes after this step, and what can be read now when that one is not written yet. */
-const useNext = (content: Content, step: Step, project: Project | undefined) => {
-  const done = new Set(useProgress().done[content.roadmap.id]);
+/** The step with the next number, and the one to read meanwhile when that is not written yet. */
+const nextOf = (content: Content, step: Step, project: Project | undefined) => {
   const written = stopsOf(content);
-  const next = nextAfter(project ? plannedSteps(project) : written, done, step.id);
-  return next && content.steps[next.id]
-    ? { next, waits: undefined }
-    : { next: nextAfter(written, done, step.id), waits: next };
+  const plan = project ? plannedSteps(project) : written;
+  const next = following(plan, step.id);
+  if (!next || content.steps[next.id]) return { next, waits: undefined };
+  const later = plan.slice(plan.indexOf(next)).find((s) => content.steps[s.id]);
+  return { next: later, waits: next };
 };
 
 /** At the end of a lesson, so that nobody has to look for the way on the map. */
@@ -40,7 +40,7 @@ const Onward = ({
   project: Project | undefined;
 }) => {
   const { t } = useT();
-  const { next } = useNext(content, step, project);
+  const { next } = nextOf(content, step, project);
   const isDone = useProgress().done[content.roadmap.id]?.includes(step.id);
   const stops = stopsOf(content);
   const numbers = numbersOf(content, project && plannedSteps(project));
@@ -75,9 +75,16 @@ const Finished = ({
   result: TestResult | null;
 }) => {
   const { t } = useT();
-  const { next, waits } = useNext(content, step, project);
-  const more = next ?? waits;
+  const { next, waits } = nextOf(content, step, project);
   const progress = useProgress();
+  const numbers = numbersOf(content, project && plannedSteps(project));
+  const named = (s: { id: Id; title: string }) => `${numbers.get(s.id)}. ${s.title}`;
+  // After the last one, what was left out on the way.
+  const left =
+    (next ?? waits)
+      ? undefined
+      : nextAfter(stopsOf(content), new Set(progress.done[content.roadmap.id]), step.id);
+  const more = next ?? waits ?? left;
   const stage = content.roadmap.stages.find((s) => s.stepIds.includes(step.id));
   const check = aloneChecks(content, progress).find((c) => c.id === stage?.id && !c.last);
   // The step that the learner wants now is written before the others.
@@ -113,7 +120,12 @@ const Finished = ({
       </div>
       {next && (
         <a className="mr-go" href={stepHref(content, next.id)}>
-          {t(waits ? "step.meanwhile" : "step.next", { title: next.title })}
+          {t(waits ? "step.meanwhile" : "step.next", { title: named(next) })}
+        </a>
+      )}
+      {left && (
+        <a className="mr-go" href={stepHref(content, left.id)}>
+          {t("road.continue", { title: named(left) })}
         </a>
       )}
       {check && (
@@ -149,7 +161,7 @@ export const StepPage = ({
   const project = useMemo(() => made && read.project(made), [read, made]);
   const changeable = useChangeable(original, made);
   const translated = useMemo(() => read.step(step), [read, step]);
-  const after = useNext(original, step, made).next?.id;
+  const after = nextOf(original, step, made).next?.id;
   useFollow(original, made, step.id, after);
   const own = original.roadmap.language;
   const [phase, setPhase] = useState<"learn" | "test" | "finished">("learn");

@@ -10,6 +10,11 @@ export interface FetchedPage {
   fetchedAt: string;
 }
 
+/** Hands a file to the hub and opens the page there, in the browser of the learner. */
+export interface HubLink {
+  send(hub: string, file: Uint8Array): Promise<void>;
+}
+
 export interface PageFetcher {
   fetchPage(url: string, signal?: AbortSignal): Promise<FetchedPage>;
   /** The bytes of a file, such as a PDF. */

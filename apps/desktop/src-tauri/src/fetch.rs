@@ -17,7 +17,7 @@ use ts_rs::TS;
 const LARGEST: usize = 8_000_000;
 const LARGEST_FILE: usize = 40_000_000;
 const REDIRECTS: usize = 5;
-const AGENT: &str = "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
+pub(crate) const AGENT: &str = "MindroadsApp/0.0 (+https://github.com/bravemaster3/MindRoads)";
 
 fn public_v4(a: Ipv4Addr) -> bool {
     let [x, y, z, _] = a.octets();
@@ -68,7 +68,7 @@ impl Resolve for PublicOnly {
     }
 }
 
-fn client() -> Result<&'static Client, String> {
+pub(crate) fn client() -> Result<&'static Client, String> {
     static CLIENT: OnceLock<Client> = OnceLock::new();
     if let Some(client) = CLIENT.get() {
         return Ok(client);
@@ -84,7 +84,7 @@ fn client() -> Result<&'static Client, String> {
     Ok(CLIENT.get_or_init(|| client))
 }
 
-fn check(url: &Url) -> Result<(), String> {
+pub(crate) fn check(url: &Url) -> Result<(), String> {
     if !matches!(url.scheme(), "http" | "https") {
         return Err("only http and https addresses can be opened".into());
     }
@@ -182,7 +182,7 @@ fn header(response: &Response, name: HeaderName) -> Option<String> {
     value.to_str().ok().map(str::to_owned)
 }
 
-async fn body(response: Response, largest: usize) -> Result<Vec<u8>, String> {
+pub(crate) async fn body(response: Response, largest: usize) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
@@ -232,7 +232,7 @@ pub fn open_link(url: String) -> Result<(), String> {
     tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(|e| e.to_string())
 }
 
-fn innermost(error: &dyn std::error::Error) -> String {
+pub(crate) fn innermost(error: &dyn std::error::Error) -> String {
     let mut current = error;
     while let Some(source) = current.source() {
         current = source;

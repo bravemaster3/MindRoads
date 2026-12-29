@@ -94,7 +94,7 @@ export const StepSheet = ({
           <div className="mr-sheet-actions">
             {isDone && next && (
               <a className="mr-go" href={`#/road/${road.id}/${next.id}`}>
-                {t("step.next", { title: named(next) })}
+                {t("road.continue", { title: named(next) })}
               </a>
             )}
             <a

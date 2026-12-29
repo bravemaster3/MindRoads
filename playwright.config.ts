@@ -4,6 +4,7 @@ import { defineConfig } from "@playwright/test";
 const channel = process.env["PW_CHANNEL"];
 export default defineConfig({
   testDir: "tests",
+  testIgnore: "hub/**",
   fullyParallel: true,
   workers: process.env["CI"] ? 2 : 6,
   timeout: 45_000,

@@ -21,9 +21,15 @@ export interface Stop {
   needs: readonly Id[];
 }
 
+/** The one with the next number, whether it is finished or not. Nothing comes after the last. */
+export const following = <T extends { id: Id }>(stops: readonly T[], from: Id): T | undefined => {
+  const at = stops.findIndex((s) => s.id === from);
+  return at < 0 ? undefined : stops[at + 1];
+};
+
 /**
- * Where to go after a step: what it opens, then what follows it, then what was left out before it.
- * A step whose own needs are not finished comes only when there is nothing else.
+ * What to learn now, for the learner who does not choose: what follows in the order of the numbers
+ * and is not finished, then what was left out before it. A step whose own needs are not finished comes only when there is nothing else.
  */
 export const nextAfter = (
   /** In the order of the roadmap. */
@@ -40,5 +46,5 @@ export const nextAfter = (
   const ready = open.filter((s) =>
     s.needs.every((id) => id === from || done.has(id) || !known.has(id)),
   );
-  return ready.find((s) => from !== undefined && s.needs.includes(from)) ?? ready[0] ?? open[0];
+  return ready[0] ?? open[0];
 };

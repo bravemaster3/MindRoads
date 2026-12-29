@@ -15,6 +15,8 @@ minimumReleaseAgeExclude:
 enableGlobalVirtualStore: true
 allowBuilds:
   esbuild: true
+  # Only warns about versions. Comes with onnxruntime-web.
+  protobufjs: false
 overrides:
   # GHSA-pvqx-4ghw-x6gp and related. Remove when linkedom brings 4.1 or newer itself.
   domutils: ^4.1.0

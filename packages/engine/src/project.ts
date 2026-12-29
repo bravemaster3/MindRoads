@@ -1,4 +1,11 @@
-import type { Content, Id, Roadmap, Source, Step } from "@mindroads/format";
+import {
+  sourcesUsedBy,
+  type Content,
+  type Id,
+  type Roadmap,
+  type Source,
+  type Step,
+} from "@mindroads/format";
 import type { ExamPoints } from "./exam.ts";
 import type { Material } from "./materials.ts";
 import type { PictureKind } from "./pictures.ts";
@@ -168,7 +175,10 @@ export interface Project {
    * It was not made here: it came with the app or from a file, and the learner changes it. The
    * original is still there, and comes back when this project is deleted.
    */
-  opened?: Pick<Roadmap, "tags" | "basedOn">;
+  opened?: Pick<Roadmap, "tags" | "basedOn"> & {
+    /** Sources that no lesson cites, such as the exams it was made from. */
+    credits?: Id[];
+  };
 }
 
 export const newProject = (
@@ -220,60 +230,64 @@ const SUBJECT_OF: Readonly<Record<string, Subject>> = {
  * keeps its ids, and with them the progress of the learner. The subject is only a first guess:
  * the model is asked before the first step is written again.
  */
-export const projectOf = ({ roadmap, steps, sources }: Content): Project => ({
-  ...newProject(
-    roadmap.id,
-    { topic: roadmap.title, level: roadmap.level, depth: "solid", language: roadmap.language },
-    roadmap.madeWith.model,
-    roadmap.madeWith.date,
-  ),
-  scope: {
-    title: roadmap.title,
-    summary: roadmap.summary,
-    subject: SUBJECT_OF[roadmap.category] ?? "knowledge",
-    field: "",
-    care: Object.values(steps).some((s) => s.blocks.some((b) => b.type === "warning")),
-    outcomes: roadmap.outcomes,
-    assumedKnowledge: roadmap.assumedKnowledge,
-    queries: [],
-  },
-  // Their text was never read here. A page that is needed again is fetched again.
-  pages: Object.fromEntries(
-    Object.entries(sources).map(([id, source]) => [id, { source, text: "" }]),
-  ),
-  stages: roadmap.stages.map((stage) => ({
-    id: stage.id,
-    title: stage.title,
-    goal: stage.title,
-    steps: stage.stepIds.map((id): PlannedStep => {
-      const { title, goal, minutes, topics = [] } = steps[id]!;
-      const before = (kind: "requires" | "helps") =>
-        roadmap.links.filter((l) => l.to === id && l.kind === kind).map((l) => l.from);
-      const helps = before("helps");
-      return {
+export const projectOf = ({ roadmap, steps, sources }: Content): Project => {
+  const cited = new Set(Object.values(steps).flatMap((s) => [...sourcesUsedBy(s)]));
+  return {
+    ...newProject(
+      roadmap.id,
+      { topic: roadmap.title, level: roadmap.level, depth: "solid", language: roadmap.language },
+      roadmap.madeWith.model,
+      roadmap.madeWith.date,
+    ),
+    scope: {
+      title: roadmap.title,
+      summary: roadmap.summary,
+      subject: SUBJECT_OF[roadmap.category] ?? "knowledge",
+      field: "",
+      care: Object.values(steps).some((s) => s.blocks.some((b) => b.type === "warning")),
+      outcomes: roadmap.outcomes,
+      assumedKnowledge: roadmap.assumedKnowledge,
+      queries: [],
+    },
+    // Their text was never read here. A page that is needed again is fetched again.
+    pages: Object.fromEntries(
+      Object.entries(sources).map(([id, source]) => [id, { source, text: "" }]),
+    ),
+    stages: roadmap.stages.map((stage) => ({
+      id: stage.id,
+      title: stage.title,
+      goal: stage.title,
+      steps: stage.stepIds.map((id): PlannedStep => {
+        const { title, goal, minutes, topics = [] } = steps[id]!;
+        const before = (kind: "requires" | "helps") =>
+          roadmap.links.filter((l) => l.to === id && l.kind === kind).map((l) => l.from);
+        const helps = before("helps");
+        return {
+          id,
+          title,
+          goal,
+          minutes,
+          needs: before("requires"),
+          ...(helps.length ? { helps } : {}),
+          topics,
+          search: title,
+        };
+      }),
+    })),
+    approved: true,
+    written: Object.fromEntries(
+      Object.entries(steps).map(([id, step]) => [
         id,
-        title,
-        goal,
-        minutes,
-        needs: before("requires"),
-        ...(helps.length ? { helps } : {}),
-        topics,
-        search: title,
-      };
-    }),
-  })),
-  approved: true,
-  written: Object.fromEntries(
-    Object.entries(steps).map(([id, step]) => [
-      id,
-      { step: mendStep(step), drawing: null, judged: true },
-    ]),
-  ),
-  opened: {
-    tags: roadmap.tags,
-    ...(roadmap.basedOn ? { basedOn: roadmap.basedOn } : {}),
-  },
-});
+        { step: mendStep(step), drawing: null, judged: true },
+      ]),
+    ),
+    opened: {
+      tags: roadmap.tags,
+      credits: Object.keys(sources).filter((id) => !cited.has(id)),
+      ...(roadmap.basedOn ? { basedOn: roadmap.basedOn } : {}),
+    },
+  };
+};
 
 /** Reads what was saved, also by a version of the app that knew less. */
 export const readProject = (text: string): Project | null => {

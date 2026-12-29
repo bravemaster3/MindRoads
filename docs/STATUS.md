@@ -12,6 +12,8 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - A list of everything that is being made, in its real order, with what waits for the learner. It opens from the top of every page ([record](decisions/0014-the-line-and-the-learner.md)).
 - Phase 3, first part ([record](decisions/0014-the-line-and-the-learner.md)): what a learner did is kept in the database of the app, apart from roadmaps. Questions from finished lessons come back on a schedule (FSRS), within the time that the learner chose. Hints open in order, in three help styles. Learners can say how sure they are, and see later how often that was right. Each finished stage has a check without help.
 - Setup guide for a new computer: [SETUP.md](SETUP.md), tried on a second Windows computer.
+- Phase 5, second part ([record](decisions/0024-learning-together.md)): signing in with Google or GitHub, own copies, suggested improvements with what changed, accept, choose and decline, questions and replies under each lesson, learning along with others, messages on the site and by mail, a page for moderators with reasons and objections, search across languages, and a Share button in the app. Old exams are named among the sources.
+- Phase 5, first part ([record](decisions/0023-the-hub.md)): the hub in `apps/hub`. Share a roadmap from its file after seeing what becomes public, versions with a note, take down, search, reading with maps, drawings and tests without an account, reports, rules, privacy, download and deletion of an account. English and French. Docker image, Compose file for Coolify, encrypted nightly backup and restore ([guide](guides/deploy-coolify.md)).
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
 
 ## Left in Phase 0
@@ -33,6 +35,15 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next
+
+The rest of Phase 5:
+
+- Signing in with Google and GitHub, and sending through Resend, were not tried with real accounts. The rest of these parts has tests.
+- The hub has no public address yet, so the Share button asks for one. A build can know it with `VITE_HUB_URL`.
+- Categories and filters, and roadmaps from the hub inside the app.
+- A real server: nothing was tried on Coolify, with real mail or with a real bucket yet.
+
+Then Phase 6, improving together: my own copy, suggest an improvement, accept or decline, helpers. Comparing and combining exist in `format`.
 
 The rest of Phase 3:
 

@@ -730,6 +730,29 @@ button.mr-go {
 .mr-outcomes li {
   margin-block-end: var(--mr-space-1);
 }
+.mr-tohub {
+  margin-block-start: var(--mr-space-2);
+}
+.mr-tohub form:not([hidden]) {
+  display: grid;
+  max-width: var(--mr-measure);
+  margin-block-start: var(--mr-space-3);
+  gap: var(--mr-space-2);
+  justify-items: start;
+}
+.mr-tohub p {
+  margin: 0;
+}
+.mr-tohub input {
+  width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding-inline: var(--mr-space-3);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: var(--mr-radius);
+  background: var(--mr-paper);
+  color: var(--mr-ink);
+}
 
 /* From the side on a wide screen, from below on a phone. */
 .mr-sheet {

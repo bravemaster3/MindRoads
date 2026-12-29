@@ -1,3 +1,4 @@
+import { projectOf } from "./project.ts";
 import { contentProblems, drawable } from "@mindroads/format";
 import type { PageFetcher } from "@mindroads/host";
 import { describe, expect, it } from "vitest";
@@ -169,6 +170,35 @@ const finish = async (from: Project, services: Services) => {
   throw new Error("the chain does not end");
 };
 const blocksOf = (p: Project) => Object.values(p.written)[0]!.step.blocks.map((b) => b.type);
+
+it("names the old exams that shaped it, also after it was opened again from a file", async () => {
+  const p = await finish(start(), model().services);
+  const exam = {
+    id: "01K0000000000000000000EXAM",
+    title: "Exam of 2024",
+    text: "1. Why?",
+    kind: "exam" as const,
+  };
+  const url = "https://www.example.edu/2024.pdf";
+  // One from the web, and one from the computer of the learner, whose name stays here.
+  const withExams = {
+    ...p,
+    materials: [
+      { ...exam, url },
+      { ...exam, id: "01K0000000000000000000F11E", file: "mine.pdf", title: "My own" },
+    ],
+  };
+  const content = (await contentOf(withExams, "test"))!;
+  expect(content.sources[exam.id]).toMatchObject({
+    url,
+    title: exam.title,
+    publisher: "example.edu",
+  });
+  expect(JSON.stringify(content)).not.toContain("My own");
+  expect(await contentProblems(content)).toEqual([]);
+  const again = (await contentOf(projectOf(content), "test"))!;
+  expect(again.sources[exam.id]?.url).toBe(url);
+});
 
 describe("improving", () => {
   const ready = async () => {

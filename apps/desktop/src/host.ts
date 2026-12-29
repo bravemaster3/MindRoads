@@ -1,6 +1,7 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   DocumentStore,
+  HubLink,
   JobClock,
   ModelLibrary,
   ModelProcess,
@@ -70,6 +71,10 @@ export const openLinksOutside = () => {
     e.preventDefault();
     void invoke("open_link", { url: link.href });
   });
+};
+
+export const hubLink: HubLink = {
+  send: (hub, file) => invoke("send_to_hub", file, { headers: { hub: new URL(hub).origin } }),
 };
 
 export const pageFetcher: PageFetcher = {
