@@ -1044,6 +1044,8 @@ test("a click on a word shows it in a language the learner knows", async ({ page
     expect(at, word).not.toBeNull();
     await page.mouse.click(at!.x, at!.y);
   };
+  // Reading all of them does not wait for the page, so the first one is awaited.
+  await expect(page.locator("article.mr-step .mr-prose p").first()).toHaveText(/\b[a-z]{7,}\b/);
   const words = await page.locator("article.mr-step .mr-prose p").allTextContents();
   // The stand-in for the model prepares the first five long words.
   const long = words.join(" ").match(/\b[a-z]{7,}\b/g)![0];
