@@ -40,6 +40,9 @@ const core = async (
   const answer = (schema: { properties: object }, asked: string): unknown => {
     const keys = Object.keys(schema.properties);
     if (keys.includes("results")) return solution;
+    if (keys.includes("meaning"))
+      return { expression: "x", word: "mot du modèle", meaning: "une petite explication" };
+    if (keys.includes("translation")) return { translation: "Une phrase entière." };
     if (keys.includes("terms")) {
       const lesson = asked.slice(asked.lastIndexOf("<lesson>") + 8);
       const found = [...new Set(lesson.match(/\b[a-z]{7,}\b/g))].slice(0, 5);
@@ -178,6 +181,30 @@ const core = async (
             url,
             contentType: "text/html",
             body: `<html><head><title>Sensorer och elektronik</title></head><body><main><h1>Kursplan</h1><p>${"Kursen behandlar sensorer och elektroniska komponenter. ".repeat(8)}</p><ul><li>analysera nät med Ohms och Kirchhoffs lagar,</li><li>förenkla nät med Thevenin,</li></ul></main></body></html>`,
+          };
+        if (url.includes("wiktionary.org"))
+          return {
+            url,
+            contentType: "application/json",
+            body: JSON.stringify({
+              query: {
+                pages: new URL(url).searchParams
+                  .get("titles")!
+                  .split("|")
+                  .map((title) => ({
+                    title,
+                    ...(title === "the"
+                      ? {
+                          revisions: [
+                            {
+                              slots: { main: { content: "* French: {{t+|fr|le}}, {{t+|fr|la}}" } },
+                            },
+                          ],
+                        }
+                      : { missing: true }),
+                  })),
+              },
+            }),
           };
         const text = "A divider lowers the voltage in proportion to its two resistors.";
         return url.includes("/w/api.php")
@@ -928,36 +955,147 @@ test("what the learner said about the lessons stands with the plan", async ({ pa
   await expect(page.getByText("use drawings of cats")).toBeVisible();
 });
 
-test("the terms of a lesson are shown in a language the learner knows", async ({ page }) => {
+test("a click on a word shows it in a language the learner knows", async ({ page }) => {
   const fake = await core(page);
   await page.goto("/?lang=en#/");
   await page.getByRole("link", { name: "Sensors and electronics" }).click();
-  fake.settings.hold = /^terms$/;
-  await page.getByLabel("Show terms also in").selectOption("fr");
-  await expect(page.getByText(/^In each lesson, the important terms/)).toBeVisible();
-  await check(page, "terms-map");
+  await page.getByLabel("Click a word to see it in").selectOption("fr");
+  await expect(page.getByText(/^Click a word in a lesson/)).toBeVisible();
+  await check(page, "click-map");
   await page.getByRole("link", { name: /^Start: / }).click();
-  await expect(page.getByText(/^Finding the words in French/)).toBeVisible();
-  const words = page.locator("article .mr-gloss");
-  await expect(words).toHaveCount(0);
-  fake.letGo();
-  await expect(words.first()).toHaveText(/^ \(mot [A-Z]+\)$/);
-  await expect(words.first().locator("bdi")).toHaveAttribute("lang", "fr");
-  await expect(page.getByText(/^The words in brackets come from/)).toBeVisible();
-  await check(page, "terms-lesson");
-  // Kept after the app was closed, and gone with one choice.
+  const box = page.getByRole("dialog");
+  /** Clicks the middle of the first place of a word in the lesson. */
+  const click = async (word: string) => {
+    const at = await page.evaluate((word) => {
+      for (const p of document.querySelectorAll("article.mr-step .mr-prose p")) {
+        const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const from = node.textContent!.search(new RegExp(`\\b${word}\\b`));
+          if (from < 0) continue;
+          p.scrollIntoView({ block: "center" });
+          const range = document.createRange();
+          range.setStart(node, from);
+          range.setEnd(node, from + word.length);
+          const r = range.getBoundingClientRect();
+          return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+        }
+      }
+      return null;
+    }, word);
+    expect(at, word).not.toBeNull();
+    await page.mouse.click(at!.x, at!.y);
+  };
+  const words = await page.locator("article.mr-step .mr-prose p").allTextContents();
+  // The stand-in for the model prepares the first five long words.
+  const long = words.join(" ").match(/\b[a-z]{7,}\b/g)![0];
+  await expect(async () => {
+    await click(long);
+    await expect(box.getByText(`mot ${long.toUpperCase()}`)).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await expect(box.getByText(/^Prepared for this lesson/)).toBeVisible();
+  await check(page, "click-prepared");
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  // A word that was not prepared comes from the dictionary, and the model can say more.
+  await click("the");
+  await expect(box.getByText("le; la")).toBeVisible();
+  await expect(box.getByRole("link", { name: "See the page there" })).toHaveAttribute(
+    "href",
+    "https://en.wiktionary.org/wiki/the",
+  );
+  await box.getByRole("button", { name: "Explain it in this sentence" }).click();
+  await expect(box.getByText("mot du modèle")).toBeVisible();
+  await expect(box.getByText("une petite explication")).toBeVisible();
+  // A selection is translated as a whole, as soon as the mouse lets go.
+  const drag = await page.evaluate(() => {
+    const p = document.querySelector("article.mr-step .mr-prose p")!;
+    p.scrollIntoView({ block: "center" });
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const all = [...range.getClientRects()];
+    const [a, b] = [all[0]!, all.at(-1)!];
+    return [a.left + 1, a.top + a.height / 2, b.right - 1, b.top + b.height / 2] as const;
+  });
+  await page.keyboard.press("Escape");
+  await page.mouse.move(drag[0], drag[1]);
+  await page.mouse.down();
+  await page.mouse.move(drag[2], drag[3], { steps: 5 });
+  await page.mouse.up();
+  await expect(box.getByText("Une phrase entière.")).toBeVisible();
+  await check(page, "click-sentence");
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await page.evaluate(() => getSelection()!.removeAllRanges());
+  // Written instead of clicked, unknown to the dictionaries, so the model is asked by itself.
+  await page.getByLabel("Or write a word").fill("zzyzx");
+  await page.getByRole("button", { name: "Look it up" }).click();
+  await expect(box.getByText("mot du modèle")).toBeVisible();
+  // The language is changed in the box, and stays after the app was closed.
+  await box.getByLabel("In", { exact: true }).selectOption("es");
   await page.reload();
-  await expect(words.first()).toBeVisible();
-  await page.getByRole("button", { name: "Start the test" }).click();
-  await expect(page.getByRole("heading", { name: /^Question 1/ })).toBeVisible();
-  await expect(words).toHaveCount(0);
-  await page
-    .getByRole("button", { name: /lesson/i })
-    .first()
-    .click();
-  await expect(words.first()).toBeVisible();
-  await page.getByLabel("Show terms also in").selectOption("");
-  await expect(words).toHaveCount(0);
+  await expect(page.getByLabel("Click a word to see it in")).toHaveValue("es");
+  await page.getByLabel("Click a word to see it in").selectOption("fr");
+  fake.settings.offline = true;
+  await click("the");
+  await expect(box.getByText("mot du modèle")).toBeVisible();
+  // Off is off, and a test never helps.
+  await page.getByLabel("Click a word to see it in").selectOption("");
+  await click("the");
+  await expect(box).toHaveCount(0);
+});
+
+test("on a phone a tap shows a word, and a selection waits for the button", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 360, height: 740 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const page = await context.newPage();
+  await core(page);
+  await page.goto("/?lang=en#/");
+  await page.getByRole("link", { name: "Sensors and electronics" }).tap();
+  await page.getByLabel("Click a word to see it in").selectOption("fr");
+  await page.getByRole("link", { name: /^Start: / }).tap();
+  const box = page.getByRole("dialog");
+  const text = page.locator("article.mr-step .mr-prose p").first();
+  await expect(text).toBeVisible();
+  // At the lower edge, where the sheet opens.
+  const at = await text.evaluate((p) => {
+    p.scrollIntoView({ block: "end" });
+    const range = document.createRange();
+    const node = document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode()!;
+    range.setStart(node, 0);
+    range.setEnd(node, 2);
+    const r = range.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.touchscreen.tap(at.x, at.y);
+  await expect(box).toBeVisible();
+  const sheet = (await box.boundingBox())!;
+  expect(Math.round(sheet.y + sheet.height)).toBe(740);
+  expect(Math.round(sheet.width)).toBe(360);
+  await expect(box.getByText("mot du modèle").or(box.getByRole("link"))).toBeVisible();
+  // The answer made the sheet higher, and the word is still above it.
+  await expect(async () => {
+    const line = await text.evaluate((p) => {
+      const range = document.createRange();
+      range.setStart(p, 0);
+      range.setEnd(document.createTreeWalker(p, NodeFilter.SHOW_TEXT).nextNode()!, 2);
+      return range.getBoundingClientRect().bottom;
+    });
+    expect(line).toBeLessThan((await box.boundingBox())!.y);
+  }).toPass({ timeout: 5000 });
+  if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/tap.png` });
+  await page.getByRole("button", { name: "Close" }).tap();
+  await expect(box).toHaveCount(0);
+  // The handles of a phone cannot be moved here, so the selection is made in the page.
+  await text.evaluate((p) => getSelection()!.selectAllChildren(p));
+  await expect(page.getByRole("button", { name: "Translate", exact: true })).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await page.getByRole("button", { name: "Translate", exact: true }).tap();
+  await expect(box.getByText("Une phrase entière.")).toBeVisible();
+  if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/phone.png` });
+  await context.close();
 });
 
 test("a long pasted request is still the request, and its link is read", async ({

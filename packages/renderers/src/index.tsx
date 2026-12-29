@@ -13,7 +13,8 @@ export * from "./transit-map.tsx";
 export * from "./skill-map.tsx";
 export * from "./step-view.tsx";
 export * from "./labels.ts";
-export { InlineText, RichText, type KnownWords } from "./inline.tsx";
+export * from "./pick.ts";
+export { InlineText, RichText } from "./inline.tsx";
 
 export interface VisualProps {
   visual: Visual;

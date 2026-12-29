@@ -6,3 +6,4 @@ export * from "./search.ts";
 export { askedToWait, patient } from "./patient.ts";
 export { citedIn, isTrusted } from "./cited.ts";
 export { polite } from "./manners.ts";
+export * from "./dictionary.ts";

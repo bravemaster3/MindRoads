@@ -2,7 +2,7 @@ import { Step } from "@mindroads/format";
 import { UnusableAnswerError } from "@mindroads/host";
 import { expect, it } from "vitest";
 import type { Services } from "./run.ts";
-import { findTerms, hasTerms, knownTerms, newTerms, type Terms } from "./terms.ts";
+import { explainWord, findTerms, hasTerms, knownTerms, newTerms, type Terms } from "./terms.ts";
 
 const id = (n: number) => `01JABCDEFGHJKMNPQRSTVWXY${String(n).padStart(2, "0")}`;
 const lesson = (body: string): Step =>
@@ -84,4 +84,52 @@ it("says so when the model did not manage, and knows a lesson that changed", asy
   expect(hasTerms(book, lesson("Något annat"))).toBe(false);
   expect(knownTerms(book, step.id)).toEqual([]);
   expect(knownTerms(book, id(7))).toEqual([["a", "b"]]);
+});
+
+it("explains one word in its sentence, with the words that belong to it", async () => {
+  const ask = (expression: string): Services => ({
+    fetcher: { fetchPage: () => Promise.reject(new Error("offline")) },
+    ask: () => Promise.resolve({ expression, word: "insuffisance", meaning: "le cœur fatigue" }),
+  });
+  const job = {
+    word: "hjärtsvikt",
+    sentence: "Akut hjärtsvikt kräver vård.",
+    from: "sv",
+    to: "fr",
+    about: "x",
+  };
+  expect((await explainWord(job, ask("Akut hjärtsvikt")))?.expression).toBe("Akut hjärtsvikt");
+  // Something that is not there, or that is another word, belongs to nothing.
+  expect((await explainWord(job, ask("njursvikt")))?.expression).toBe("hjärtsvikt");
+  expect((await explainWord(job, ask("kräver")))?.expression).toBe("hjärtsvikt");
+});
+
+it("translates a selected sentence, and asks again when it came back as it was", async () => {
+  const sentence = "Vid akut hjärtsvikt ger man syrgas.";
+  const answers = [sentence, "En cas d'insuffisance cardiaque aiguë, on donne de l'oxygène."];
+  const services: Services = {
+    fetcher: { fetchPage: () => Promise.reject(new Error("offline")) },
+    ask: () => Promise.resolve({ translation: answers.shift() }),
+  };
+  const job = { word: sentence, sentence, from: "sv", to: "fr", about: "x" };
+  expect(await explainWord(job, services)).toEqual({
+    expression: sentence,
+    word: "En cas d'insuffisance cardiaque aiguë, on donne de l'oxygène.",
+    meaning: "",
+  });
+  // A few words are translated too, and the model sees where they stand.
+  let seen = "";
+  const few = await explainWord(
+    { ...job, word: "ger man syrgas" },
+    {
+      ...services,
+      ask: ({ messages }) => {
+        seen = JSON.stringify(messages);
+        return Promise.resolve({ translation: "on donne de l'oxygène" });
+      },
+    },
+  );
+  expect(few?.word).toBe("on donne de l'oxygène");
+  expect(seen).toContain("Translate only the part");
+  expect(seen).toContain("Vid akut hjärtsvikt");
 });

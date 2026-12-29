@@ -6,20 +6,12 @@ import { Button, Notice } from "@mindroads/ui";
 import { useEffect, useId, useMemo } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
-import { codeOf, useAsides, useReading, useTerms } from "./asides.ts";
+import { codeOf, useAsides, useReading } from "./asides.ts";
 import { CODE_LANGUAGES, LANGUAGES, languageIn } from "./languages.ts";
-import {
-  findTermsAgain,
-  follow,
-  readIn,
-  resume,
-  showCodeIn,
-  showTermsIn,
-  translateAgain,
-  useMaker,
-} from "./maker.ts";
+import { follow, readIn, resume, showCodeIn, translateAgain, useMaker } from "./maker.ts";
 import { nameOf as nameOfModel, useModels } from "./models.ts";
 import { SeeQueue } from "./SeeQueue.tsx";
+import { ClickLanguage } from "./WordBox.tsx";
 
 /** Says what is on the screen, so that this is translated first, and the next lesson after it. */
 export const useFollow = (
@@ -35,82 +27,6 @@ export const useFollow = (
 };
 
 export const languageOf = (tag: string) => ({ lang: tag, dir: directionOf(tag) });
-
-/** The words that the learner knows from their studies, after the terms of each lesson. */
-const TermsIn = ({
-  roadmap,
-  own,
-  step,
-}: {
-  roadmap: Id;
-  own: string;
-  /** As it is read now. Null while it is translated, and nothing on the map. */
-  step: Step | null | undefined;
-}) => {
-  const { t, locale } = useT();
-  const { running, aside, problem } = useMaker();
-  const { from, to, made, ready } = useTerms(roadmap, own, step);
-  const id = useId();
-  const nameOf = languageIn(locale);
-  const languages = LANGUAGES.filter((l) => l !== new Intl.Locale(from).language).sort((a, b) =>
-    nameOf(a).localeCompare(nameOf(b), locale),
-  );
-  const language = to && nameOf(to);
-  const busy = running === roadmap && aside?.kind === "terms";
-  return (
-    <>
-      <div className="mr-reading-row">
-        <label htmlFor={id}>{t("terms.title")}</label>
-        <select
-          id={id}
-          value={to ?? ""}
-          onChange={(e) => void showTermsIn(roadmap, e.target.value || null)}
-        >
-          <option value="">{t("terms.none")}</option>
-          {languages.map((l) => (
-            <option key={l} value={l}>
-              {nameOf(l)}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div role="status">
-        {language && step === undefined && <p>{t("terms.later")}</p>}
-        {language && step && !ready && problem === null && (
-          <p>
-            {busy ? (
-              t("terms.working", { language })
-            ) : (
-              <>
-                {t("change.waits")} <SeeQueue />
-              </>
-            )}
-          </p>
-        )}
-        {language && step && ready && made && (
-          <p>
-            {made.failed ? (
-              <>
-                {t("terms.failed", { language })}{" "}
-                <button
-                  type="button"
-                  className="mr-link"
-                  onClick={() => void findTermsAgain(roadmap, from, step.id)}
-                >
-                  {t("make.again")}
-                </button>
-              </>
-            ) : made.terms.length === 0 ? (
-              t("terms.empty")
-            ) : (
-              t("terms.note", { model: nameOfModel(made.model) })
-            )}
-          </p>
-        )}
-      </div>
-    </>
-  );
-};
 
 /** Any roadmap in any language, on the map and in a lesson. The original is one press away. */
 export const ReadIn = ({
@@ -213,13 +129,7 @@ export const ReadIn = ({
           </button>
         </p>
       )}
-      {installed.length > 0 && (
-        <TermsIn
-          roadmap={roadmap}
-          own={original}
-          step={step && (language === null ? step : translated)}
-        />
-      )}
+      <ClickLanguage roadmap={roadmap} own={original} open={step !== undefined} />
       {problemHere && problem?.project === roadmap && (
         <Notice tone="error">
           <p>{t("make.problem", { reason: problem.reason })}</p>

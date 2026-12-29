@@ -12,8 +12,9 @@ import { ChooseHelp, RULES } from "./HelpStyle.tsx";
 import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useSnippets } from "./Reading.tsx";
-import { useReading, useTerms, useWords } from "./asides.ts";
+import { useClickIn, useReading, useWords } from "./asides.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
+import { WordBox } from "./WordBox.tsx";
 
 /** `?all` shows the lesson and the questions together, for the screen tests. */
 const everything = new URLSearchParams(location.search).has("all");
@@ -160,10 +161,10 @@ export const StepPage = ({
   );
   const spoken = (translated && read.language) || own;
   const snippet = useSnippets(id, `${original.roadmap.title}, ${step.title}`, spoken);
-  const terms = useTerms(id, own, read.language ? translated : step).words;
+  const click = useClickIn(id, own);
   const look = useMemo(
-    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken), words: terms }),
-    [dark, locale, t, onVisual, snippet, spoken, terms],
+    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken) }),
+    [dark, locale, t, onVisual, snippet, spoken],
   );
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {
@@ -293,6 +294,17 @@ export const StepPage = ({
               </StepView>
               {!draft && <Onward content={content} step={lesson} project={project} />}
             </Speaking>
+            {click.to && (
+              <WordBox
+                key={`${step.id} ${spoken}`}
+                roadmap={id}
+                step={step.id}
+                // Until the translation is there, the lesson stands in its own language.
+                from={translated || !read.language ? click.from : own}
+                to={click.to}
+                about={`${original.roadmap.title}, ${step.title}`}
+              />
+            )}
             {changeable && <StepTools project={changeable} step={step} />}
           </>
         )}

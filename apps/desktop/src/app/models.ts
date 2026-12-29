@@ -43,6 +43,8 @@ export const useModels = () =>
     () => state,
   );
 
+export const hasModel = () => state.installed.length > 0;
+
 export const LISTED: readonly ListedModel[] = list.models;
 export const nameOf = (file: string) =>
   LISTED.find((m) => m.file === file)?.name ?? file.replace(/\.gguf$/, "");

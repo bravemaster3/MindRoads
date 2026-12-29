@@ -25,7 +25,7 @@ import {
   minutesFor,
   pause,
   readIn,
-  showTermsIn,
+  leaveWord,
   resume,
   run,
   useMaker,
@@ -59,7 +59,7 @@ const useRows = () => {
     const names = new Map(projects.map((p) => [p.id, named(p)]));
     const stepTitle = (p: Project | undefined, id: Id | undefined) =>
       (p && plannedSteps(p).find((s) => s.id === id)?.title) ?? "";
-    const { wishes, texts, terms } = waitingPieces(asides, projects, contents);
+    const { wishes, asked, texts, terms } = waitingPieces(asides, projects, contents);
     const rows: Row[] = [];
     const taskRow = (group: Task[], current: boolean): Row => {
       const { roadmap, kind, auto } = group[0]!;
@@ -122,6 +122,16 @@ const useRows = () => {
     const tasks = upcoming(projects, { running, ahead, job });
     // What is made beside the lessons goes first, but not before what runs already.
     if (job && tasks[0]) rows.push(taskRow([tasks.shift()!], true));
+    for (const wish of asked)
+      rows.push({
+        key: `word ${wish.word} ${wish.sentence}`,
+        roadmap: wish.roadmap,
+        title: t("queue.word", { word: wish.word }),
+        steps: [],
+        lessons: 0,
+        act: { label: t("queue.leave"), run: () => void leaveWord(wish) },
+        movable: false,
+      });
     for (const wish of wishes)
       rows.push({
         key: `code ${wish.to} ${wish.snippet.source}`,
@@ -157,7 +167,6 @@ const useRows = () => {
         title: t("queue.terms", { language: languageIn(locale)(terms.language) }),
         steps: terms.parts.map((x) => x.title),
         lessons: 0,
-        act: { label: t("queue.leave"), run: () => void showTermsIn(terms.roadmap, null) },
         movable: false,
       });
     let group: Task[] = [];

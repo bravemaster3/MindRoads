@@ -1130,3 +1130,127 @@ button.mr-go {
   height: 100%;
   background: var(--mr-accent);
 }
+
+/* What a clicked word means, beside the word. */
+::highlight(mr-word) {
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+}
+.mr-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-lookup input {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--mr-space-3);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 10px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+}
+.mr-wordbox {
+  position: absolute;
+  top: var(--top);
+  left: var(--left);
+  z-index: 20;
+  display: grid;
+  gap: var(--mr-space-2);
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 24px));
+  max-height: 24rem;
+  padding: var(--mr-space-4);
+  overflow-y: auto;
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 14px;
+  background: var(--mr-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
+  color: var(--mr-ink);
+}
+.mr-wordbox[data-above] {
+  transform: translateY(-100%);
+}
+.mr-pickbar {
+  position: fixed;
+  z-index: 20;
+  inset-inline: 0;
+  bottom: calc(var(--mr-space-4) + env(safe-area-inset-bottom));
+  display: grid;
+  justify-content: center;
+  pointer-events: none;
+}
+.mr-pickbar button {
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
+  pointer-events: auto;
+}
+/* Within reach of a thumb, and always in the same place. The width stands in WordBox.tsx too. */
+@media (max-width: 600px) {
+  /* So that the last lines of a page can move up from under it. */
+  body:has(.mr-wordbox) {
+    padding-bottom: 55vh;
+  }
+  .mr-wordbox,
+  .mr-wordbox[data-above] {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 55vh;
+    padding-bottom: calc(var(--mr-space-4) + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
+    border-radius: 18px 18px 0 0;
+    transform: none;
+  }
+}
+.mr-wordbox :is(p, h2, ul) {
+  margin: 0;
+}
+.mr-wordbox header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: var(--mr-space-3);
+}
+.mr-wordbox h2 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.mr-wordbox [role="status"] {
+  display: grid;
+  gap: var(--mr-space-2);
+}
+.mr-wordbox ul {
+  padding-inline-start: var(--mr-space-4);
+}
+.mr-meaning {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.mr-wordbox small {
+  color: var(--mr-ink-soft);
+}
+.mr-wordbox footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-in {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-wordbox select {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: var(--mr-space-2);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 10px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+}
