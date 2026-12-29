@@ -28,14 +28,49 @@ type Box = Node<
   { label: string; open: boolean; far: boolean; panel: string; onChoose: () => void },
   "box"
 >;
-type Line = Edge<{ label: string; at: Point; points: Point[]; far: boolean }, "line">;
+type Line = Edge<{ label: string; at: Point; wide: number; points: Point[]; far: boolean }, "line">;
 const WIDTH = 144;
 const LINE = 19;
 /** Below this the words are too small. The map then becomes larger than its frame and can be moved. */
 const SMALLEST = 0.8;
 
-const heightOf = (text: string, width: number) =>
-  Math.ceil((text.length * 7.8) / (width - 20)) * LINE + 24;
+/** Room beside the words: the line around the box and its padding, twice. */
+const BESIDE = 24;
+/** A word longer than this is broken. The widest telephone picture still holds the box. */
+const WIDEST = 260;
+
+export type Measure = (text: string) => number;
+/** Measures as the browser will draw it. Before its fonts are there, a wide guess. */
+const measureIn = (font: string): Measure => {
+  const pen = document.createElement("canvas").getContext("2d");
+  if (!pen) return (text) => text.length * 8.6;
+  pen.font = font;
+  return (text) => pen.measureText(text).width;
+};
+/** As wide as its longest word needs, and as tall as its lines. */
+export const sizeOf = (
+  text: string,
+  measure: Measure,
+  { least = WIDTH, most = WIDEST, beside = BESIDE, line = LINE, above = 24 } = {},
+): { width: number; height: number } => {
+  const words = text.split(/\s+/).filter(Boolean);
+  const longest = Math.max(0, ...words.map(measure));
+  const width = Math.min(most, Math.max(least, Math.ceil(longest) + beside + 2));
+  const room = width - beside;
+  let lines = 1;
+  let used = 0;
+  for (const word of words) {
+    const own = measure(word);
+    const next = used === 0 ? own : used + measure(" ") + own;
+    if (next <= room) used = next;
+    else {
+      const rows = Math.ceil(own / room);
+      lines += rows - (used === 0 ? 1 : 0);
+      used = own - (rows - 1) * room;
+    }
+  }
+  return { width, height: lines * line + above };
+};
 
 /** A line through the points, with round corners. */
 export const roundedPath = (points: readonly Point[], radius = 10): string => {
@@ -91,6 +126,7 @@ const LineView = ({ data, markerEnd }: EdgeProps<Line>) =>
             style={{
               transform: `translate(${data.at.x}px, ${data.at.y}px)`,
               opacity: data.far ? 0.4 : 1,
+              width: data.wide,
             }}
           >
             {data.label}
@@ -104,13 +140,19 @@ const edgeTypes = { line: LineView };
 
 interface Placed {
   boxes: Map<string, { x: number; y: number; width: number; height: number }>;
-  lines: { at: Point; points: Point[] }[];
+  lines: { at: Point; wide: number; points: Point[] }[];
   width: number;
   height: number;
 }
 const place = async (spec: Spec, down: boolean): Promise<Placed> => {
   const { default: Elk } = await import("elkjs/lib/elk.bundled.js");
-  const labelWidth = (text: string) => Math.min(120, text.length * 7 + 8);
+  const family = getComputedStyle(document.body).fontFamily;
+  await document.fonts.load(`600 15px ${family}`).catch(() => undefined);
+  const [bold, plain] = [measureIn(`600 15px ${family}`), measureIn(`500 13px ${family}`)];
+  const labelSize = (text: string) => {
+    const least = Math.min(120, Math.ceil(plain(text)) + 10);
+    return sizeOf(text, plain, { least, most: 180, beside: 8, line: 17, above: 2 });
+  };
   const result: ElkNode = await new Elk().layout({
     id: "map",
     layoutOptions: {
@@ -124,16 +166,13 @@ const place = async (spec: Spec, down: boolean): Promise<Placed> => {
     },
     children: spec.nodes.map((n) => ({
       id: n.key,
-      width: WIDTH,
-      height: Math.max(44, heightOf(n.label, WIDTH)),
+      ...sizeOf(n.label, bold),
     })),
     edges: spec.edges.map((e, i) => ({
       id: `e${i}`,
       sources: [e.from],
       targets: [e.to],
-      labels: e.label
-        ? [{ text: e.label, width: labelWidth(e.label), height: heightOf(e.label, 128) - 18 }]
-        : [],
+      labels: e.label ? [{ text: e.label, ...labelSize(e.label) }] : [],
     })),
   });
   return {
@@ -149,6 +188,7 @@ const place = async (spec: Spec, down: boolean): Promise<Placed> => {
       const section = e.sections?.[0];
       return {
         at: { x: e.labels?.[0]?.x ?? 0, y: e.labels?.[0]?.y ?? 0 },
+        wide: e.labels?.[0]?.width ?? 0,
         points: section
           ? [section.startPoint, ...(section.bendPoints ?? []), section.endPoint]
           : [],

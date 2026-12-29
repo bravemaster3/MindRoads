@@ -6,6 +6,7 @@ import { useT } from "../i18n.tsx";
 import { Lab, isLabPage } from "../lab/Lab.tsx";
 import { useDark } from "../theme.ts";
 import "./app.css";
+import { ExamPage } from "./ExamPage.tsx";
 import { Home } from "./Home.tsx";
 import { useLibrary, type Entry } from "./library.ts";
 import { useMaker } from "./maker.ts";
@@ -27,6 +28,19 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   const [, aloneIn, stage] = /^#\/road\/(\w+)\/alone\/(\w+)$/.exec(hash) ?? [];
   const alone = entries.find((e) => e.content.roadmap.id === aloneIn)?.content;
   if (alone && stage) return <AlonePage key={stage} content={alone} stage={stage} dark={dark} />;
+  const [, examIn, sitting] = /^#\/road\/(\w+)\/exam(?:\/(\w+))?$/.exec(hash) ?? [];
+  const examined = examIn ? projects.find((p) => p.id === examIn) : undefined;
+  const examContent = entries.find((e) => e.content.roadmap.id === examIn)?.content;
+  if (inDesktopApp && examIn && (examined ?? examContent))
+    return (
+      <ExamPage
+        key={`${examIn} ${sitting ?? ""}`}
+        roadmap={examIn}
+        sitting={sitting}
+        project={examined}
+        content={examContent}
+      />
+    );
   if (hash === "#/review") return <ReviewPage entries={entries} dark={dark} />;
   const step = content && stepId ? content.steps[stepId] : undefined;
   if (content && step)

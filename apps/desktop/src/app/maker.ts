@@ -19,6 +19,7 @@ import { generateJson } from "@mindroads/providers";
 import { patient } from "@mindroads/retrieval";
 import { useMemo, useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
+import { removeExams } from "./exams.ts";
 import {
   chooseCode,
   askToCompare,
@@ -423,6 +424,7 @@ export const removeProject = async (id: Id) => {
   await saving;
   await documents.remove(KIND, id);
   await removeAsides(id).catch(() => undefined);
+  await removeExams(id).catch(() => undefined);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });
   void work();

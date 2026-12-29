@@ -1,5 +1,5 @@
 import { linksIn, type Request } from "@mindroads/engine";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT } from "../i18n.tsx";
 import { AskBox, useAsk } from "./Ask.tsx";
@@ -190,7 +190,9 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
             <a href="#/models">{t("new.models")}</a>
           </p>
         )}
-        <p className="mr-note">{t("new.privacy")}</p>
+        <p className="mr-note mr-headed">
+          {t("new.short")} <Info label={t("info.open")}>{t("new.privacy")}</Info>
+        </p>
         <Button
           type="submit"
           kind="primary"

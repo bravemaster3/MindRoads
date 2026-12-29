@@ -1,5 +1,6 @@
 import { HELP_STYLES, helpFor, type HelpStyle } from "@mindroads/learning";
 import type { HelpRule } from "@mindroads/renderers";
+import { Info } from "@mindroads/ui";
 import { useT } from "../i18n.tsx";
 import { setHabits, useProgress } from "./progress.ts";
 
@@ -17,7 +18,10 @@ export const ChooseHelp = () => {
   const { help } = useProgress().habits;
   return (
     <div className="mr-help">
-      <h3 id="help-style">{t("help.title")}</h3>
+      <div className="mr-headed">
+        <h3 id="help-style">{t("help.title")}</h3>
+        {help !== "show" && <Info label={t("info.open")}>{t(`help.${help}Note`)}</Info>}
+      </div>
       <div className="mr-switch" role="group" aria-labelledby="help-style">
         {HELP_STYLES.map((style) => (
           <button
@@ -30,7 +34,8 @@ export const ChooseHelp = () => {
           </button>
         ))}
       </div>
-      <p>{t(`help.${help}Note`)}</p>
+      {/* This one has a price, so it is said without asking. */}
+      {help === "show" && <p>{t("help.showNote")}</p>}
     </div>
   );
 };

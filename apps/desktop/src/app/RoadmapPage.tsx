@@ -1,10 +1,11 @@
 import type { Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Speaking, useT } from "../i18n.tsx";
 import { coverColour } from "./Cover.tsx";
+import { ExamCard } from "./ExamPage.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
 import { resume, useChangeable, useMaker } from "./maker.ts";
@@ -99,10 +100,13 @@ export const RoadmapPage = ({
         label={own("road.map")}
         onOpen={(step, topic) => setOpen({ step, topic })}
       />
+      <ExamCard roadmap={original.roadmap.id} project={project} />
       {checks.length > 0 && (
         <section className="mr-card-plain" {...spoken}>
-          <h2>{own("alone.title")}</h2>
-          <p>{own("alone.what")}</p>
+          <div className="mr-headed">
+            <h2>{own("alone.title")}</h2>
+            <Info label={own("info.open")}>{own("alone.what")}</Info>
+          </div>
           <ul className="mr-checks">
             {checks.map((c) => (
               <li key={c.id}>

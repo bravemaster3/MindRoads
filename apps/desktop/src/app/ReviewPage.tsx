@@ -1,7 +1,7 @@
 import type { Content } from "@mindroads/format";
 import { changed, confidenceOf, minutesOf, todayOf } from "@mindroads/learning";
 import { StepTest, type Question } from "@mindroads/renderers";
-import { Button } from "@mindroads/ui";
+import { Button, Info } from "@mindroads/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { useStepIn, useWords } from "./asides.ts";
@@ -142,9 +142,12 @@ export const ReviewPage = ({ entries, dark }: { entries: Entry[]; dark: boolean 
       <a className="mr-back" href="#/">
         {t("road.back")}
       </a>
-      <h1 ref={heading} tabIndex={-1} className="mr-display">
-        {t(finished ? "review.done" : "review.title")}
-      </h1>
+      <div className="mr-headed">
+        <h1 ref={heading} tabIndex={-1} className="mr-display">
+          {t(finished ? "review.done" : "review.title")}
+        </h1>
+        <Info label={t("info.open")}>{t("review.how")}</Info>
+      </div>
       {count > 0 ? (
         <>
           <p>{t("review.today", { count, minutes: minutesOf(count) })}</p>
@@ -171,7 +174,6 @@ export const ReviewPage = ({ entries, dark }: { entries: Entry[]; dark: boolean 
             : t("review.nothingYet")}
         </p>
       )}
-      <p className="mr-soft">{t("review.how")}</p>
       <Confidence />
       <Settings />
     </main>

@@ -55,7 +55,7 @@
   --mr-text-body: 1.0625rem;
   --mr-text-large: 1.275rem;
   --mr-text-title: 1.875rem;
-  --mr-text-display: clamp(2.25rem, 1.6rem + 2.9vw, 3.75rem);
+  --mr-text-display: clamp(1.75rem, 1.4rem + 1.6vw, 2.75rem);
   --mr-measure: 68ch;
 
   --mr-radius-large: 24px;
@@ -154,12 +154,60 @@ h3 {
   color: var(--mr-ink-soft);
 }
 
+.mr-info {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+}
+.mr-info > button {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--mr-ink-soft);
+  cursor: pointer;
+  place-items: center;
+}
+/* The finger gets more room than the eye sees. */
+.mr-info > button::after {
+  position: absolute;
+  content: "";
+  inset: -8px;
+}
+.mr-info > button:is(:hover, [aria-expanded="true"]) {
+  color: var(--mr-accent);
+}
+.mr-info > [role="tooltip"] {
+  position: fixed;
+  z-index: 60;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  /* A bridge for the mouse, so that a link in it can be reached. */
+  padding-block: 6px;
+}
+.mr-info > [role="tooltip"] > span {
+  display: block;
+  padding: var(--mr-space-3) var(--mr-space-4);
+  border: 1px solid var(--mr-rule);
+  border-radius: var(--mr-radius-small);
+  background: var(--mr-surface);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+  color: var(--mr-ink);
+  font: 450 0.95rem/1.45 var(--mr-font);
+  letter-spacing: 0;
+  text-align: start;
+  white-space: normal;
+}
+
 .mr-notice {
   display: flex;
   align-items: flex-start;
   gap: var(--mr-space-2);
   max-width: var(--mr-measure);
-  padding: var(--mr-space-3) var(--mr-space-4);
+  padding: var(--mr-space-2) var(--mr-space-3);
   border-inline-start: 4px solid var(--mr-tone);
   border-radius: var(--mr-radius-small);
   background: var(--mr-surface);

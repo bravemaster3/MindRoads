@@ -11,7 +11,7 @@
 }
 .mr-top {
   display: flex;
-  min-height: 72px;
+  min-height: 56px;
   align-items: center;
   /* French words are longer, and a telephone is narrow. */
   gap: clamp(8px, 3vw, var(--mr-space-4));
@@ -44,8 +44,8 @@
 }
 .mr-page {
   display: grid;
-  gap: var(--mr-space-8);
-  padding-block: var(--mr-space-6) 96px;
+  gap: var(--mr-space-4);
+  padding-block: var(--mr-space-2) 48px;
 }
 .mr-page > * {
   min-width: 0;
@@ -61,10 +61,10 @@
 }
 .mr-go {
   display: inline-flex;
-  min-height: 56px;
+  min-height: 48px;
   box-sizing: border-box;
   align-items: center;
-  padding: var(--mr-space-3) 28px;
+  padding: var(--mr-space-2) 24px;
   border-radius: 28px;
   background: var(--mr-sun);
   color: var(--mr-on-sun);
@@ -87,23 +87,23 @@
 .mr-hero,
 .mr-roadhead {
   overflow: hidden;
-  border-radius: 32px;
+  border-radius: 24px;
   background: var(--cover);
   color: var(--mr-on-cover);
 }
 .mr-hero {
   display: grid;
   align-items: center;
-  gap: var(--mr-space-6);
-  padding: clamp(24px, 5vw, 56px);
+  gap: var(--mr-space-4);
+  padding: clamp(18px, 3vw, 32px);
 }
 .mr-hero p {
   margin: 0;
   font-weight: 600;
 }
 .mr-hero h2 {
-  margin: var(--mr-space-2) 0 var(--mr-space-6);
-  font-size: clamp(1.75rem, 1.3rem + 2.4vw, 3rem);
+  margin: var(--mr-space-1) 0 var(--mr-space-4);
+  font-size: clamp(1.5rem, 1.2rem + 1.6vw, 2.25rem);
   font-weight: 750;
   line-height: 1.08;
   text-wrap: balance;
@@ -199,12 +199,11 @@
 }
 
 .mr-roadhead {
-  padding: clamp(24px, 5vw, 56px);
+  padding: clamp(16px, 2.6vw, 28px);
 }
 .mr-roadhead > p {
   max-width: 56ch;
-  margin-block: var(--mr-space-4) var(--mr-space-6);
-  font-size: var(--mr-text-large);
+  margin-block: var(--mr-space-2) var(--mr-space-3);
   line-height: 1.45;
 }
 .mr-roadhead > .mr-finished {
@@ -256,7 +255,7 @@ button.mr-go {
 .mr-form {
   display: grid;
   max-width: 760px;
-  gap: var(--mr-space-6);
+  gap: var(--mr-space-4);
 }
 .mr-form > .mr-wide {
   justify-self: start;
@@ -299,9 +298,9 @@ button.mr-go {
   display: flex;
   align-items: center;
   gap: var(--mr-space-3);
-  padding: var(--mr-space-4);
+  padding: var(--mr-space-2) var(--mr-space-3);
   border: 2px solid var(--mr-rule);
-  border-radius: var(--mr-radius-large);
+  border-radius: var(--mr-radius);
   background: var(--mr-surface);
   cursor: pointer;
 }
@@ -427,7 +426,7 @@ button.mr-go {
   min-height: 48px;
 }
 .mr-field textarea {
-  min-height: 96px;
+  min-height: 72px;
   max-height: 60vh;
   padding-block: var(--mr-space-3);
   field-sizing: content;
@@ -437,7 +436,7 @@ button.mr-go {
 .mr-askbox,
 .mr-askform {
   display: grid;
-  gap: var(--mr-space-3);
+  gap: var(--mr-space-2);
 }
 .mr-askbox p,
 .mr-given p {
@@ -540,8 +539,19 @@ button.mr-go {
 .mr-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mr-space-2);
-  margin-block-end: var(--mr-space-4);
+  gap: 6px;
+  margin-block-end: var(--mr-space-2);
+}
+.mr-chips .mr-button {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 18px;
+  font-size: 0.95rem;
+}
+@media (pointer: coarse) {
+  .mr-chips .mr-button {
+    min-height: 44px;
+  }
 }
 .mr-list {
   margin: 0;
@@ -553,25 +563,25 @@ button.mr-go {
 }
 .mr-tools {
   display: grid;
-  margin-block-start: 64px;
-  padding: clamp(20px, 4vw, 36px);
+  margin-block-start: var(--mr-space-6);
+  padding: clamp(12px, 2vw, 20px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
-  gap: var(--mr-space-8);
+  gap: var(--mr-space-4);
   scroll-margin-block-start: 80px;
 }
 .mr-tools h2 {
-  margin: 0 0 var(--mr-space-2);
-  font-size: 1.35rem;
+  margin: 0 0 var(--mr-space-1);
+  font-size: 1.15rem;
   font-weight: 750;
 }
 .mr-tools p {
-  margin-block: 0 var(--mr-space-3);
+  margin-block: 0 var(--mr-space-2);
 }
 .mr-choose {
   display: grid;
-  margin-block-end: var(--mr-space-8);
-  padding: var(--mr-space-6);
+  margin-block-end: var(--mr-space-4);
+  padding: var(--mr-space-4);
   border: 3px solid var(--mr-sun);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
@@ -610,7 +620,7 @@ button.mr-go {
   margin-block-start: 0;
 }
 .mr-all > .mr-sheet-actions {
-  margin-block-start: var(--mr-space-4);
+  margin-block-start: var(--mr-space-2);
 }
 .mr-all[hidden] {
   display: none;
@@ -650,7 +660,8 @@ button.mr-go {
   transform: translateY(25%) rotate(225deg);
 }
 .mr-toolrow ~ .mr-all {
-  margin-block-start: var(--mr-space-3);
+  margin-block-start: var(--mr-space-2);
+  gap: var(--mr-space-2);
 }
 .mr-waits {
   width: 10px;
@@ -663,7 +674,7 @@ button.mr-go {
 }
 .mr-tools h3 {
   font-weight: 700;
-  margin-block: var(--mr-space-6) var(--mr-space-2);
+  margin-block: var(--mr-space-3) var(--mr-space-1);
   font-size: 1rem;
 }
 .mr-allstate {
@@ -702,22 +713,22 @@ button.mr-go {
   margin: 0;
 }
 .mr-outcomes {
-  padding: clamp(24px, 4vw, 40px);
+  padding: clamp(14px, 2.2vw, 22px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
 }
 .mr-outcomes h2 {
   margin: 0;
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   font-weight: 750;
 }
 .mr-outcomes ul {
-  margin-block: var(--mr-space-3) var(--mr-space-6);
+  margin-block: var(--mr-space-2) var(--mr-space-3);
   padding-inline-start: 20px;
   list-style: disc;
 }
 .mr-outcomes li {
-  margin-block-end: var(--mr-space-2);
+  margin-block-end: var(--mr-space-1);
 }
 
 /* From the side on a wide screen, from below on a phone. */
@@ -810,7 +821,7 @@ button.mr-go {
 }
 .mr-reader {
   max-width: 1080px;
-  padding-block: var(--mr-space-8) 96px;
+  padding-block: var(--mr-space-3) 48px;
 }
 .mr-reader .mr-step {
   max-width: none;
@@ -829,21 +840,21 @@ button.mr-go {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mr-space-3) var(--mr-space-6);
-  margin-block-start: var(--mr-space-6);
+  gap: var(--mr-space-2) var(--mr-space-6);
+  margin-block-start: var(--mr-space-3);
 }
 .mr-onward > :last-child:not(:first-child) {
   margin-inline-start: auto;
 }
 .mr-totest {
-  padding: clamp(20px, 4vw, 36px);
+  padding: clamp(14px, 2.4vw, 22px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-cover-1);
   color: var(--mr-on-cover);
 }
 .mr-totest p {
   max-width: 56ch;
-  margin-block-end: var(--mr-space-6);
+  margin-block-end: var(--mr-space-3);
 }
 .mr-totest .mr-button {
   border-color: var(--mr-on-cover);
@@ -858,22 +869,22 @@ button.mr-go {
   outline-color: var(--mr-sun);
 }
 .mr-button.mr-wide {
-  min-height: 56px;
+  min-height: 48px;
   align-self: start;
-  padding-inline: 36px;
+  padding-inline: 28px;
   border-radius: 28px;
   font-size: 1.1rem;
 }
 
 .mr-done {
   display: flex;
-  min-height: calc(100dvh - 72px);
+  min-height: calc(100dvh - 56px);
   box-sizing: border-box;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--mr-space-6);
-  padding: var(--mr-space-8) var(--mr-space-4);
+  gap: var(--mr-space-4);
+  padding: var(--mr-space-6) var(--mr-space-4);
   background: var(--cover);
   color: var(--mr-on-cover);
   text-align: center;
@@ -902,7 +913,7 @@ button.mr-go {
 .mr-suggest,
 .mr-getting {
   display: grid;
-  padding: clamp(20px, 4vw, 36px);
+  padding: clamp(14px, 2.4vw, 22px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
   gap: var(--mr-space-3);
@@ -917,7 +928,7 @@ button.mr-go {
   margin: 0;
 }
 .mr-suggest h2 {
-  font-size: 1.8rem;
+  font-size: 1.4rem;
   font-weight: 750;
 }
 .mr-facts {
@@ -947,9 +958,9 @@ button.mr-go {
 }
 .mr-models li {
   display: grid;
-  padding-block: var(--mr-space-4);
+  padding-block: var(--mr-space-3);
   border-block-start: 1px solid var(--mr-rule);
-  gap: var(--mr-space-2);
+  gap: var(--mr-space-1);
   justify-items: start;
 }
 .mr-models :is(h3, p) {
@@ -970,9 +981,17 @@ button.mr-go {
 }
 
 .mr-reading {
-  display: grid;
-  gap: var(--mr-space-2);
-  margin-block-end: var(--mr-space-6);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2) var(--mr-space-6);
+  margin-block-end: var(--mr-space-3);
+}
+.mr-reading > :is(p, details, [role="status"]:not(:empty), .mr-notice) {
+  flex: 1 0 100%;
+}
+.mr-reading > [role="status"]:empty {
+  display: none;
 }
 .mr-reading p {
   margin: 0;
@@ -1092,10 +1111,10 @@ button.mr-go {
 
 .mr-card-plain {
   display: grid;
-  padding: clamp(20px, 4vw, 36px);
+  padding: clamp(14px, 2.2vw, 22px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
-  gap: var(--mr-space-3);
+  gap: var(--mr-space-2);
   justify-items: start;
 }
 .mr-card-plain :is(h2, h3, p) {
@@ -1103,7 +1122,7 @@ button.mr-go {
   margin: 0;
 }
 .mr-card-plain h2 {
-  font-size: 1.6rem;
+  font-size: 1.25rem;
   font-weight: 750;
 }
 .mr-card-plain h3,
@@ -1292,4 +1311,306 @@ button.mr-go {
   background: var(--mr-surface);
   color: var(--mr-ink);
   font: inherit;
+}
+
+/* A heading or a label with its "i" behind it. */
+.mr-headed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--mr-space-2);
+}
+.mr-headed > :is(h1, h2, h3, p) {
+  margin: 0 !important;
+}
+.mr-boxed {
+  position: relative;
+  display: grid;
+}
+.mr-boxed textarea {
+  padding-inline-end: 56px;
+}
+.mr-clip {
+  position: absolute;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--mr-ink-soft);
+  cursor: pointer;
+  inset-block-start: 6px;
+  inset-inline-end: 6px;
+  place-items: center;
+}
+.mr-clip:hover {
+  background: var(--mr-sunken);
+  color: var(--mr-accent);
+}
+
+.mr-examrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--mr-space-2) var(--mr-space-3);
+}
+.mr-examrow .mr-field {
+  min-width: 150px;
+}
+.mr-examrow select + .mr-button,
+.mr-examrow .mr-button {
+  min-height: 48px;
+}
+.mr-exams {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mr-exams li {
+  display: grid;
+  align-items: center;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--mr-sunken);
+  gap: 0 var(--mr-space-3);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.mr-exams li > :is(strong, a),
+.mr-exams small {
+  grid-column: 1;
+  overflow-wrap: anywhere;
+}
+.mr-exams li > a {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  color: var(--mr-accent);
+  font-weight: 650;
+}
+.mr-exams small {
+  color: var(--mr-ink-soft);
+}
+.mr-exams li > :is(strong, a) {
+  grid-row: 1;
+}
+.mr-exams li > .mr-button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+.mr-exams li > .mr-link {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+.mr-exams .mr-link {
+  min-height: 44px;
+}
+a.mr-button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.mr-sit {
+  display: grid;
+  max-width: 760px;
+  gap: var(--mr-space-3);
+}
+.mr-sitbar {
+  position: sticky;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--mr-space-2);
+  background: var(--mr-paper);
+  gap: var(--mr-space-1) var(--mr-space-4);
+  inset-block-start: 0;
+}
+.mr-sitbar h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 750;
+}
+.mr-sitbar h1:focus {
+  outline: none;
+}
+.mr-sitbar [role="timer"] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.mr-sitbar [data-late] {
+  color: var(--mr-error);
+}
+.mr-sit fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 0;
+  border-radius: var(--mr-radius-large);
+  background: var(--mr-surface);
+}
+.mr-sit legend {
+  /* So that it stands inside the card. */
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+  margin-block-end: var(--mr-space-3);
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.mr-sit legend ~ * {
+  clear: both;
+}
+.mr-examoptions {
+  display: grid;
+  gap: 6px;
+}
+.mr-examoptions label {
+  display: flex;
+  min-height: 44px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 6px var(--mr-space-3);
+  border: 2px solid var(--mr-rule);
+  border-radius: var(--mr-radius);
+  cursor: pointer;
+  gap: var(--mr-space-3);
+}
+.mr-examoptions label:hover {
+  background: var(--mr-sunken);
+}
+.mr-examoptions label:has(:checked) {
+  border-color: var(--mr-accent);
+}
+.mr-examoptions label:has(:focus-visible) {
+  outline: 3px solid var(--mr-accent);
+  outline-offset: 2px;
+}
+:is(.mr-examoptions, .mr-examcheck) input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--mr-accent);
+}
+.mr-examcheck {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  cursor: pointer;
+  gap: var(--mr-space-2);
+}
+.mr-examall summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+  font-weight: 650;
+}
+.mr-examall ol {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  list-style: none;
+}
+.mr-examall button {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--mr-rule);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mr-ink);
+  cursor: pointer;
+  font: inherit;
+}
+.mr-examall [data-done] {
+  border-color: var(--mr-accent);
+  background: var(--mr-accent);
+  color: var(--mr-on-accent);
+}
+.mr-examall [data-mark]::after {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--mr-on-sun);
+  border-radius: 50%;
+  background: var(--mr-sun);
+  content: "";
+  inset-block-start: 3px;
+  inset-inline-end: 3px;
+}
+.mr-examall [aria-current] {
+  outline: 3px solid var(--mr-ink);
+  outline-offset: 1px;
+}
+.mr-examareas {
+  width: 100%;
+}
+.mr-examwrong {
+  display: grid;
+  margin: 0;
+  padding-inline-start: 2.2em;
+  list-style: decimal;
+  gap: var(--mr-space-3);
+}
+.mr-examwrong p {
+  max-width: 70ch;
+  white-space: pre-line;
+}
+.mr-examwrong li > p + p {
+  margin-block-start: var(--mr-space-1);
+}
+.mr-examwrong a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  color: var(--mr-accent);
+}
+
+/* The "i" stays beside the last word, also when the words need two lines. */
+.mr-headed {
+  flex-wrap: nowrap;
+}
+.mr-headed:has(> .mr-switch) {
+  flex-wrap: wrap;
+}
+.mr-headed > .mr-info {
+  flex: none;
+}
+.mr-all .mr-headed {
+  margin-block-start: var(--mr-space-3);
+}
+.mr-totest .mr-info > button,
+.mr-totest .mr-info > button:is(:hover, [aria-expanded="true"]) {
+  color: inherit;
+}
+.mr-totest .mr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: var(--mr-space-3);
+}
+.mr-totest .mr-button[data-kind="secondary"] {
+  border-color: var(--mr-on-cover);
+  background: transparent;
+  color: var(--mr-on-cover);
+}
+.mr-card-plain > .mr-askform {
+  width: 100%;
+}
+/* A list or a card in the tools begins a little below what stands above it. */
+.mr-tools .mr-headed,
+.mr-all .mr-headed {
+  margin-block-start: var(--mr-space-3);
+}
+.mr-tools .mr-headed:has(> .mr-switch) {
+  margin-block: 0 var(--mr-space-2);
+}
+.mr-headed > .mr-switch {
+  margin: 0;
 }

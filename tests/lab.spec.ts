@@ -30,6 +30,23 @@ for (const theme of ["light", "dark"] as const)
               expect(
                 page.locator('[data-visual="concept_map"] .react-flow__node:visible'),
               ).toHaveCount(3),
+            )
+            .then(async () =>
+              // Every word stays inside its box, however long it is.
+              expect(
+                await page.locator(".mr-concept:visible").evaluateAll((boxes) =>
+                  boxes
+                    .filter((box) => {
+                      const words = document.createRange();
+                      words.selectNodeContents(box);
+                      const [a, b] = [words.getBoundingClientRect(), box.getBoundingClientRect()];
+                      return (
+                        a.left < b.left || a.right > b.right || a.top < b.top || a.bottom > b.bottom
+                      );
+                    })
+                    .map((box) => box.textContent),
+                ),
+              ).toEqual([]),
             );
         const overflow = await page.evaluate(
           () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

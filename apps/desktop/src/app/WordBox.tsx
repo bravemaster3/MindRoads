@@ -2,7 +2,7 @@ import { isPassage, MOST_PICKED, type Id } from "@mindroads/format";
 import { directionOf } from "@mindroads/i18n";
 import { mark, picked, placeFor, pointed, type Spot } from "@mindroads/renderers";
 import type { DictionaryAnswer, DictionaryWord } from "@mindroads/retrieval";
-import { Button } from "@mindroads/ui";
+import { Button, Info } from "@mindroads/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n.tsx";
@@ -70,8 +70,8 @@ export const ClickLanguage = ({
       <div className="mr-reading-row">
         <label htmlFor={id}>{t("click.title")}</label>
         <Languages id={id} from={from} value={to} off />
+        <Info label={t("info.open")}>{t("click.note")}</Info>
       </div>
-      {to && <p>{t("click.note")}</p>}
       {to && open && (
         // For whoever does not use a mouse, and for words that stand somewhere else.
         <form

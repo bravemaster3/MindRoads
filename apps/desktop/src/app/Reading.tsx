@@ -2,7 +2,7 @@ import { lessonText, type Project } from "@mindroads/engine";
 import type { Content, Id, Step } from "@mindroads/format";
 import { directionOf } from "@mindroads/i18n";
 import type { StepLook } from "@mindroads/renderers";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import { useEffect, useId, useMemo } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
@@ -94,6 +94,17 @@ export const ReadIn = ({
             </Button>
           )
         )}
+        {language !== null && whole && !busy && (
+          <>
+            <small>{t("lang.short")}</small>
+            <Info label={t("info.open")}>
+              {t("lang.note", {
+                from: nameOf(own),
+                model: layer?.model ? nameOfModel(layer.model) : t("lang.aModel"),
+              })}
+            </Info>
+          </>
+        )}
       </div>
       {installed.length === 0 && (
         <p>
@@ -110,14 +121,6 @@ export const ReadIn = ({
                 })
               : t("change.waits")}{" "}
             {waits && t(step ? "lang.meanwhile" : "lang.meanwhileMap")} {!busy && <SeeQueue />}
-          </p>
-        )}
-        {language !== null && whole && !busy && (
-          <p>
-            {t("lang.note", {
-              from: nameOf(own),
-              model: layer?.model ? nameOfModel(layer.model) : t("lang.aModel"),
-            })}
           </p>
         )}
       </div>

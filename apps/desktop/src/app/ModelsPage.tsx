@@ -1,5 +1,5 @@
 import { suggest, type Fit } from "@mindroads/providers";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import { useEffect, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { tryModel, useMaker } from "./maker.ts";
@@ -192,8 +192,12 @@ export const ModelsPage = () => {
       <a className="mr-back" href="#/">
         {t("road.back")}
       </a>
-      <h1 className="mr-display">{t("models.title")}</h1>
-      <p className="mr-note">{t("models.intro")}</p>
+      <div className="mr-headed">
+        <h1 className="mr-display">{t("models.title")}</h1>
+        <Info label={t("info.open")}>
+          {t("models.intro")} {t("models.private")}
+        </Info>
+      </div>
       <Suggestion />
       {fits.some((f) => f.place) && (
         <section className="mr-guide">
@@ -235,7 +239,6 @@ export const ModelsPage = () => {
               </div>
             )}
           </dl>
-          <p className="mr-note">{t("models.private")}</p>
         </section>
       )}
       {fits.length > 0 && (

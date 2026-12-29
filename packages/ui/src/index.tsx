@@ -1,4 +1,13 @@
-import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 
 export const LINE_COUNT = 6;
 export const lineColour = (stage: number) => `var(--mr-line-${(stage % LINE_COUNT) + 1})`;
@@ -9,6 +18,82 @@ export const Button = ({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: "primary" | "secondary" | "quiet" }) => (
   <button type="button" className="mr-button" data-kind={kind} {...rest} />
 );
+
+/**
+ * Help that takes no room: a small "i". It opens with the mouse over it, with the keyboard, or with
+ * a tap, because a phone has nothing to hover with.
+ */
+export const Info = ({ label, children }: { label: string; children: ReactNode }) => {
+  const id = useId();
+  const box = useRef<HTMLSpanElement>(null);
+  const [over, setOver] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const [place, setPlace] = useState<CSSProperties>({});
+  const open = over || pinned;
+  useLayoutEffect(() => {
+    const words = box.current?.querySelector<HTMLElement>("[role=tooltip]");
+    if (!open || !box.current || !words) return;
+    const from = box.current.getBoundingClientRect();
+    const { offsetWidth: width, offsetHeight: height } = words;
+    const { clientWidth, clientHeight } = document.documentElement;
+    const below = from.bottom + height < clientHeight;
+    setPlace({
+      insetBlockStart: below ? from.bottom : Math.max(0, from.top - height),
+      left: Math.max(8, Math.min(from.left - 16, clientWidth - width - 8)),
+    });
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => {
+      setOver(false);
+      setPinned(false);
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    const away = (e: Event) => {
+      if (!(e.target instanceof Node && box.current?.contains(e.target))) close();
+    };
+    document.addEventListener("keydown", key);
+    document.addEventListener("pointerdown", away);
+    // It would stay behind while the page moves.
+    document.addEventListener("scroll", away, true);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("scroll", away, true);
+    };
+  }, [open]);
+  return (
+    <span
+      ref={box}
+      className="mr-info"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setOver(true)}
+      onPointerLeave={() => setOver(false)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPinned(false)}
+    >
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setOver(true)}
+        onBlur={() => setOver(false)}
+        onClick={() => setPinned(!pinned)}
+      >
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+          <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <circle cx="10" cy="10" r="8.5" />
+            <path d="M10 9v5M10 6v.5" />
+          </g>
+        </svg>
+      </button>
+      {open && (
+        <span role="tooltip" id={id} style={place}>
+          <span>{children}</span>
+        </span>
+      )}
+    </span>
+  );
+};
 
 const TONES = {
   info: "M10 9v5M10 6v.5",

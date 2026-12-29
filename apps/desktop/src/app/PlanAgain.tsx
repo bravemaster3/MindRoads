@@ -41,11 +41,11 @@ export const PlanAgain = ({ project, onDone }: { project: Project; onDone: () =>
         <>
           <NeedsModel />
           {revision?.failed && <Notice tone="warning">{t("replan.failed")}</Notice>}
-          <p>{t("replan.intro")}</p>
           <AskForm
             ask={ask}
             keeps
             label={t("replan.what")}
+            about={t("replan.intro")}
             placeholder={t("replan.example")}
             submit={t("replan.go")}
             onSend={(words, given) =>

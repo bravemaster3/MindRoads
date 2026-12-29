@@ -14,7 +14,7 @@ import {
   wishForAll,
   type Project,
 } from "@mindroads/engine";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { useT } from "../i18n.tsx";
 import { AskForm, GivenList, useAsk } from "./Ask.tsx";
@@ -45,7 +45,10 @@ const CheckExamples = ({ project }: { project: Project }) => {
   if (unchecked.length + done === 0) return null;
   return (
     <section>
-      <h3>{t("example.title")}</h3>
+      <div className="mr-headed">
+        <h3>{t("example.title")}</h3>
+        <Info label={t("info.open")}>{t("example.intro")}</Info>
+      </div>
       <div role="status">
         {done > 0 && <p>{t("example.done", { right, mended, removed })}</p>}
         {waiting.length > 0 && (
@@ -57,7 +60,6 @@ const CheckExamples = ({ project }: { project: Project }) => {
       </div>
       {waiting.length === 0 && unchecked.length > 0 && installed.length > 0 && (
         <>
-          <p>{t("example.intro")}</p>
           <Button onClick={() => void edit(id, checkExamples).then(() => run(id))}>
             {t("example.go", { count: unchecked.length })}
           </Button>
@@ -130,8 +132,10 @@ export const Rules = ({ project }: { project: Project }) => {
   const title = `rules-${project.id}`;
   return (
     <section className="mr-rules" aria-labelledby={title}>
-      <h3 id={title}>{t(approved ? "all.rules" : "all.rulesPlan")}</h3>
-      {!approved && <p className="mr-note">{t("all.rulesHow")}</p>}
+      <div className="mr-headed">
+        <h3 id={title}>{t(approved ? "all.rules" : "all.rulesPlan")}</h3>
+        {!approved && <Info label={t("info.open")}>{t("all.rulesHow")}</Info>}
+      </div>
       <ul className="mr-list">
         {rules.map((rule) => (
           <Rule key={rule} project={project} rule={rule} />
@@ -159,12 +163,6 @@ export const ChangeAll = ({ project }: { project: Project }) => {
   return (
     <>
       <NeedsModel />
-      <p>
-        {t(written === 0 ? "all.introPlan" : open ? "all.introSome" : "all.intro", {
-          count: written,
-        })}{" "}
-        {written > 0 && minutes !== null && t("all.time", { minutes })}
-      </p>
       <div className="mr-chips">
         {IDEAS.map((idea) => (
           // Only fills the line: this is too much work to begin with one press.
@@ -176,6 +174,19 @@ export const ChangeAll = ({ project }: { project: Project }) => {
       <AskForm
         ask={ask}
         label={t("all.own")}
+        about={
+          <>
+            {t(written === 0 ? "all.introPlan" : open ? "all.introSome" : "all.intro", {
+              count: written,
+            })}
+            {project.approved && (
+              <>
+                {" "}
+                {t("all.sameSteps")} <a href={`#/road/${id}`}>{t("all.toMap")}</a>
+              </>
+            )}
+          </>
+        }
         placeholder={t("all.ownExample")}
         submit={written === 0 ? t("all.goPlan") : t("all.go", { count: written })}
         onSend={(words, given) =>
@@ -184,12 +195,9 @@ export const ChangeAll = ({ project }: { project: Project }) => {
             written > 0 ? run(id) : undefined,
           )
         }
-      />
-      {project.approved && (
-        <p className="mr-note">
-          {t("all.sameSteps")} <a href={`#/road/${id}`}>{t("all.toMap")}</a>
-        </p>
-      )}
+      >
+        {written > 0 && minutes !== null && <small>{t("all.time", { minutes })}</small>}
+      </AskForm>
       <div role="status">
         {waiting.length > 0 && (
           <div className="mr-allstate">

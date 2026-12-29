@@ -115,7 +115,6 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
     <>
       <NeedsModel />
       {wish?.failed && <Notice tone="warning">{t("change.failed")}</Notice>}
-      <p>{t("change.intro")}</p>
       <div className="mr-chips">
         {IDEAS.map((idea) => (
           <Button key={idea} onClick={() => ask(t(`change.${idea}`))}>
@@ -126,6 +125,7 @@ const Change = ({ project, step }: { project: Project; step: Step }) => {
       <AskForm
         ask={asking}
         label={t("change.own")}
+        about={t("change.intro")}
         placeholder={t("change.ownExample")}
         submit={t("change.go")}
         onSend={ask}
@@ -237,14 +237,16 @@ export const StepTools = ({ project, step }: { project: Project; step: Step }) =
   return (
     <aside id="change" className="mr-tools" tabIndex={-1} aria-label={t("change.title")}>
       <section>
-        <h2>{t(all ? "all.title" : "change.title")}</h2>
-        <div className="mr-switch" role="group" aria-label={t("all.which")}>
-          <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
-            {t("all.one")}
-          </button>
-          <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
-            {t("all.every")}
-          </button>
+        <div className="mr-headed">
+          <h2>{t(all ? "all.title" : "change.title")}</h2>
+          <div className="mr-switch" role="group" aria-label={t("all.which")}>
+            <button type="button" aria-pressed={!all} onClick={() => setAll(false)}>
+              {t("all.one")}
+            </button>
+            <button type="button" aria-pressed={all} onClick={() => setAll(true)}>
+              {t("all.every")}
+            </button>
+          </div>
         </div>
         {all ? <ChangeAll project={project} /> : <Change project={project} step={step} />}
       </section>

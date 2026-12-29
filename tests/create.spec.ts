@@ -746,7 +746,10 @@ test("a lesson is read in Swedish, and the original is one press away", async ({
   await check(page, "read-working");
   fake.letGo();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/ på$/);
-  await expect(page.getByText(/^Translated from English by alpha, an AI model/)).toBeVisible();
+  await expect(page.getByText("Translated by an AI model")).toBeVisible();
+  await page.locator(".mr-reading").getByRole("button", { name: "Explain this" }).first().hover();
+  await expect(page.getByRole("tooltip")).toContainText("Translated from English by alpha");
+  await page.keyboard.press("Escape");
   await check(page, "read-map");
 
   // The words around the lessons are in Swedish too, and not in the language of the app.
@@ -973,7 +976,9 @@ test("a click on a word shows it in a language the learner knows", async ({ page
   await page.goto("/?lang=en#/");
   await page.getByRole("link", { name: "Sensors and electronics" }).click();
   await page.getByLabel("Click a word to see it in").selectOption("fr");
-  await expect(page.getByText(/^Click a word in a lesson/)).toBeVisible();
+  await page.locator(".mr-reading").getByRole("button", { name: "Explain this" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("Click a word in a lesson");
+  await page.keyboard.press("Escape");
   await check(page, "click-map");
   await page.getByRole("link", { name: /^Start: / }).click();
   const box = page.getByRole("dialog");
@@ -1181,4 +1186,66 @@ test("a long pasted request is still the request, and its link is read", async (
   const saved = [...fake.store].find(([key]) => key.startsWith("project "))![1];
   const made = JSON.parse(saved) as { materials: { url?: string }[] };
   expect(made.materials.filter((m) => m.url?.endsWith(".pdf")).length).toBeGreaterThan(2);
+});
+
+test("old exams are added to a roadmap, sat with a clock, and marked with the official answers", async ({
+  page,
+}) => {
+  await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await page.locator(".mr-examcard a").click();
+
+  // Help stays behind its button until somebody asks for it.
+  const help = page.getByRole("button", { name: "Explain this" }).first();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await help.hover();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await help.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await page.mouse.click(2, 400);
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+
+  const paper = [1, 2, 3, 4]
+    .map(
+      (n) =>
+        `${n} The divider number ${n} is loaded by a second resistor.\nWhat happens to the voltage?\nIt rises\n✔ It drops\nIt stays the same`,
+    )
+    .join("\n");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Spring exam.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(paper),
+  });
+  await expect(page.getByText("Spring exam.txt")).toBeVisible();
+  await page.getByRole("button", { name: "Add these" }).click();
+  await expect(page.locator(".mr-exams").getByText(/4 questions/)).toBeVisible();
+  await check(page, "exam-choose");
+  await page.reload();
+
+  await page.getByRole("button", { name: "Start Spring exam" }).click();
+  await expect(page.getByRole("heading", { name: "Question 1 of 4" })).toBeVisible();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("radio", { name: "It drops" }).check();
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("radio", { name: "It rises" }).check();
+  await page.locator(".mr-examall summary").click();
+  await check(page, "exam-sit");
+
+  // It goes on where it was, also after the app was closed.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Question 2 of 4" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "It rises" })).toBeChecked();
+  await page.getByRole("button", { name: "Hand in", exact: true }).click();
+  await page.locator(".mr-sure button").first().click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("1 of 4");
+  await expect(page.locator(".mr-examwrong > li")).toHaveCount(3);
+  await expect(page.locator(".mr-examwrong")).toContainText("It drops");
+  await check(page, "exam-result");
 });

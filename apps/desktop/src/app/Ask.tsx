@@ -12,9 +12,9 @@ import {
 } from "@mindroads/engine";
 import { newId, type Id } from "@mindroads/format";
 import { patient, pdfWorker, READABLE_FILES } from "@mindroads/retrieval";
-import { Button, Notice } from "@mindroads/ui";
+import { Button, Info, Notice } from "@mindroads/ui";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { edit } from "./maker.ts";
@@ -254,44 +254,72 @@ export const AskBox = ({
   ask,
   label,
   placeholder,
+  about,
 }: {
   ask: Asking;
   label: string;
   placeholder?: string;
+  /** What this box is for, behind the "i". */
+  about?: ReactNode;
 }) => {
   const { t } = useT();
+  const id = useId();
   const { text, pasted, files, links, pages, chosen } = ask;
   const picker = useRef<HTMLInputElement>(null);
   const good = links.flatMap((url) => (isMaterial(pages[url]) ? [pages[url]] : []));
   return (
     <div className="mr-askbox">
-      <label className="mr-field">
-        {label}
-        <textarea
-          rows={3}
-          maxLength={LONGEST_WISH}
-          value={text}
-          placeholder={placeholder}
-          onChange={(e) => {
-            ask.setText(e.target.value);
-            // An address that is still being typed has nothing behind it.
-            const { data } = e.nativeEvent as InputEvent;
-            if (!data || /\s/.test(data)) ask.look(e.target.value);
-          }}
-          onBlur={() => ask.look(text)}
-          onPaste={(e) => {
-            const words = e.clipboardData.getData("text/plain");
-            const { selectionStart, selectionEnd } = e.currentTarget;
-            const room = LONGEST_WISH - text.length + (selectionEnd - selectionStart);
-            // What fits is part of the request. Only what does not is a text to work from.
-            if (words.length <= room) return;
-            e.preventDefault();
-            ask.paste(words);
-          }}
-        />
-      </label>
-      <p className="mr-note">{t("give.how")}</p>
-      <div>
+      <div className="mr-field">
+        <span className="mr-headed">
+          <label htmlFor={id}>{label}</label>
+          <Info label={t("info.open")}>
+            {about && <>{about} </>}
+            {t("give.how")}
+          </Info>
+        </span>
+        <span className="mr-boxed">
+          <textarea
+            id={id}
+            rows={2}
+            maxLength={LONGEST_WISH}
+            value={text}
+            placeholder={placeholder}
+            onChange={(e) => {
+              ask.setText(e.target.value);
+              // An address that is still being typed has nothing behind it.
+              const { data } = e.nativeEvent as InputEvent;
+              if (!data || /\s/.test(data)) ask.look(e.target.value);
+            }}
+            onBlur={() => ask.look(text)}
+            onPaste={(e) => {
+              const words = e.clipboardData.getData("text/plain");
+              const { selectionStart, selectionEnd } = e.currentTarget;
+              const room = LONGEST_WISH - text.length + (selectionEnd - selectionStart);
+              // What fits is part of the request. Only what does not is a text to work from.
+              if (words.length <= room) return;
+              e.preventDefault();
+              ask.paste(words);
+            }}
+          />
+          <button
+            type="button"
+            className="mr-clip"
+            aria-label={t("give.upload")}
+            title={t("give.upload")}
+            onClick={() => picker.current?.click()}
+          >
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </span>
         <input
           ref={picker}
           type="file"
@@ -304,7 +332,6 @@ export const AskBox = ({
             e.target.value = "";
           }}
         />
-        <Button onClick={() => picker.current?.click()}>{t("give.upload")}</Button>
       </div>
       <div role="status">
         {(links.some((url) => pages[url] === "busy") || files.some((f) => f.read === "busy")) && (
@@ -384,6 +411,7 @@ export const AskForm = ({
   ask: Asking;
   label: string;
   placeholder?: string;
+  about?: ReactNode;
   submit: string;
   /** The words stay in the box until the learner is done with what comes of them. */
   keeps?: boolean;

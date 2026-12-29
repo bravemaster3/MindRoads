@@ -25,6 +25,8 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - Click or tap a word in a lesson and a box shows it in a language the learner knows: from words that the model prepared for the lesson, from Wiktionary and Wikipedia, or from the model for that sentence. Select an expression or whole sentences, and those are translated. On a phone the box is a sheet at the bottom. One language for all roadmaps ([record](decisions/0018-click-a-word.md)). It replaced the terms in brackets. Not tried on a real phone. With Gemma 4 12B, sentences took 1 to 3 seconds and were right in the 6 that were tried.
 - Explaining an idea in own words, in any language: the model says which points are there, which are missing and what is wrong, with the words of the learner as proof ([record](decisions/0019-explaining-back.md)).
 - What can be done with a whole roadmap (change all steps, add steps, plan it again) stands in one row, and one opens below it at a time.
+- Mock exams: old exams with their official answers can be sat in the app, whole or as a mix, with a clock. The result names the weakest subjects and the lesson for each missed question. The learner can add papers to any roadmap ([record](decisions/0021-mock-exams.md)).
+- Help texts stand behind an "i" that opens on hover, tap or keyboard. Files are added with the paperclip in the text box. Pages and lessons take less room.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next
@@ -77,6 +79,7 @@ The rest of Phase 2:
 - Pages that need a login and scans without text cannot be read. Of a link that page is read and the files that it links to, not the other pages of the site ([record](decisions/0017-files-and-old-exams.md)).
 - In some exams the numbers of the questions are not in the text of the file (one of the 18 newest from Umeå). Such an exam is read in pieces of equal length, which can cut a question in two.
 - A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
+- Mock exams need options and a marked answer in the text of the paper. Pictures are not kept, and nothing explains why an answer is right. The page can be opened when the roadmap is written, not before.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
 - When a written roadmap is planned again, wishes about the lessons in that request only shape the plan. For the lessons there is "Change all steps".
 - A link in a wish that was made before links could be read is still only an address. It has to be given again.

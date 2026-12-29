@@ -32,11 +32,11 @@ export const AddSteps = ({ project, onDone }: { project: Project; onDone: () => 
       {(!addition || addition.failed) && (
         <>
           <NeedsModel />
-          <p>{t("add.intro")}</p>
           <AskForm
             ask={ask}
             keeps
             label={t("add.what")}
+            about={t("add.intro")}
             placeholder={t("add.example")}
             submit={t("add.go")}
             onSend={(words, given) =>

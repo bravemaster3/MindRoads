@@ -18,7 +18,7 @@
 .mr-step {
   display: flex;
   flex-direction: column;
-  gap: var(--mr-space-8);
+  gap: var(--mr-space-4);
   max-width: var(--mr-measure);
   overflow-wrap: break-word;
 }
@@ -30,24 +30,23 @@
 }
 .mr-step h1 {
   margin: 0;
-  font-size: clamp(1.875rem, 1.5rem + 1.8vw, 2.75rem);
+  font-size: clamp(1.5rem, 1.3rem + 1vw, 2.1rem);
   font-weight: 750;
   line-height: 1.1;
 }
 .mr-step header p {
-  margin-block-start: var(--mr-space-3);
+  margin-block-start: var(--mr-space-1);
   color: var(--mr-ink-soft);
-  font-size: var(--mr-text-large);
   line-height: 1.4;
 }
 .mr-step h2 {
-  margin: 0 0 var(--mr-space-3);
-  font-size: var(--mr-text-large);
+  margin: 0 0 var(--mr-space-2);
+  font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.25;
 }
 .mr-step :is(ul, ol) {
-  margin-block: var(--mr-space-2);
+  margin-block: var(--mr-space-1);
   padding-inline-start: var(--mr-space-6);
 }
 .mr-step ul {
@@ -68,16 +67,16 @@
   font-size: var(--mr-text-small);
 }
 .mr-step figcaption {
-  margin-block-start: var(--mr-space-3);
+  margin-block-start: var(--mr-space-2);
 }
 .mr-kind + .mr-prose {
   margin-block-start: var(--mr-space-2);
 }
 .mr-prose {
-  line-height: 1.65;
+  line-height: 1.5;
 }
 .mr-prose > * + * {
-  margin-block-start: var(--mr-space-3) !important;
+  margin-block-start: var(--mr-space-2) !important;
 }
 .mr-copy {
   margin-top: 8px;
@@ -104,7 +103,7 @@
   [data-block="resource"],
   [data-block="visual"]
 ) {
-  padding: clamp(16px, 4vw, 28px);
+  padding: clamp(12px, 2vw, 18px) clamp(14px, 2.4vw, 22px);
   border-radius: var(--mr-radius-large);
   background: var(--mr-surface);
 }
@@ -113,8 +112,8 @@
   color: var(--mr-on-cover);
 }
 .mr-block[data-block="predict"] .mr-prose {
-  font-size: 1.2rem;
-  line-height: 1.5;
+  font-size: 1.1rem;
+  line-height: 1.45;
 }
 .mr-block[data-block="predict"] summary {
   display: inline-flex;
@@ -153,7 +152,7 @@
   }
   .mr-lesson[data-shows] .mr-block[data-block="visual"] {
     grid-column: 2;
-    padding-block-start: clamp(16px, 4vw, 28px);
+    padding-block-start: clamp(12px, 2vw, 18px);
   }
 }
 .mr-lesson:has([data-summary]) {
@@ -165,7 +164,6 @@
   background: transparent;
 }
 .mr-block[data-summary] .mr-prose {
-  font-size: var(--mr-text-large);
   font-weight: 600;
   line-height: 1.45;
 }
@@ -286,12 +284,12 @@
 
 .mr-options {
   display: grid;
-  gap: var(--mr-space-2);
-  margin-block: var(--mr-space-4);
+  gap: 6px;
+  margin-block: var(--mr-space-3);
 }
 .mr-options :is(label, button) {
   display: flex;
-  min-height: 52px;
+  min-height: 44px;
   box-sizing: border-box;
   align-items: center;
   gap: var(--mr-space-3);
@@ -533,6 +531,7 @@
   align-items: center;
   justify-content: center;
   padding: 6px 8px;
+  overflow-wrap: anywhere;
   border: 2px solid var(--mr-line-1);
   border-radius: var(--mr-radius);
   background: var(--mr-surface);
@@ -615,8 +614,9 @@
 }
 .mr-concept-label {
   position: absolute;
-  max-width: 124px;
+  box-sizing: border-box;
   padding: 0 4px;
+  overflow-wrap: anywhere;
   background: var(--mr-surface);
   color: var(--mr-ink);
   font-size: 13px;

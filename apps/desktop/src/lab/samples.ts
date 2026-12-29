@@ -19,13 +19,13 @@ export const samples: { altText: string; visual: Visual }[] = [
     },
   },
   {
-    altText: "Mix, rise, shape, bake. If the dough has not doubled, it rises longer.",
+    altText: "Three steps in a row. The second has one long word, which has to fit in its box.",
     visual: {
       type: "flow",
       direction: "down",
       nodes: [
         { key: "mix", label: "Mix flour & water" },
-        { key: "rise", label: "Let it rise" },
+        { key: "rise", label: "Arbetsterapeutbedömning" },
         { key: "end", label: 'Doubled? "Yes" -> bake' },
       ],
       edges: [
