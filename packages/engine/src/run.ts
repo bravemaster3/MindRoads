@@ -12,6 +12,7 @@ import {
   type Id,
   type Step,
 } from "@mindroads/format";
+import { against, mendPlan, type Doubt } from "./correct.ts";
 import { UnusableAnswerError, type PageFetcher } from "@mindroads/host";
 import {
   extractPage,
@@ -1043,8 +1044,25 @@ const settleName = async (p: Project, s: Services): Promise<Project> => {
   }
 };
 
+/** The mistakes that are known are mended in the plan first, or each new version begins with them. */
+const settlePlan = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const known = p.corrections?.[id] ?? [];
+  const plan = plannedSteps(p).find((x) => x.id === id);
+  if (!plan || known.every((x) => x.planned)) return p;
+  const texts = known.map((x) => x.text);
+  const mended = await mendPlan(p, plan, texts, s);
+  return {
+    ...p,
+    corrections: { ...p.corrections, [id]: known.map((x) => ({ ...x, planned: true as const })) },
+    stages: p.stages!.map((stage) => ({
+      ...stage,
+      steps: stage.steps?.map((x) => (x.id === id ? mended : x)) ?? null,
+    })),
+  };
+};
+
 const write = async (before: Project, id: Id, s: Services): Promise<Project> => {
-  const p = await settleName(await settleSubject(before, s), s);
+  const p = await settlePlan(await settleName(await settleSubject(before, s), s), id, s);
   const steps = plannedSteps(p);
   const at = steps.findIndex((x) => x.id === id);
   const plan = steps[at]!;
@@ -1057,43 +1075,66 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
   const coding = p.scope!.subject === "programming";
   const old = p.written[id]?.step;
   const wish = p.wishes[id]?.text;
+  const known = (p.corrections?.[id] ?? []).map((x) => x.text);
   let first = true;
-  const built = await insist(
-    s,
-    stepWriterMessages({
-      title: plan.title,
-      goal: plan.goal,
-      topics: plan.topics,
-      ...(steps[at - 1] ? { previousGoal: steps[at - 1]!.goal } : {}),
-      ...(steps[at + 1] ? { nextGoal: steps[at + 1]!.goal } : {}),
-      level: p.request.level,
-      subject: p.scope!.subject,
-      about: aboutOf(p),
-      care: p.scope!.care,
-      language: p.request.language,
-      passages,
-      rules: p.rules,
-      ...givenForStep(project, plan),
-      ...(coding ? { languages: codeLanguages(p, id) } : {}),
-      ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
-    }),
-    stepDraftJsonSchema(p.scope!.subject, aboutOf(p)),
-    coding ? 9000 : 7000,
-    (answer) => {
-      const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
-        // Asked once. A model that still finds nothing must not cost the learner the lesson.
-        strict: first,
-        id,
+  const compose = (missed: readonly string[] = []) =>
+    insist(
+      s,
+      stepWriterMessages({
         title: plan.title,
+        goal: plan.goal,
         topics: plan.topics,
-        noNumbers: p.scope!.subject === "language",
-        // A lesson that teaches English is full of it, whatever language explains it.
-        ...(p.scope!.subject === "language" ? {} : { language: p.request.language }),
+        ...(steps[at - 1] ? { previousGoal: steps[at - 1]!.goal } : {}),
+        ...(steps[at + 1] ? { nextGoal: steps[at + 1]!.goal } : {}),
+        level: p.request.level,
+        subject: p.scope!.subject,
+        about: aboutOf(p),
+        care: p.scope!.care,
+        language: p.request.language,
+        passages,
+        rules: p.rules,
+        ...givenForStep(project, plan),
+        ...(coding ? { languages: codeLanguages(p, id) } : {}),
+        ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
+        ...(known.length ? { corrections: known, missed } : {}),
+      }),
+      stepDraftJsonSchema(p.scope!.subject, aboutOf(p)),
+      coding ? 9000 : 7000,
+      (answer) => {
+        const result: BuildResult = buildStep(answer, plan.goal, plan.minutes, passages, {
+          // Asked once. A model that still finds nothing must not cost the learner the lesson.
+          strict: first,
+          id,
+          title: plan.title,
+          topics: plan.topics,
+          noNumbers: p.scope!.subject === "language",
+          // A lesson that teaches English is full of it, whatever language explains it.
+          ...(p.scope!.subject === "language" ? {} : { language: p.request.language }),
+        });
+        first = false;
+        return result.ok ? { ok: true, value: result } : result;
+      },
+    );
+  let built = await compose();
+  let doubts: Doubt[] = [];
+  if (known.length) {
+    // A second reading, and one more try. What is still wrong then is said to the learner.
+    const read = (step: Step) =>
+      against(step, known, s).catch((error: unknown) => {
+        if (error instanceof GaveUp) return [];
+        throw error;
       });
-      first = false;
-      return result.ok ? { ok: true, value: result } : result;
-    },
-  );
+    const missed = await read(built.step);
+    doubts = missed;
+    if (missed.length) {
+      const again = await compose(missed.map((x) => x.why)).catch((error: unknown) => {
+        if (error instanceof GaveUp) return null;
+        throw error;
+      });
+      const still = again ? await read(again.step) : missed;
+      if (again && still.length <= missed.length) [built, doubts] = [again, still];
+    }
+  }
   // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
   const snippets = built.step.blocks.some((b) => b.type === "visual");
   const noCode = snippets || (!coding && !textOf(built.step).includes("`"));
@@ -1113,6 +1154,17 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
     later,
     judged: false,
   };
+  if (known.length)
+    project = {
+      ...project,
+      corrections: {
+        ...project.corrections,
+        [id]: p.corrections![id]!.map(({ doubt: _, ...x }) => {
+          const doubt = doubts.find((y) => y.text === x.text)?.why;
+          return doubt ? { ...x, doubt } : x;
+        }),
+      },
+    };
   return used(
     old
       ? { ...project, drafts: { ...project.drafts, [id]: written } }

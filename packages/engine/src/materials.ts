@@ -72,10 +72,37 @@ export const linksIn = (text: string): string[] => {
   return [...new Set(clean)].filter((x) => URL.canParse(x));
 };
 
-const cutTo = (text: string) => ({
-  text: text.slice(0, LONGEST_MATERIAL),
-  ...(text.length > LONGEST_MATERIAL ? { cut: true } : {}),
-});
+/** Only its links are of use, so a text with more words than this between them is something to read. */
+const WORDS_FOR_LINK = 12;
+/**
+ * A list of links, one in each line, with what stands before a link as its name. Empty for any
+ * other text, such as a page that was copied with its links.
+ */
+export const listedLinks = (text: string): Offer[] => {
+  const links = linksIn(text);
+  const words = text.replace(/\bhttps?:\/\/\S+/gi, " ").match(/[\p{L}\p{N}]+/gu) ?? [];
+  if (links.length < 4 || words.length > links.length * WORDS_FOR_LINK) return [];
+  const lines = text.split("\n");
+  return links.map((url) => {
+    const line = lines.find((x) => x.includes(url)) ?? "";
+    const name = line
+      .slice(0, line.indexOf(url))
+      .replace(/https?:\/\/\S+/gi, "")
+      .replace(/^\s*(?:[-*•]|\d{1,3}[.)])\s+/, "")
+      .replace(/[\s:|(<[-]+$/, "")
+      .trim();
+    return { url, title: name.slice(0, 120) };
+  });
+};
+
+const cutTo = (raw: string) => {
+  // What comes from a file on Windows ends its lines in another way.
+  const text = raw.replace(/\r\n?/g, "\n");
+  return {
+    text: text.slice(0, LONGEST_MATERIAL),
+    ...(text.length > LONGEST_MATERIAL ? { cut: true } : {}),
+  };
+};
 export const textMaterial = (text: string): Material => ({
   id: newId(),
   title: text.trim().split("\n")[0]!.trim().slice(0, 80),

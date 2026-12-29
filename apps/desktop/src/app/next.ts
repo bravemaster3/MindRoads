@@ -1,4 +1,18 @@
-import type { Id } from "@mindroads/format";
+import type { Content, Id } from "@mindroads/format";
+
+/**
+ * The number of each step. It follows the plan, also while only some of its lessons are written, so
+ * that lesson 18 stays lesson 18.
+ */
+export const numbersOf = (
+  content: Pick<Content, "roadmap">,
+  plan: readonly { id: Id }[] | undefined,
+): ReadonlyMap<Id, number> =>
+  new Map(
+    (plan?.length ? plan.map((s) => s.id) : content.roadmap.stages.flatMap((s) => s.stepIds)).map(
+      (id, i) => [id, i + 1],
+    ),
+  );
 
 export interface Stop {
   id: Id;

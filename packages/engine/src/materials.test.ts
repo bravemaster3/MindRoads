@@ -18,6 +18,7 @@ import {
   givenForStep,
   wordsInText,
   linksIn,
+  listedLinks,
   partsOf,
   pointsOf,
   readLink,
@@ -146,6 +147,15 @@ describe("links", () => {
       ),
     ).toEqual(["https://www.umu.se/kurs/5el267/", "http://a.org/b_(c)"]);
     expect(linksIn("https:// nothing here")).toEqual([]);
+  });
+  it("are read as a list only when hardly anything else is there", () => {
+    const list = [1, 2, 3, 4].map((n) => `- 2025-05-2${n} Part ${n}: https://a.org/${n}.pdf`);
+    expect(listedLinks(`The papers\n${list.join("\n")}`)[1]).toEqual({
+      url: "https://a.org/2.pdf",
+      title: "2025-05-22 Part 2",
+    });
+    expect(listedLinks(list.slice(2).join("\n"))).toEqual([]);
+    expect(listedLinks(`${"A page about many things. ".repeat(20)}${list.join("\n")}`)).toEqual([]);
   });
   it("give the text of their page, or say why not", async () => {
     const html = `<html><head><title>Kursplan</title></head><body><main>${COURSE.split("\n")

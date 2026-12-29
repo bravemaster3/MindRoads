@@ -1,5 +1,5 @@
 import type { Id } from "@mindroads/format";
-import { RIGHT } from "@mindroads/retrieval";
+import { OPTION, RIGHT } from "@mindroads/retrieval";
 import { questionsIn } from "./exam.ts";
 import type { Material } from "./materials.ts";
 import { plannedSteps, type Project } from "./project.ts";
@@ -75,6 +75,18 @@ const labelled = (lines: readonly string[], fromKey: number | undefined): Parts 
   const marked = starts.flatMap((from, i) => (lines[from]!.startsWith(RIGHT) ? [i] : []));
   const right = marked.length ? marked : answer !== undefined ? [answer] : [];
   return { stem: lines.slice(0, starts[0]), options, right };
+};
+
+/** The page itself showed which lines are options. */
+const shown = (lines: readonly string[]): Parts | null => {
+  const from = lines.findIndex((x) => x.startsWith(OPTION) || x.startsWith(RIGHT));
+  if (from < 0 || !lines.some((x) => x.startsWith(OPTION))) return null;
+  const rows = lines.slice(from);
+  return {
+    stem: lines.slice(0, from),
+    options: rows.map((x) => withoutMark(x).replace(OPTION, "").trim()),
+    right: rows.flatMap((x, i) => (x.startsWith(RIGHT) ? [i] : [])),
+  };
 };
 
 /** Where the options begin when nothing but the end of the question says so. */
@@ -157,7 +169,9 @@ export const paperQuestions = (text: string): PaperQuestion[] => {
   let before = "";
   return all.flatMap((lines, at): PaperQuestion[] => {
     const parts =
-      labelled(lines, isKey ? keys.get(at + 1) : undefined) ?? unlabelled(lines, usual, width);
+      shown(lines) ??
+      labelled(lines, isKey ? keys.get(at + 1) : undefined) ??
+      unlabelled(lines, usual, width);
     const stem = (parts?.stem ?? lines).filter((x) => !STRAY.test(x));
     const words = flowing(stem).replace(NUMBER, "").trim();
     const beginning = plain(words).slice(0, SAME_BEGINNING);
@@ -179,6 +193,37 @@ export const paperQuestions = (text: string): PaperQuestion[] => {
   });
 };
 
+/**
+ * Which question each picture belongs to, by the lines that stand around it in the paper. The
+ * places are those of all questions. Null when the lines say nothing.
+ */
+export const homesOf = (
+  text: string,
+  pictures: readonly { before: readonly string[]; after: readonly string[] }[],
+): (number | null)[] => {
+  const signs = new RegExp(`[${RIGHT}${OPTION}]`, "g");
+  const all = questionsIn(text).map((q) => plain(q.replace(signs, " ")));
+  return pictures.map(({ before, after }) => {
+    // Some papers show their pictures again behind the last question.
+    if (/^(attached|bilaga|appendix)$/i.test(before[0] ?? "")) return null;
+    const scores = all.map((q) => {
+      const said = (lines: readonly string[]) =>
+        lines.reduce((sum, line, i) => {
+          const words = plain(line);
+          // "Choose one" stands in every question, and a long line in one.
+          return words.length > 3 && q.includes(words)
+            ? sum + Math.min(words.length, 60) / 60 / (1 + i * 0.3)
+            : sum;
+        }, 0);
+      return said(before) + said(after);
+    });
+    const best = Math.max(0, ...scores);
+    return best > 0.1 && scores.indexOf(best) === scores.lastIndexOf(best)
+      ? scores.indexOf(best)
+      : null;
+  });
+};
+
 export interface Paper {
   id: Id;
   title: string;
@@ -197,6 +242,24 @@ export const paperOf = (m: Material): Paper => ({
   total: questionsIn(m.text).length,
   areas: Object.fromEntries((m.asked ?? []).map((x) => [x.at, x.area])),
 });
+/**
+ * Some papers have their answers in a file of their own. When exactly one paper of those that were
+ * added together has no answers, the list goes to its end, where a paper would have it.
+ */
+export const withKeys = (given: readonly Material[]): Material[] => {
+  const keysIn = (m: Material) => {
+    const lines = m.text.split("\n").filter((x) => x.trim() && !KEY_TITLE.test(x.trim()));
+    const keys = lines.filter((x) => KEY.test(x.trim()));
+    return keys.length >= 3 && keys.length >= lines.length * 0.7 ? keys : null;
+  };
+  const lists = given.filter((m) => keysIn(m));
+  const open = given.filter((m) => !lists.includes(m) && paperQuestions(m.text).length === 0);
+  const [list, paper] = [lists[0], open[0]];
+  if (!list || !paper || lists.length > 1 || open.length > 1) return [...given];
+  const text = `${paper.text}\n${keysIn(list)!.join("\n")}`;
+  if (paperQuestions(text).length === 0) return [...given];
+  return given.flatMap((m) => (m === list ? [] : m === paper ? [{ ...m, text }] : [m]));
+};
 /** The old exams that the learner gave when the roadmap was made. */
 export const papersIn = (p: Pick<Project, "materials">): Paper[] =>
   p.materials.filter((m) => m.kind === "exam").map(paperOf);

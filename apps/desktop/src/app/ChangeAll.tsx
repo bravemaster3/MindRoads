@@ -1,9 +1,13 @@
 import {
   changeRule,
   checkExamples,
+  correct,
+  correctionsIn,
+  dropCorrection,
   LONGEST_WISH,
   dropRule,
   examplesOf,
+  isFollowed,
   giveMaterials,
   isReady,
   plannedSteps,
@@ -17,7 +21,7 @@ import {
 import { Button, Info, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { useT } from "../i18n.tsx";
-import { AskForm, GivenList, useAsk } from "./Ask.tsx";
+import { AskForm, GivenList, textOf, useAsk } from "./Ask.tsx";
 import { edit, editNow, minutesFor, run, useMaker } from "./maker.ts";
 import { useModels } from "./models.ts";
 
@@ -145,6 +149,56 @@ export const Rules = ({ project }: { project: Project }) => {
   );
 };
 
+/** What somebody who knows the subject corrected. It counts for every later version too. */
+const Corrected = ({ project }: { project: Project }) => {
+  const { t } = useT();
+  const all = plannedSteps(project).flatMap((s, i) => {
+    const known = project.corrections?.[s.id];
+    return known?.length ? [{ ...s, number: i + 1, known }] : [];
+  });
+  if (all.length === 0) return null;
+  const doubts = all.filter((x) => !project.wishes[x.id] && x.known.some((k) => k.doubt)).length;
+  return (
+    <section>
+      <div className="mr-headed">
+        <h3>{t("correct.title")}</h3>
+        <Info label={t("info.open")}>{t("correct.keeps")}</Info>
+      </div>
+      {doubts > 0 && <Notice tone="warning">{t("correct.doubts", { count: doubts })}</Notice>}
+      <details>
+        <summary>{t("correct.count", { count: all.length })}</summary>
+        <ul className="mr-list">
+          {all.map((x) => (
+            <li key={x.id}>
+              <span>
+                <strong>
+                  {x.number}. {x.title}
+                </strong>
+                {x.known.map((k) => (
+                  <span key={k.text} className="mr-correction">
+                    {k.text}
+                    {k.doubt && !project.wishes[x.id] && (
+                      <small>{t("correct.doubt", { why: k.doubt })}</small>
+                    )}
+                  </span>
+                ))}
+              </span>
+              <button
+                type="button"
+                className="mr-link"
+                aria-label={t("links.removeOne", { title: x.title })}
+                onClick={() => void edit(project.id, (p) => dropCorrection(p, x.id))}
+              >
+                {t("links.remove")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+};
+
 /** One wish for every step, whether it is written already or not. */
 export const ChangeAll = ({ project }: { project: Project }) => {
   const { t } = useT();
@@ -155,6 +209,14 @@ export const ChangeAll = ({ project }: { project: Project }) => {
   const open = plannedSteps(project).some((s) => !isReady(project, s.id));
   const minutes = minutesFor(maker, written);
   const { waiting, failed } = rewritesOf(project);
+  const given = [
+    ask.text,
+    ...ask.pasted.map((m) => m.text),
+    ...ask.files.flatMap((f) => textOf(f)),
+  ];
+  const list = correctionsIn(given.join("\n\n"), project);
+  const titles = plannedSteps(project);
+  const mending = list.filter((x) => project.written[x.step] && !isFollowed(project, x)).length;
   /** A lesson that is being written now would not know about the change, so it begins again. */
   const act = (change: (p: Project) => Project) => {
     const kind = maker.running === id ? maker.job?.kind : undefined;
@@ -188,16 +250,44 @@ export const ChangeAll = ({ project }: { project: Project }) => {
           </>
         }
         placeholder={t("all.ownExample")}
-        submit={written === 0 ? t("all.goPlan") : t("all.go", { count: written })}
+        submit={
+          list.length > 0
+            ? t("correct.go", { count: list.length })
+            : written === 0
+              ? t("all.goPlan")
+              : t("all.go", { count: written })
+        }
         onSend={(words, given) =>
           // A plan that waits for its yes, or a pause, stays as it is when nothing is to rewrite.
-          void act((p) => wishForAll(giveMaterials(p, given), words)).then(() =>
-            written > 0 ? run(id) : undefined,
-          )
+          void act((p) =>
+            list.length > 0 ? correct(p, list) : wishForAll(giveMaterials(p, given), words),
+          ).then(() => (written > 0 ? run(id) : undefined))
         }
       >
-        {written > 0 && minutes !== null && <small>{t("all.time", { minutes })}</small>}
+        {written > 0 && list.length === 0 && minutes !== null && (
+          <small>{t("all.time", { minutes })}</small>
+        )}
       </AskForm>
+      {list.length > 0 && (
+        <div className="mr-corrections" role="status">
+          <p>{t("correct.found", { count: list.length, written: mending })}</p>
+          <ul className="mr-list">
+            {list.map((x) => {
+              const at = titles.findIndex((s) => s.id === x.step);
+              return (
+                <li key={x.step}>
+                  <span>
+                    <strong>
+                      {at + 1}. {titles[at]!.title}
+                    </strong>
+                    <span className="mr-correction">{x.text}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       <div role="status">
         {waiting.length > 0 && (
           <div className="mr-allstate">
@@ -216,6 +306,7 @@ export const ChangeAll = ({ project }: { project: Project }) => {
       )}
       {/* On a plan they stand open above this. */}
       {project.approved && <Rules project={project} />}
+      <Corrected project={project} />
       <CheckExamples project={project} />
       <GivenList project={project} />
     </>

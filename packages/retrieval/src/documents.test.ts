@@ -1,43 +1,8 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { isDocument, readDocument } from "./documents.ts";
+import { isDocument, picturesIn, readDocument } from "./documents.ts";
 import { extractPage } from "./extract.ts";
-
-/** A small PDF, written by hand. Each page is a list of lines, and "+" gives a line a green tick. */
-export const pdfOf = (pages: string[][]): Uint8Array => {
-  const parts = ["%PDF-1.4\n"];
-  const at: number[] = [];
-  const add = (text: string) => {
-    at.push(parts.join("").length);
-    parts.push(`${at.length} 0 obj\n${text}\nendobj\n`);
-  };
-  add("<< /Type /Catalog /Pages 2 0 R >>");
-  add(
-    `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] >>`,
-  );
-  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-  pages.forEach((lines, i) => {
-    add(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
-    );
-    const drawn = lines
-      .map((line, n) => {
-        const y = 760 - n * 24;
-        const text = `BT 0 0 0 rg /F 12 Tf 50 ${y} Td (${line.replace(/^\+/, "")}) Tj ET`;
-        return line.startsWith("+")
-          ? `q 0.2 0.55 0.08 rg 500 ${y - 2} 14 14 re f Q\n${text}`
-          : `q 0.6 0.6 0.6 rg 20 ${y - 2} 10 10 re f Q\n${text}`;
-      })
-      .join("\n");
-    add(`<< /Length ${drawn.length} >>\nstream\n${drawn}\nendstream`);
-  });
-  const body = parts.join("");
-  const table = at.map((x) => `${String(x).padStart(10, "0")} 00000 n \n`).join("");
-  return strToU8(
-    `${body}xref\n0 ${at.length + 1}\n0000000000 65535 f \n${table}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF`,
-    true,
-  );
-};
+import { pdfOf } from "./pdf.sample.ts";
 
 describe("a PDF", () => {
   it("gives its lines, and the answers that are marked in green", async () => {
@@ -56,6 +21,35 @@ describe("a PDF", () => {
     expect(text).not.toContain("Exam 2026");
     expect(text).not.toContain("3/5");
     expect(text.split("\n")).toHaveLength(5);
+  });
+  it("shows by its place which lines are options", async () => {
+    const question = (n: number) => [
+      `${n} What does divider ${n} do?`,
+      ">It lowers the voltage",
+      "+>It raises it",
+      ">Nothing",
+    ];
+    const { text } = await readDocument(pdfOf([question(1), question(2), question(3)]));
+    expect(text.split("\n").slice(0, 4)).toEqual([
+      "1 What does divider 1 do?",
+      "○ It lowers the voltage",
+      "✔ It raises it",
+      "○ Nothing",
+    ]);
+  });
+  it("gives its pictures, with the lines around them", async () => {
+    const pictures = await picturesIn(
+      pdfOf([["1 What is red?", "@", "the left half"], ["2 No picture here"]]),
+      (page, box) => Promise.resolve([page.pageNumber, box]),
+    );
+    expect(pictures).toEqual([
+      {
+        before: ["1 What is red?"],
+        after: ["the left half", "2 No picture here"],
+        image: [1, { x: 50, y: 636, width: 200, height: 100 }],
+      },
+    ]);
+    expect(await picturesIn(strToU8("no PDF"), () => Promise.resolve(1))).toEqual([]);
   });
   it("that is broken says so", async () => {
     await expect(readDocument(strToU8("%PDF-1.4 and nothing else"))).rejects.toThrow("cannot read");

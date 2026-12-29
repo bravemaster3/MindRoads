@@ -1,4 +1,4 @@
-import type { Content, Step } from "@mindroads/format";
+import type { Content, Id, Step } from "@mindroads/format";
 import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
@@ -7,7 +7,7 @@ import { Speaking, useT } from "../i18n.tsx";
 import { RoadArt, coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { useChangeable, writeNext } from "./maker.ts";
-import { nextAfter } from "./next.ts";
+import { nextAfter, numbersOf } from "./next.ts";
 import { ChooseHelp, RULES } from "./HelpStyle.tsx";
 import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
@@ -43,18 +43,20 @@ const Onward = ({
   const { next } = useNext(content, step, project);
   const isDone = useProgress().done[content.roadmap.id]?.includes(step.id);
   const stops = stopsOf(content);
+  const numbers = numbersOf(content, project && plannedSteps(project));
+  const named = (s: { id: Id; title: string }) => `${numbers.get(s.id)}. ${s.title}`;
   const before = stops[stops.findIndex((s) => s.id === step.id) - 1];
   if (!next && !before) return null;
   return (
     <nav className="mr-onward" aria-label={t("step.onward")}>
       {before && (
         <a className="mr-plain" href={stepHref(content, before.id)}>
-          {t("step.before", { title: before.title })}
+          {t("step.before", { title: named(before) })}
         </a>
       )}
       {next && (
         <a className={isDone ? "mr-go" : "mr-plain"} href={stepHref(content, next.id)}>
-          {t("step.next", { title: next.title })}
+          {t("step.next", { title: named(next) })}
         </a>
       )}
     </nav>
@@ -164,9 +166,22 @@ export const StepPage = ({
   // What is wrong is said in the language of the app, which the learner knows best.
   const compare = useCompare(id, translated ?? step, appLocale);
   const click = useClickIn(id, own);
+  const number = useMemo(
+    () => numbersOf(original, made && plannedSteps(made)).get(step.id),
+    [original, made, step.id],
+  );
   const look = useMemo(
-    () => ({ dark, locale, say: t, onVisual, snippet, compare, language: languageOf(spoken) }),
-    [dark, locale, t, onVisual, snippet, compare, spoken],
+    () => ({
+      number,
+      dark,
+      locale,
+      say: t,
+      onVisual,
+      snippet,
+      compare,
+      language: languageOf(spoken),
+    }),
+    [number, dark, locale, t, onVisual, snippet, compare, spoken],
   );
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {

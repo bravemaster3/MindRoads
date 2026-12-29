@@ -699,6 +699,10 @@
 .mr-skill-row + .mr-skill-row {
   margin-block-start: 36px;
 }
+.mr-stepnumber {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
 .mr-skill-step {
   display: flex;
   width: 100%;

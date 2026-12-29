@@ -42,7 +42,9 @@ for (const [slug, make] of Object.entries(examples))
         await check(page, `${slug}-road-${theme}-${width}`);
         for (const [i, step] of Object.values(steps).entries()) {
           await page.goto(`${road}/${step.id}`);
-          await expect(page.getByRole("heading", { level: 1 })).toHaveText(step.title);
+          await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+            `${roadmap.stages.flatMap((x) => x.stepIds).indexOf(step.id) + 1}. ${step.title}`,
+          );
           const drawings = await page.locator("[data-visual-id]").count();
           const reader = page.locator(".mr-reader");
           await expect(reader).toHaveAttribute("data-drawn", String(drawings), { timeout: 20_000 });
@@ -99,9 +101,9 @@ test("a learner works through a step with the keyboard, and comes back later", a
 test("every place on the map opens, and a known step fills in", async ({ page }) => {
   const { roadmap } = await examples.electronics();
   await page.goto(`/?lang=en#/road/${roadmap.id}`);
-  const step = page.getByRole("button", { name: /^From volts to numbers/ });
+  const step = page.getByRole("button", { name: /^\d+\. From volts to numbers/ });
   await step.press("Enter");
-  const sheet = page.getByRole("dialog", { name: "From volts to numbers" });
+  const sheet = page.getByRole("dialog", { name: /^\d+\. From volts to numbers$/ });
   await expect(sheet).toBeVisible();
   await check(page, "sheet");
   // From one step to the step it needs, without leaving the panel.

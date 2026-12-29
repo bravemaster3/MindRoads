@@ -3,6 +3,7 @@ import {
   UnreadableError,
   dropMaterial,
   linksIn,
+  listedLinks,
   readFile,
   readLink,
   textMaterial,
@@ -17,6 +18,7 @@ import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { pageFetcher } from "../host.ts";
 import { useT } from "../i18n.tsx";
+import { holdFile } from "./files.ts";
 import { edit } from "./maker.ts";
 
 pdfWorker.url = pdfWorkerUrl;
@@ -26,6 +28,9 @@ const MOST_LINKS = 3;
 /** So many files behind a link are chosen at first. On most pages the newest stand on top. */
 const FIRST_FILES = 6;
 const MOST_FILES = 12;
+/** Old exams to practise with cost no time of the model. */
+const MOST_PAPERS = 80;
+const NONE: ReadonlySet<string> = new Set();
 const LARGEST_FILE = 40_000_000;
 type Read = Material | "busy" | "left" | { failed: UnreadableError["reason"] };
 type Opened = { read: Read; offers: Offer[] };
@@ -35,13 +40,35 @@ interface OwnFile {
   read: Read;
 }
 const isMaterial = (x: Read | undefined): x is Material => typeof x === "object" && "text" in x;
+/** Of a file, once it was read. */
+export const textOf = ({ read }: OwnFile): string[] => (isMaterial(read) ? [read.text] : []);
 const fetcher = patient(pageFetcher);
+/** The same, for who wants more from a file than its words. */
+const holding: typeof fetcher = {
+  ...fetcher,
+  ...(fetcher.fetchFile
+    ? {
+        fetchFile: async (url: string, signal?: AbortSignal) => {
+          const bytes = await fetcher.fetchFile!(url, signal);
+          holdFile(url, bytes);
+          return bytes;
+        },
+      }
+    : {}),
+};
 const failedWith = (error: unknown): Read => ({
   failed: error instanceof UnreadableError ? error.reason : "missing",
 });
 
 /** What somebody types, pastes or uploads, with the pages behind its links and their files. */
-export const useAsk = (first = "") => {
+export const useAsk = (
+  first = "",
+  { holds = false, have = NONE }: { holds?: boolean; have?: ReadonlySet<string> } = {},
+) => {
+  const [begin, most] = holds ? [MOST_PAPERS, MOST_PAPERS] : [FIRST_FILES, MOST_FILES];
+  /** From a pasted list of links. The words of that list are no text to work from. */
+  const [listed, setListed] = useState<Offer[]>([]);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [text, setText] = useState(first);
   const [pasted, setPasted] = useState<Material[]>([]);
   const [files, setFiles] = useState<OwnFile[]>([]);
@@ -56,7 +83,10 @@ export const useAsk = (first = "") => {
     const known = asked.current.get(url);
     if (known) return known;
     setPages((all) => ({ ...all, [url]: "busy" }));
-    const answer = readLink(fetcher, url, called).then(
+    // One after the other: a site gives its files for free, and nobody should take many at once.
+    const turn = queue.current.then(() => readLink(holds ? holding : fetcher, url, called));
+    queue.current = turn.catch(() => undefined);
+    const answer = turn.then(
       ({ material, offers: found }): Opened => ({ read: material, offers: found }),
       (error: unknown): Opened => {
         // The next try asks again.
@@ -72,10 +102,11 @@ export const useAsk = (first = "") => {
     return answer;
   };
   const chosenOf = (found: readonly Offer[]) =>
-    found.filter((x, i) => ticks[x.url] ?? i < FIRST_FILES);
+    found.filter((x, i) => ticks[x.url] ?? (i < begin && !have.has(x.url)));
   const links = [
     ...new Set([
       ...linksIn(text),
+      ...listed.map((x) => x.url),
       ...pasted.map((m) => linksIn(m.text)).flatMap((x) => (x.length > MOST_LINKS ? [] : x)),
     ]),
   ];
@@ -89,15 +120,25 @@ export const useAsk = (first = "") => {
     text,
     setText,
     pasted,
+    listed,
+    most,
+    have,
     files,
     links,
     pages,
     offers,
     chosen,
     sending,
-    empty: !text.trim() && pasted.length === 0 && files.length === 0,
+    empty: !text.trim() && pasted.length === 0 && listed.length === 0 && files.length === 0,
     look: (words: string) => void linksIn(words).forEach((url) => void (pages[url] ?? read(url))),
     paste: (words: string) => {
+      const list = listedLinks(words);
+      if (list.length > 0) {
+        const fresh = list.filter((x) => !have.has(x.url) && !links.includes(x.url));
+        setListed((all) => [...all, ...fresh]);
+        fresh.forEach((x) => void read(x.url, x.title));
+        return;
+      }
       setPasted((all) => [...all, textMaterial(words)]);
       const found = linksIn(words);
       if (found.length <= MOST_LINKS) found.forEach((url) => void (pages[url] ?? read(url)));
@@ -110,7 +151,12 @@ export const useAsk = (first = "") => {
         const answer =
           file.size > LARGEST_FILE
             ? Promise.reject<Material>(new UnreadableError("kind"))
-            : file.arrayBuffer().then((x) => readFile(file.name, new Uint8Array(x)));
+            : file.arrayBuffer().then(async (x) => {
+                const bytes = new Uint8Array(x);
+                const material = await readFile(file.name, bytes);
+                if (holds) holdFile(material.id, bytes);
+                return material;
+              });
         void answer
           .catch(failedWith)
           .then((x) => setFiles((all) => all.map((f) => (f.id === id ? { ...f, read: x } : f))));
@@ -129,10 +175,12 @@ export const useAsk = (first = "") => {
       setPages((all) => ({ ...all, [url]: "left" }));
       setTicks((all) => ({ ...all, [url]: false }));
     },
-    again: (url: string) => void read(url, chosen.find((x) => x.url === url)?.title),
+    again: (url: string) =>
+      void read(url, [...chosen, ...listed].find((x) => x.url === url)?.title),
     clear: () => {
       setText("");
       setPasted([]);
+      setListed([]);
       setFiles([]);
     },
     /** Everything read, or null when the learner first has to say what to do about a page. */
@@ -142,7 +190,6 @@ export const useAsk = (first = "") => {
       try {
         const all = await Promise.all(wantedLinks.map((url) => read(url)));
         const wanted = new Map(all.flatMap((x) => chosenOf(x.offers)).map((x) => [x.url, x]));
-        // One after the other: a site gives its files for free, and nobody should take many at once.
         for (const { url, title } of wanted.values())
           if (!links.includes(url)) all.push(await read(url, title));
         const found = all.map((x) => x.read);
@@ -227,20 +274,21 @@ const Offers = ({ ask, url }: { ask: Asking; url: string }) => {
   return (
     <fieldset className="mr-offers" disabled={ask.sending}>
       <legend>{t("give.files", { count: found.length })}</legend>
-      <p className="mr-note">{t("give.filesHow", { count, most: MOST_FILES })}</p>
+      <p className="mr-note">{t("give.filesHow", { count, most: ask.most })}</p>
       <div>
         {found.map((x) => (
           <label key={x.url}>
             <input
               type="checkbox"
               checked={isChosen(x)}
-              disabled={!isChosen(x) && ask.chosen.length >= MOST_FILES}
+              disabled={!isChosen(x) && ask.chosen.length >= ask.most}
               onChange={(e) => ask.tick(x.url, e.target.checked)}
             />
             <span>
               {x.title}
               {ask.pages[x.url] === "busy" && <small>{t("give.reading")}</small>}
               {isMaterial(ask.pages[x.url]) && <small>{t("give.done")}</small>}
+              {ask.have.has(x.url) && <small>{t("give.have")}</small>}
             </span>
           </label>
         ))}
@@ -296,7 +344,7 @@ export const AskBox = ({
               const { selectionStart, selectionEnd } = e.currentTarget;
               const room = LONGEST_WISH - text.length + (selectionEnd - selectionStart);
               // What fits is part of the request. Only what does not is a text to work from.
-              if (words.length <= room) return;
+              if (words.length <= room && listedLinks(words).length === 0) return;
               e.preventDefault();
               ask.paste(words);
             }}
@@ -336,6 +384,14 @@ export const AskBox = ({
       <div role="status">
         {(links.some((url) => pages[url] === "busy") || files.some((f) => f.read === "busy")) && (
           <p>{t("give.reading")}</p>
+        )}
+        {ask.listed.length > 0 && (
+          <p>
+            {t("give.filesNow", {
+              number: ask.listed.filter((x) => isMaterial(pages[x.url])).length,
+              total: ask.listed.length,
+            })}
+          </p>
         )}
         {ask.sending && chosen.length > 0 && (
           <p>

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { pdfOf } from "../packages/retrieval/src/pdf.sample.ts";
 import { examples } from "../apps/desktop/src/examples/index.ts";
 import {
   drawing,
@@ -232,6 +233,19 @@ const core = async (
       }
       case "fetch_file":
         if (args["url"]!.includes("paper-1.")) throw new Error("the page answered with status 404");
+        if (args["url"]!.includes("curves"))
+          return [
+            ...pdfOf(
+              [1, 2, 3].map((n) => [
+                `${n} This is the curve of divider number ${n} in the laboratory.`,
+                ...(n === 1 ? ["@"] : []),
+                `What does the voltage of divider ${n} do?`,
+                ">It rises",
+                "+>It drops",
+                ">It stays the same",
+              ]),
+            ),
+          ];
         return [...Buffer.from(EXAM)];
       case "model_chat": {
         const { body } = args as unknown as {
@@ -353,13 +367,13 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   // The plan waits for the learner.
   await expect(page.getByRole("button", { name: "Write these 4 steps" })).toBeVisible();
   await expect(page.locator(".mr-skill-step")).toHaveCount(4);
-  await page.getByRole("button", { name: /^Step number 2/ }).click();
+  await page.getByRole("button", { name: /^2\. Step number 2/ }).click();
   await check(page, "plan-sheet");
   await page.getByLabel("Name of the step").fill("Choose resistors");
   await page.getByRole("button", { name: "Rename" }).click();
   await expect(page.getByRole("dialog", { name: "Choose resistors" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: /^Step number 3/ }).click();
+  await page.getByRole("button", { name: /^3\. Step number 3/ }).click();
   await page.getByRole("button", { name: "Take this step out" }).click();
   await expect(page.locator(".mr-skill-step")).toHaveCount(3);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -367,7 +381,7 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
 
   await page.getByRole("button", { name: "Write these 3 steps" }).click();
   await expect(page.getByText("Writing: Step number 1")).toBeVisible();
-  await page.getByRole("button", { name: /^Step number 4/ }).click();
+  await page.getByRole("button", { name: /^3\. Step number 4/ }).click();
   await page.getByRole("button", { name: "Write this step next" }).click();
   await expect(page.getByText("This step is written next")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -386,7 +400,7 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await expect(page.locator('[data-state="waiting"]')).toHaveCount(0);
 
   await page.getByRole("link", { name: "Start: Step number 1" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Step number 1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("1. Step number 1");
   await page.goto("/?lang=en#/");
   await expect(page.locator(".mr-card")).toHaveCount(5);
   await check(page, "home-app");
@@ -413,7 +427,7 @@ test("a learner who is faster than the writing sees what comes next", async ({ p
   // It opens from here, without a look at the map.
   fake.letGo();
   await page.getByRole("link", { name: "Next: Step number 2" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Step number 2");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("2. Step number 2");
 });
 
 test("one wish changes every step, on the plan, on the map and in a lesson", async ({ page }) => {
@@ -502,7 +516,7 @@ test("a roadmap that came with the app can be changed, and its original comes ba
   await page.getByRole("button", { name: "Make it simpler" }).click();
   await page.getByRole("button", { name: "Use the new version" }).click();
   await expect(page.getByText("1 earlier version")).toBeVisible();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(steps[first!]!.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`1. ${steps[first!]!.title}`);
 
   await page.getByRole("link", { name: "Back to the map" }).click();
   await expect(page.locator(".mr-skill-step")).toHaveCount(Object.keys(steps).length);
@@ -634,11 +648,11 @@ test("changing the plan and a step with words, and adding a video", async ({ pag
   await expect(page.locator(".mr-skill-step")).toHaveCount(4);
 
   // One lesson, straight from the outline.
-  await page.getByRole("button", { name: /^Step number 3/ }).click();
+  await page.getByRole("button", { name: /^3\. Step number 3/ }).click();
   await expect(page.getByText("This is only the outline.")).toBeVisible();
   await page.getByRole("button", { name: "Start with this lesson" }).click();
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
-  await page.getByRole("button", { name: /^Step number 3/ }).click();
+  await page.getByRole("button", { name: /^3\. Step number 3/ }).click();
   await page.getByRole("link", { name: "Start this step" }).click();
 
   await page.goto(page.url().replace("?lang=en", "?lang=en&all"));
@@ -1248,4 +1262,56 @@ test("old exams are added to a roadmap, sat with a clock, and marked with the of
   await expect(page.locator(".mr-examwrong > li")).toHaveCount(3);
   await expect(page.locator(".mr-examwrong")).toContainText("It drops");
   await check(page, "exam-result");
+});
+
+test("a list of links adds many papers, and a question shows its picture", async ({ page }) => {
+  const app = await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  // Before any lesson is written.
+  await page.locator(".mr-examcard a").click();
+  const list = [0, 2, 3, 4]
+    .map((n) => `2026-0${n + 1} Part ${n}: https://example.org/files/curves-${n}.pdf`)
+    .join("\n");
+  await page.getByLabel("Files, or links to them").evaluate((box, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    box.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, list);
+  await expect(page.getByText("4 of 4 files are read")).toBeVisible();
+  await page.getByRole("button", { name: "Add these" }).click();
+  await expect(page.locator(".mr-exams > li")).toHaveCount(4);
+  await expect(page.getByText(/Fetching the pictures/)).toHaveCount(0);
+  await expect
+    .poll(() => [...app.store.keys()].filter((x) => x.startsWith("pictures ")).length)
+    .toBe(4);
+  await check(page, "exam-many");
+  await page.reload();
+  await page.getByRole("button", { name: "Start 2026-01 Part 0" }).click();
+  await expect(page.getByRole("img", { name: "Picture 1 of 1 from the paper" })).toBeVisible();
+  await check(page, "exam-picture");
+  await page.getByRole("button", { name: "Next" }).click();
+  await expect(page.getByRole("heading", { name: "Question 2 of 3" })).toBeVisible();
+  await expect(page.locator(".mr-examimages")).toHaveCount(0);
+});
+
+test("a list of corrections sends its lessons back, and stays with them", async ({ page }) => {
+  await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  await page.getByRole("button", { name: "Change all steps" }).click();
+  await page
+    .getByLabel("What should be different in every step?")
+    .fill("Lesson 1: The voltage drops.\nLesson 3: The current stays the same.");
+  await expect(page.getByText(/list of corrections for 2 lessons/)).toBeVisible();
+  await check(page, "corrections-found");
+  await page.getByRole("button", { name: "Correct these 2 lessons" }).click();
+  await expect(page.getByText("2 lessons were corrected")).toBeVisible();
+  await page.getByText("2 lessons were corrected").click();
+  await expect(page.locator(".mr-correction").first()).toContainText("The voltage drops.");
+  await check(page, "corrections-kept");
 });

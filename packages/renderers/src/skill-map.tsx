@@ -4,6 +4,8 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "
 export interface SkillStep {
   id: string;
   title: string;
+  /** Its place in the whole roadmap, counting from 1. */
+  number: number;
   /** One short line below the title, such as the time it takes. */
   note: string;
   state: StationState;
@@ -219,7 +221,9 @@ export const SkillMap = ({
                       >
                         <StationMark state={step.state} stage={i} />
                         <span>
-                          <strong>{step.title}</strong>
+                          <strong>
+                            <span className="mr-stepnumber">{step.number}.</span> {step.title}
+                          </strong>
                           <small>{step.note}</small>
                           <span className="mr-hidden"> {step.stateLabel}</span>
                         </span>

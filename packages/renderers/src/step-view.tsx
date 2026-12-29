@@ -26,6 +26,8 @@ import { Claims, InlineText, RichText } from "./inline.tsx";
 import type { Say } from "./labels.ts";
 
 export interface StepLook {
+  /** The place of the step in its roadmap, counting from 1. */
+  number?: number | undefined;
   dark: boolean;
   locale: string;
   say: Say;
@@ -937,7 +939,14 @@ export const StepView = ({
     <Claims value={context}>
       <article ref={root} className="mr-step" {...inLanguage(look)}>
         <header>
-          <h1>{step.title}</h1>
+          <h1>
+            {look.number && (
+              <>
+                <span className="mr-stepnumber">{look.number}.</span>{" "}
+              </>
+            )}
+            {step.title}
+          </h1>
           <p>
             {step.goal}. {say("step.minutes", { count: step.minutes })}
           </p>

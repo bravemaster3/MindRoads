@@ -1,4 +1,4 @@
-import { lessonsFor, type PaperQuestion, type Project } from "@mindroads/engine";
+import { lessonsFor, withKeys, type Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import {
   choosing,
@@ -22,11 +22,13 @@ import {
   dropSitting,
   keepSitting,
   useExams,
+  usePictures,
   type OwnPaper,
+  type OwnQuestion,
 } from "./exams.ts";
 import { languageOf } from "./Reading.tsx";
 
-type Question = PaperQuestion & { paper: Id };
+type Question = OwnQuestion & { paper: Id };
 const examHref = (roadmap: Id, sitting?: Id) =>
   `#/road/${roadmap}/exam${sitting ? `/${sitting}` : ""}`;
 const questionsOf = (papers: readonly OwnPaper[]): Question[] =>
@@ -53,6 +55,19 @@ export const ExamCard = ({ roadmap, project }: { roadmap: Id; project?: Project 
   );
 };
 
+/** From the paper itself. Nothing but the picture was cut out, so no answer is on it. */
+const Images = ({ of: { images = [] } }: { of: Question }) => {
+  const { t } = useT();
+  if (images.length === 0) return null;
+  return (
+    <div className="mr-examimages">
+      {images.map((src, i) => (
+        <img key={i} src={src} alt={t("exam.image", { number: i + 1, total: images.length })} />
+      ))}
+    </div>
+  );
+};
+
 const PACES = [null, 1, 1.5, 2, 3] as const;
 const SIZES = [10, 20, 40, 80, 140];
 /** Shorter papers often ask about one text that has to be read first. */
@@ -63,21 +78,25 @@ const Choose = ({
   papers,
   sittings,
   find,
+  fetching,
 }: {
   roadmap: Id;
   papers: OwnPaper[];
   sittings: Sitting[];
   find: Map<string, Question>;
+  /** Papers whose pictures are still to come. */
+  fetching: number;
 }) => {
   const { t, locale } = useT();
-  const ask = useAsk();
+  const have = useMemo(() => new Set(papers.flatMap((p) => p.url ?? [])), [papers]);
+  const ask = useAsk("", { holds: true, have });
   const paceId = useId();
   const [pace, setPace] = useState<(typeof PACES)[number]>(1.5);
   const [added, setAdded] = useState<number | null>(null);
   const history = useMemo(() => historyOf(sittings, (x) => find.get(x)), [sittings, find]);
   const all = useMemo(() => [...find.values()], [find]);
   const long = papers.filter((p) => p.questions.length >= OWN_FEET);
-  const pool = questionsOf(long.length ? long : papers).filter((q) => !q.picture);
+  const pool = questionsOf(long.length ? long : papers).filter((q) => !q.picture || q.images);
   const cases = new Set(pool.map((q) => `${q.paper} ${q.opens}`)).size;
   const sizes = [...SIZES.filter((n) => n < cases), ...(cases <= SIZES.at(-1)! ? [cases] : [140])];
   const [size, setSize] = useState(20);
@@ -189,6 +208,9 @@ const Choose = ({
             </>
           )}
           <h2>{t("exam.papers")}</h2>
+          <div role="status">
+            {fetching > 0 && <p className="mr-note">{t("exam.fetching", { count: fetching })}</p>}
+          </div>
           <ul className="mr-exams">
             {papers.map((p) => {
               const last = done.find(
@@ -271,15 +293,16 @@ const Choose = ({
           submit={t("exam.addGo")}
           kind="plain"
           onSend={(_, given) => {
-            addPapers(roadmap, given);
-            setAdded(given.length);
+            const fresh = withKeys(given.filter((m) => !m.url || !have.has(m.url)));
+            addPapers(roadmap, fresh);
+            setAdded(fresh.length);
           }}
         />
         <div role="status">
           {added !== null && (
             <p>
               {t("exam.adding", {
-                count: questionsOf(papers.filter((p) => p.added).slice(-added)).length,
+                count: questionsOf(added ? papers.filter((p) => p.added).slice(-added) : []).length,
               })}
             </p>
           )}
@@ -376,6 +399,7 @@ const Sit = ({
       {q ? (
         <fieldset disabled={closed}>
           <legend {...language}>{q.text}</legend>
+          <Images of={q} />
           {several && <p>{t("exam.several")}</p>}
           <div className="mr-examoptions" {...language}>
             {q.options.map((option, i) => (
@@ -407,7 +431,7 @@ const Sit = ({
         <p>{t("exam.gone")}</p>
       )}
       {closed && <p className="mr-note">{t("exam.closed")}</p>}
-      {q?.picture && (
+      {q?.picture && !q.images && (
         <Notice tone="info">
           {t("exam.picture")}{" "}
           {url && (
@@ -540,6 +564,7 @@ const Result = ({
             return (
               <li key={nameOfQuestion(q)} value={i + 1}>
                 <p {...language}>{q.text}</p>
+                <Images of={q} />
                 <p>
                   {s.answers[i]?.length
                     ? t("exam.yours", { answer: words(s.answers[i]) })
@@ -576,6 +601,7 @@ export const ExamPage = ({
 }) => {
   const { t } = useT();
   const { loaded, papers, sittings } = useExams(roadmap, project);
+  const fetching = usePictures(roadmap, project);
   const find = useMemo(
     () => new Map(questionsOf(papers).map((q) => [nameOfQuestion(q), q])),
     [papers],
@@ -594,7 +620,13 @@ export const ExamPage = ({
         {t(id ? "exam.back" : "step.toMap")}
       </a>
       {!id ? (
-        <Choose roadmap={roadmap} papers={papers} sittings={sittings} find={find} />
+        <Choose
+          roadmap={roadmap}
+          papers={papers}
+          sittings={sittings}
+          find={find}
+          fetching={fetching}
+        />
       ) : !sitting ? (
         <p>{t("exam.gone")}</p>
       ) : sitting.ended ? (

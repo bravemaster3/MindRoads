@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nextAfter, type Stop } from "./next.ts";
+import { nextAfter, numbersOf, type Stop } from "./next.ts";
 
 const stop = (id: string, ...needs: string[]): Stop => ({ id, title: id, needs });
 /** Two ways from "a", which meet in "e". */
@@ -28,4 +28,12 @@ it("counts a step that is left without the test as enough to go on, but never re
 });
 it("does not wait for a step that is not there", () => {
   expect(nextAfter([stop("x", "gone")], new Set())?.id).toBe("x");
+});
+it("numbers the steps after the plan, also while some are not written", () => {
+  const content = { roadmap: { stages: [{ stepIds: ["b"] }, { stepIds: ["d"] }] } } as never;
+  expect([...numbersOf(content, road)].slice(0, 2)).toEqual([
+    ["a", 1],
+    ["b", 2],
+  ]);
+  expect(numbersOf(content, undefined).get("d")).toBe(2);
 });

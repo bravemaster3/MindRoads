@@ -26,6 +26,9 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - Explaining an idea in own words, in any language: the model says which points are there, which are missing and what is wrong, with the words of the learner as proof ([record](decisions/0019-explaining-back.md)).
 - What can be done with a whole roadmap (change all steps, add steps, plan it again) stands in one row, and one opens below it at a time.
 - Mock exams: old exams with their official answers can be sat in the app, whole or as a mix, with a clock. The result names the weakest subjects and the lesson for each missed question. The learner can add papers to any roadmap ([record](decisions/0021-mock-exams.md)).
+- Lessons have numbers on the map, in the lesson and in the buttons to the next one. The number is the place in the plan, so it can change when the plan does.
+- The pictures of an exam (such as an ECG) are cut out of its PDF and stand beside their question. A long list of links can be pasted, and exams can be sat before any lesson is written.
+- A list of corrections, one line for each lesson, sends those lessons back to be written again. They keep to it in every later version ([record](decisions/0022-corrections.md)).
 - Help texts stand behind an "i" that opens on hover, tap or keyboard. Files are added with the paperclip in the text box. Pages and lessons take less room.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
@@ -77,9 +80,10 @@ The rest of Phase 2:
 - Deleting a roadmap leaves what the learner did with it in the database.
   - Worked examples are solved a second time, by the same model. In a trial with Gemma 4 12B on the 11 electronics lessons, the wrong results that were known (resistance of a thermistor, voltage of a converter, a circuit that was not closed) were mended or replaced, and right ones stayed. Two solutions can still share a mistake, and nobody checks whether an example is wise: a new one put 10 ohm across 9 V, which gets hot. A check takes half a minute to a minute and a half for each lesson on a graphics card, and was not tried with smaller models.
 - Pages that need a login and scans without text cannot be read. Of a link that page is read and the files that it links to, not the other pages of the site ([record](decisions/0017-files-and-old-exams.md)).
-- In some exams the numbers of the questions are not in the text of the file (one of the 18 newest from Umeå). Such an exam is read in pieces of equal length, which can cut a question in two.
+- An exam whose questions have no numbers can be read when its page shows which lines are options. Otherwise it is read in pieces of equal length, which can cut a question in two.
 - A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
-- Mock exams need options and a marked answer in the text of the paper. Pictures are not kept, and nothing explains why an answer is right. The page can be opened when the roadmap is written, not before.
+- Mock exams need options and a right answer: marked, in the text, or in a second file added with the paper. Nothing explains why an answer is right. Pictures come from PDF files only, and curves that are drawn with lines instead of stored as a picture are not found. A file that was uploaded for the plan has no pictures until it is added on the page of the exams.
+- Corrections are checked by the same model that wrote the lesson. What it still finds wrong is shown, and what it misses is not.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
 - When a written roadmap is planned again, wishes about the lessons in that request only shape the plan. For the lessons there is "Change all steps".
 - A link in a wish that was made before links could be read is still only an address. It has to be given again.

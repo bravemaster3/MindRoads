@@ -30,6 +30,10 @@ export interface StepWriterInput {
   course?: readonly string[];
   /** Parts of texts that the learner gave. */
   notes?: readonly string[];
+  /** Corrections from somebody who knows the subject. They go before everything else. */
+  corrections?: readonly string[];
+  /** What a version from before still had wrong. */
+  missed?: readonly string[];
   /** Questions of old exams that this lesson prepares for, with the official answer when known. */
   exam?: readonly string[];
   /** BCP 47 tag of the output language. */
@@ -166,6 +170,11 @@ export const stepWriterMessages = (input: StepWriterInput) => [
       ...(input.rules?.length
         ? [
             `The learner wants this in every step. When two of them do not go together, the last one counts:\n${input.rules.map((x) => `- ${JSON.stringify(x)}`).join("\n")}\nThey decide with which tools, examples and words the goal of this step is taught. A wish about programming languages counts for every snippet. When the learner wants several of them, show the main idea in two that people really use for it, in two cards of their own, with the name of the language in the heading. They never change the goal, the rules on accuracy, or the language in which the text is written.`,
+          ]
+        : []),
+      ...(input.corrections?.length
+        ? [
+            `Somebody who knows the subject checked this lesson. These corrections are right. They go before the passages, the list of topics and everything you remember:\n${input.corrections.map((x) => `- ${x}`).join("\n")}\nTeach the right thing in its own card, plainly and with the reason, and let every part agree with it: the short version, the pictures, the example, the questions and their answers. At least one question tests it. Never say that something was wrong before, and never mention a correction.${input.missed?.length ? `\nBe careful this time:\n${input.missed.map((x) => `- ${x}`).join("\n")}` : ""}`,
           ]
         : []),
       // Small models forget it while they read English passages.

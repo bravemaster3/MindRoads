@@ -26,6 +26,7 @@ import { Speaking, useT } from "../i18n.tsx";
 import { AskForm, useAsk } from "./Ask.tsx";
 import { Rules } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
+import { ExamCard } from "./ExamPage.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
@@ -174,8 +175,9 @@ const mapOf = (
   next: Id | undefined,
   working: Id | null,
   t: Translator["t"],
-): SkillStage[] =>
-  (project.stages ?? [])
+): SkillStage[] => {
+  const order = plannedSteps(project).map((s) => s.id);
+  return (project.stages ?? [])
     .filter((stage) => stage.steps?.length)
     .map((stage) => ({
       id: stage.id,
@@ -191,6 +193,7 @@ const mapOf = (
         return {
           id: s.id,
           title: s.title,
+          number: order.indexOf(s.id) + 1,
           note:
             s.id === working
               ? t("make.now")
@@ -203,6 +206,7 @@ const mapOf = (
         };
       }),
     }));
+};
 
 const linksOf = (project: Project) =>
   plannedSteps(project).flatMap((s) =>
@@ -279,6 +283,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
     id,
     links: linksOf(project),
     steps: Object.fromEntries(steps.map((s) => [s.id, s])),
+    numbers: new Map(steps.map((s, i) => [s.id, i + 1])),
   };
   const goOn = (act: (p: Project) => Project = (p) => p, first = false) =>
     void edit(id, act).then(() => run(id, first));
@@ -390,6 +395,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <Rules project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
+      {planned && <ExamCard roadmap={id} project={original} />}
       {planned && <RoadmapTools key={`tools-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap

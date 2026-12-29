@@ -1,5 +1,5 @@
 import type { Id } from "@mindroads/format";
-import { chunksOf, rank, RIGHT } from "@mindroads/retrieval";
+import { chunksOf, OPTION, rank, RIGHT } from "@mindroads/retrieval";
 import { z } from "zod";
 import type { Material } from "./materials.ts";
 import { languageName, reminder } from "./own-language.ts";
@@ -25,9 +25,26 @@ const NUMBERED = /^(\d{1,3})\s*[.):]?\s+(?=["“”«¿(]?[\p{Lu}\p{Lo}\d].{11})
 const SENTENCE = /^["“”«¿(]?[\p{Lu}\p{Lo}\d].{11}/u;
 /** So many questions in a row may begin in an unusual way, such as "50 eGFR is found from". */
 const MOST_MISSED = 3;
+const isOption = (line: string) => line.startsWith(OPTION) || line.startsWith(RIGHT);
+/** Where the page showed which lines are options, a question ends behind the last of them. */
+const byOptions = (lines: readonly string[]): string[] => {
+  const found: string[] = [];
+  let from = 0;
+  lines.forEach((line, i) => {
+    if (!isOption(line) || (lines[i + 1] !== undefined && isOption(lines[i + 1]!))) return;
+    // What stands before the first number belongs to the whole exam.
+    const number = lines
+      .slice(from, i)
+      .findIndex((x) => new RegExp(`^${found.length + 1}[.):]?(?:\\s|$)`).test(x.trim()));
+    found.push(lines.slice(from + Math.max(0, number), i + 1).join("\n"));
+    from = i + 1;
+  });
+  return found;
+};
 /** The questions of an exam, whole. Only numbers that count up begin a new one. */
 export const questionsIn = (text: string): string[] => {
   const lines = text.split("\n");
+  if (lines.some((x) => x.startsWith(OPTION))) return byOptions(lines);
   const sure = lines.map((line) => Number((NAMED.exec(line) ?? NUMBERED.exec(line))?.[1] ?? NaN));
   const known = new Set(sure);
   /** A number alone in its line can be that of a page, so it counts only where no other does. */

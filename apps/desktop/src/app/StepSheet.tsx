@@ -8,6 +8,7 @@ import { setDone, useProgress } from "./progress.ts";
 /** What the panel needs to know, whether the steps are written already or only planned. */
 export interface Road {
   id: Id;
+  numbers: ReadonlyMap<Id, number>;
   links: readonly Link[];
   steps: Record<
     Id,
@@ -43,6 +44,7 @@ export const StepSheet = ({
   }, []);
   const { links, steps } = road;
   const step = steps[stepId]!;
+  const named = (s: { id: Id; title: string }) => `${road.numbers.get(s.id)}. ${s.title}`;
   const done = new Set(progress.done[road.id]);
   const linked = (from: "from" | "to", to: "from" | "to") =>
     links.flatMap((l) => {
@@ -59,7 +61,7 @@ export const StepSheet = ({
           {items.map((s) => (
             <li key={s.id}>
               <button type="button" className="mr-link" onClick={() => onStep(s.id)}>
-                {s.title}
+                {named(s)}
               </button>
               {done.has(s.id) && <small> {t("lab.map.done")}</small>}
             </li>
@@ -80,7 +82,7 @@ export const StepSheet = ({
     >
       <div key={stepId}>
         <header>
-          <h2 id="sheet-title">{step.title}</h2>
+          <h2 id="sheet-title">{named(step)}</h2>
           <Button kind="quiet" onClick={() => dialog.current?.close()}>
             {t("sheet.close")}
           </Button>
@@ -92,7 +94,7 @@ export const StepSheet = ({
           <div className="mr-sheet-actions">
             {isDone && next && (
               <a className="mr-go" href={`#/road/${road.id}/${next.id}`}>
-                {t("step.next", { title: next.title })}
+                {t("step.next", { title: named(next) })}
               </a>
             )}
             <a

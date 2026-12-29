@@ -1,6 +1,6 @@
 import { newId } from "@mindroads/format";
 import { describe, expect, it } from "vitest";
-import { lessonsFor, paperOf, paperQuestions } from "./paper.ts";
+import { homesOf, lessonsFor, paperOf, paperQuestions, withKeys } from "./paper.ts";
 import type { Project } from "./project.ts";
 
 const official = `1 En 62-årig man söker vård på grund av stickningar i fötterna sedan cirka sex månader.
@@ -81,6 +81,38 @@ describe("reading an old exam", () => {
   });
 });
 
+it("takes the answers from a file of their own", () => {
+  const text = [1, 2, 3]
+    .map((n) => `${n}. What does divider ${n} do to it?\nA) It lowers it\nB) It raises it`)
+    .join("\n");
+  const paper = { id: newId(), title: "Paper", text };
+  const key = { id: newId(), title: "Key", text: "Facit\n1. A\n2. B\n3. A" };
+  const joined = withKeys([key, paper]);
+  expect(joined.map((m) => m.title)).toEqual(["Paper"]);
+  expect(paperQuestions(joined[0]!.text).map((q) => q.right)).toEqual([[0], [1], [0]]);
+  // Nobody can say which of two papers it belongs to.
+  expect(withKeys([key, paper, { ...paper, id: newId() }])).toHaveLength(3);
+});
+it("knows which question a picture belongs to", () => {
+  const text = [1, 2]
+    .map((n) => `${n} The curve of divider ${n} is this:\nWhat happens?\n○ It drops\n✔ It rises`)
+    .join("\n");
+  const around = (before: string[], after: string[]) => ({ before, after });
+  expect(
+    homesOf(text, [
+      around(["The curve of divider 2 is this:", "It rises", "It drops"], ["What happens?"]),
+      around(["What happens?"], []),
+      around(["Attached"], ["The curve of divider 2 is this:"]),
+    ]),
+  ).toEqual([1, null, null]);
+});
+it("reads a paper without numbers when the page shows its options", () => {
+  const paper = "Exam\nWhat falls?\n○ smoke\n✔ a stone\nWhat flies?\n✔ a bird\n○ a cat\n○ a dog";
+  expect(paperQuestions(paper).map((q) => [q.options, q.right])).toEqual([
+    [["smoke", "a stone"], [1]],
+    [["a bird", "a cat", "a dog"], [0]],
+  ]);
+});
 it("finds the lesson that teaches a question", () => {
   const [exam, step] = [newId(), newId()];
   const project = {

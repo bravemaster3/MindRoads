@@ -20,8 +20,19 @@ A learner who prepares for an exam needs to sit it: many real questions, a clock
 
 In 12 papers from four dates of the Swedish test for doctors from abroad, 729 of 729 questions were read, each with one official answer.
 
+Later on the same day, all 57 papers from 19 dates were read: 3,471 of 3,487 questions. The place of a line on the page now says which lines are options and where a long one goes on, so papers without numbers can be read too.
+
+## Pictures
+
+Added on 29 December 2026, after a learner sat a paper and saw no ECG. The app had guessed from the words which questions need a picture, and missed most of them.
+
+- Code finds the pictures in the PDF, and the lines around a picture say which question it belongs to. Every picture beside a question in the 57 papers found its question. Copies at the end of a paper are left out.
+- Only the picture is cut out, so a marked answer beside it is never shown.
+- The file is fetched again from its link, one paper after the other, when the page of the exams is opened. The pictures are kept in the database as the kind `pictures`, and go when the paper or the roadmap goes.
+- Curves that are drawn with lines are not found. Such a question says that a picture may be missing, when its words tell.
+
 ## Not done
 
 - Exams without options, or without a marked answer, cannot be sat.
-- Pictures are not kept. Such a question says so and links to the paper. The mix leaves it out.
+- No model explains why an answer is right. A wrong explanation of a right answer would be worse than none.
 - The official answer can be old. The result says that too.

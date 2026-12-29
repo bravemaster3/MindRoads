@@ -1,4 +1,4 @@
-import type { Project } from "@mindroads/engine";
+import { plannedSteps, type Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Button, Info, Notice } from "@mindroads/ui";
@@ -15,6 +15,7 @@ import { doneCount, nextStep, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
 import { RoadmapTools } from "./RoadmapTools.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
+import { numbersOf } from "./next.ts";
 import { StepSheet } from "./StepSheet.tsx";
 
 export const RoadmapPage = ({
@@ -38,6 +39,10 @@ export const RoadmapPage = ({
   const next = nextStep(content, progress);
   useFollow(original, project, next?.step.id);
   const [open, setOpen] = useState<{ step: Id; topic?: Id | undefined } | null>(null);
+  const numbers = useMemo(
+    () => numbersOf(original, project && plannedSteps(project)),
+    [original, project],
+  );
   const stages = useMemo((): SkillStage[] => {
     const done = new Set(progress.done[roadmap.id]);
     return roadmap.stages.map((stage) => ({
@@ -49,6 +54,7 @@ export const RoadmapPage = ({
         return {
           id,
           title: step.title,
+          number: numbers.get(id)!,
           note: own("step.minutes", { count: step.minutes }),
           state,
           stateLabel: own(`lab.map.${state}`),
@@ -56,7 +62,7 @@ export const RoadmapPage = ({
         };
       }),
     }));
-  }, [roadmap, steps, progress, next, own]);
+  }, [roadmap, steps, progress, next, own, numbers]);
   const checks = useMemo(() => aloneChecks(content, progress), [content, progress]);
   const [done, total] = [doneCount(content, progress), Object.keys(steps).length];
   return (
@@ -130,7 +136,7 @@ export const RoadmapPage = ({
       {open && (
         <Speaking words={words}>
           <StepSheet
-            road={{ id: roadmap.id, links: roadmap.links, steps }}
+            road={{ id: roadmap.id, links: roadmap.links, steps, numbers }}
             stepId={open.step}
             topicId={open.topic}
             next={next?.step}

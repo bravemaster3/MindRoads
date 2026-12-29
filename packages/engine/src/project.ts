@@ -105,6 +105,14 @@ export interface Trouble {
   message: string;
 }
 
+/** What somebody who knows the subject said about a mistake in a lesson. */
+export interface KnownError {
+  text: string;
+  /** The plan of the lesson says it right now, so a new version does not begin with the mistake. */
+  planned?: true;
+  /** What the newest version still seems to have wrong. */
+  doubt?: string;
+}
 export interface Project {
   version: 1;
   id: Id;
@@ -132,6 +140,8 @@ export interface Project {
   wishes: Record<Id, { text: string; failed?: string; auto?: boolean }>;
   /** What the learner wants in every step, oldest first. Steps that are written later follow it too. */
   rules: string[];
+  /** What is known to be wrong in a lesson. It goes before the plan, the sources and the model. */
+  corrections?: Record<Id, KnownError[]>;
   /** What the learner said about the course that was searched for such wishes already. */
   heard?: string[];
   /** New versions of steps that wait for the learner to choose. */
