@@ -21,8 +21,10 @@ import { useMemo, useSyncExternalStore } from "react";
 import { documents, inDesktopApp, model, pageFetcher } from "../host.ts";
 import {
   chooseCode,
+  askToCompare,
   askWord,
   chooseClickIn,
+  dropTold,
   dropWord,
   choose,
   dropCode,
@@ -33,6 +35,7 @@ import {
   removeAsides,
   retryKept,
   type CodeWish,
+  type TellWish,
   type WordWish,
 } from "./asides.ts";
 import { learnSpeed, usable } from "./models.ts";
@@ -51,7 +54,7 @@ interface MakerState {
   /** The file of the model that works now, once it is ready. */
   model: string | null;
   /** A translation or a snippet that is being made, for the roadmap in "running". */
-  aside: { kind: "texts" | "terms" | "code" | "word"; done: number; total: number } | null;
+  aside: { kind: "texts" | "terms" | "code" | "word" | "tell"; done: number; total: number } | null;
   /** The roadmap that the learner put before the others. */
   ahead: Id | null;
   /** What stopped the work, in the words of the computer. */
@@ -329,6 +332,18 @@ export const translateClicksInto = async (language: string | null) => {
   const kind = state.aside?.kind;
   if (kind === "terms" || kind === "word") await interrupt();
   void work();
+};
+export const compare = async (wish: TellWish) => {
+  // An answer to what the learner said before is no longer wanted.
+  await leaveTold(wish.block, false);
+  askToCompare(wish);
+  change({ problem: null });
+  void work();
+};
+export const leaveTold = async (block: Id, goOn = true) => {
+  dropTold(block);
+  if (state.aside?.kind === "tell") await interrupt();
+  if (goOn) void work();
 };
 export const explain = (wish: WordWish) => {
   askWord(wish);

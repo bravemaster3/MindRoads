@@ -11,7 +11,7 @@ import { nextAfter } from "./next.ts";
 import { ChooseHelp, RULES } from "./HelpStyle.tsx";
 import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
-import { ReadIn, languageOf, useFollow, useSnippets } from "./Reading.tsx";
+import { ReadIn, languageOf, useFollow, useCompare, useSnippets } from "./Reading.tsx";
 import { useClickIn, useReading, useWords } from "./asides.ts";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 import { WordBox } from "./WordBox.tsx";
@@ -138,7 +138,7 @@ export const StepPage = ({
   /** Only for roadmaps that were made here. */
   project?: Project | undefined;
 }) => {
-  const { t: app } = useT();
+  const { t: app, locale: appLocale } = useT();
   const { id } = original.roadmap;
   const words = useWords(id, original.roadmap.language);
   const { t, locale } = words;
@@ -161,10 +161,12 @@ export const StepPage = ({
   );
   const spoken = (translated && read.language) || own;
   const snippet = useSnippets(id, `${original.roadmap.title}, ${step.title}`, spoken);
+  // What is wrong is said in the language of the app, which the learner knows best.
+  const compare = useCompare(id, translated ?? step, appLocale);
   const click = useClickIn(id, own);
   const look = useMemo(
-    () => ({ dark, locale, say: t, onVisual, snippet, language: languageOf(spoken) }),
-    [dark, locale, t, onVisual, snippet, spoken],
+    () => ({ dark, locale, say: t, onVisual, snippet, compare, language: languageOf(spoken) }),
+    [dark, locale, t, onVisual, snippet, compare, spoken],
   );
   // In braces: newer browsers return a promise here, and React would take it for a clean-up.
   useEffect(() => {

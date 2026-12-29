@@ -23,14 +23,13 @@ import { askedToWait } from "@mindroads/retrieval";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Speaking, useT } from "../i18n.tsx";
-import { AddSteps } from "./AddSteps.tsx";
 import { AskForm, useAsk } from "./Ask.tsx";
-import { ChangeAllSection, Rules } from "./ChangeAll.tsx";
+import { Rules } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
-import { PlanAgain } from "./PlanAgain.tsx";
+import { RoadmapTools } from "./RoadmapTools.tsx";
 import { nameOf, useModels } from "./models.ts";
 import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
 import { useReading, useWords } from "./asides.ts";
@@ -391,9 +390,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
       {!running && <WrittenBy project={project} />}
       {planned && !approved && <Rules project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
-      {planned && <ChangeAllSection key={`all-${id}`} project={project} />}
-      {approved && <AddSteps key={`add-${id}`} project={project} />}
-      {approved && <PlanAgain key={`plan-${id}`} project={project} />}
+      {planned && <RoadmapTools key={`tools-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}

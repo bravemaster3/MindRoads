@@ -42,6 +42,17 @@ const core = async (
     if (keys.includes("results")) return solution;
     if (keys.includes("meaning"))
       return { expression: "x", word: "mot du modèle", meaning: "une petite explication" };
+    if (keys.includes("mistakes")) {
+      const words = asked.slice(asked.lastIndexOf("<learner>") + 9);
+      const both = words.includes("resistors");
+      return {
+        points: [
+          { number: 1, said: "yes", quote: "ratio" },
+          { number: 2, said: both ? "yes" : "no", quote: both ? "resistors" : "" },
+        ],
+        mistakes: both ? [] : [{ quote: "nothing else", why: "Something else does matter." }],
+      };
+    }
     if (keys.includes("translation")) return { translation: "Une phrase entière." };
     if (keys.includes("terms")) {
       const lesson = asked.slice(asked.lastIndexOf("<lesson>") + 8);
@@ -842,7 +853,9 @@ test("a written roadmap follows the curriculum behind a link", async ({ page }) 
 
   fake.settings.hold = /isPlan/;
   await page.getByRole("button", { name: "Make a new plan" }).click();
-  await expect(page.locator("#plan-again").getByText("Reading what you gave")).toBeVisible();
+  await expect(
+    page.locator(`[data-tool="replan"]`).getByText("Reading what you gave"),
+  ).toBeVisible();
   fake.letGo();
   await expect(page.getByText("This is the new plan. Nothing has changed yet.")).toBeVisible();
   await expect(page.getByText("1 point of the course plan has no step.")).toBeVisible();
@@ -857,7 +870,7 @@ test("a written roadmap follows the curriculum behind a link", async ({ page }) 
   await expect(page.locator('[data-state="waiting"]')).toHaveCount(0);
   await page.getByText("Plan it again", { exact: true }).click();
   await expect(
-    page.locator("#plan-again").getByText("2 points to learn were found in it"),
+    page.locator(`[data-tool="replan"]`).getByText("2 points to learn were found in it"),
   ).toBeVisible();
   await page.getByRole("button", { name: "Bring back the plan from before" }).click();
   await expect(steps).toHaveCount(before);
@@ -1096,6 +1109,49 @@ test("on a phone a tap shows a word, and a selection waits for the button", asyn
   await expect(box.getByText("Une phrase entière.")).toBeVisible();
   if (process.env["SHOTS"]) await page.screenshot({ path: `${process.env["SHOTS"]}/phone.png` });
   await context.close();
+});
+
+test("the model compares an explanation with its points, and the learner has the last word", async ({
+  page,
+}) => {
+  const fake = await core(page);
+  await ask(page);
+  await page.getByRole("button", { name: "Plan my roadmap" }).click();
+  await page.getByRole("button", { name: "Write these 4 steps" }).click();
+  await expect(page.getByRole("button", { name: "Save as a file" })).toBeVisible();
+  // One of the ways to change a roadmap is open at a time.
+  const tool = (name: string) => page.getByRole("button", { name, exact: true });
+  await tool("Change all steps").click();
+  await tool("Add steps").click();
+  await expect(tool("Change all steps")).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByLabel("What is missing?")).toBeVisible();
+  await expect(page.getByLabel("What should be different in every step?")).toBeHidden();
+  await tool("Add steps").click();
+  await expect(page.getByLabel("What is missing?")).toBeHidden();
+
+  await page.getByRole("link", { name: /^Start: / }).click();
+  await page.getByRole("button", { name: "Start the test" }).click();
+  const text = page.getByLabel("Your explanation, in any language");
+  await expect(async () => {
+    if (!(await text.isVisible()))
+      await page.getByRole("button", { name: "Skip this question" }).click({ timeout: 500 });
+    await expect(text).toBeVisible({ timeout: 200 });
+  }).toPass();
+  // The points stay closed until the learner has tried.
+  await expect(page.getByText("Compare with these points")).toHaveCount(0);
+  await text.fill("Only the ratio counts and nothing else.");
+  fake.settings.hold = /mistakes/;
+  await page.getByRole("button", { name: "Compare it" }).click();
+  await expect(page.getByText("The model is reading your explanation.")).toBeVisible();
+  fake.letGo();
+  await expect(page.getByText("Missing:")).toBeVisible();
+  await expect(page.getByText("Something else does matter.")).toBeVisible();
+  await check(page, "explain-missing");
+  await text.fill("The ratio of both resistors counts.");
+  await page.getByRole("button", { name: "Compare it" }).click();
+  await expect(page.getByText("Everything is there.")).toBeVisible();
+  await page.getByRole("button", { name: "I had it" }).click();
+  await page.getByRole("button", { name: /^(Next question|See the result)$/ }).click();
 });
 
 test("a long pasted request is still the request, and its link is read", async ({

@@ -1,10 +1,12 @@
 import {
   contentInto,
+  compareExplanation,
   explainWord,
   findTerms,
   hasTerms,
   newTerms,
   type Terms,
+  type Comparison,
   type WordAnswer,
   convertSnippet,
   missingIn,
@@ -76,7 +78,20 @@ interface WordBook {
   to: string;
   made: Record<string, WordAnswer & { model: string }>;
 }
+/** An explanation in own words, to be compared. It is never kept: closing the app forgets it. */
+export interface TellWish {
+  roadmap: Id;
+  block: Id;
+  prompt: string;
+  points: string[];
+  text: string;
+  lesson: string;
+  language: string;
+}
 interface Asides {
+  told: TellWish[];
+  /** The last answer for each question. Null when the model did not manage. */
+  heard: Record<Id, { text: string; result: Comparison | null; model: string }>;
   /** By roadmap and language. */
   layers: Record<string, Translation>;
   /** The language that a roadmap is read in, where it is not its own. */
@@ -142,6 +157,8 @@ let state: Asides = {
   code: {},
   words: {},
   asked: [],
+  told: [],
+  heard: {},
   unknown: [],
   wishes: [],
   failed: [],
@@ -271,7 +288,7 @@ export const lookAt = (next: Focus) => {
 /** For a program that works through everything that is asked for, one piece at a time. */
 export interface Piece {
   roadmap: Id;
-  kind: "texts" | "terms" | "code" | "word";
+  kind: "texts" | "terms" | "code" | "word" | "tell";
   /** Texts that are there already, of all that belong to this part. */
   done: number;
   total: number;
@@ -488,6 +505,26 @@ const wordPiece = (wish: WordWish, project: Project | undefined): Piece => ({
     };
   },
 });
+const tellPiece = (wish: TellWish, project: Project | undefined): Piece => ({
+  roadmap: wish.roadmap,
+  kind: "tell",
+  done: 0,
+  total: 1,
+  model: project?.model,
+  run: async (services, model) => {
+    const result = await compareExplanation(wish, services);
+    return () => {
+      const told = state.told.filter((x) => x !== wish);
+      const heard = { ...state.heard, [wish.block]: { text: wish.text, result, model } };
+      change({ told, heard });
+      return Promise.resolve();
+    };
+  },
+});
+export const askToCompare = (wish: TellWish) =>
+  change({ told: [wish, ...state.told.filter((x) => x.block !== wish.block)] });
+export const dropTold = (block: Id) =>
+  change({ told: state.told.filter((x) => x.block !== block) });
 export const askWord = (wish: WordWish) => {
   const key = wishKey(wish);
   if (state.asked.some((x) => wishKey(x) === key)) return;
@@ -524,7 +561,7 @@ export const wordOf = (
 };
 /** What is asked for beside the lessons, in the order in which it is made. */
 export const waitingPieces = (
-  { wishes, asked }: Asides,
+  { wishes, asked, told }: Asides,
   projects: readonly Project[],
   contents: Readonly<Record<Id, Content>>,
 ) => {
@@ -534,6 +571,7 @@ export const waitingPieces = (
   return {
     wishes,
     asked,
+    told,
     terms: terms && { roadmap: terms.roadmap, language: terms.to, parts: terms.left },
     texts: texts?.left.length
       ? {
@@ -558,6 +596,8 @@ export const nextPiece = (
   const [word] = state.asked;
   // One word takes a few seconds, and somebody has a finger on it.
   if (word) return wordPiece(word, projectOf(word.roadmap));
+  const [told] = state.told;
+  if (told) return tellPiece(told, projectOf(told.roadmap));
   const [wish] = state.wishes;
   if (wish) return codePiece(wish, projectOf(wish.roadmap));
   if (!focus) return null;

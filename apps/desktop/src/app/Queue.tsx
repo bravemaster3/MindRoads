@@ -25,6 +25,7 @@ import {
   minutesFor,
   pause,
   readIn,
+  leaveTold,
   leaveWord,
   resume,
   run,
@@ -59,7 +60,7 @@ const useRows = () => {
     const names = new Map(projects.map((p) => [p.id, named(p)]));
     const stepTitle = (p: Project | undefined, id: Id | undefined) =>
       (p && plannedSteps(p).find((s) => s.id === id)?.title) ?? "";
-    const { wishes, asked, texts, terms } = waitingPieces(asides, projects, contents);
+    const { wishes, asked, told, texts, terms } = waitingPieces(asides, projects, contents);
     const rows: Row[] = [];
     const taskRow = (group: Task[], current: boolean): Row => {
       const { roadmap, kind, auto } = group[0]!;
@@ -130,6 +131,17 @@ const useRows = () => {
         steps: [],
         lessons: 0,
         act: { label: t("queue.leave"), run: () => void leaveWord(wish) },
+        movable: false,
+      });
+    for (const wish of told)
+      rows.push({
+        key: `tell ${wish.block}`,
+        roadmap: wish.roadmap,
+        title: t("queue.tell"),
+        steps: [],
+        note: wish.prompt,
+        lessons: 0,
+        act: { label: t("queue.leave"), run: () => void leaveTold(wish.block) },
         movable: false,
       });
     for (const wish of wishes)

@@ -1,4 +1,4 @@
-import type { Project } from "@mindroads/engine";
+import { lessonText, type Project } from "@mindroads/engine";
 import type { Content, Id, Step } from "@mindroads/format";
 import { directionOf } from "@mindroads/i18n";
 import type { StepLook } from "@mindroads/renderers";
@@ -8,7 +8,7 @@ import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { codeOf, useAsides, useReading } from "./asides.ts";
 import { CODE_LANGUAGES, LANGUAGES, languageIn } from "./languages.ts";
-import { follow, readIn, resume, showCodeIn, translateAgain, useMaker } from "./maker.ts";
+import { compare, follow, readIn, resume, showCodeIn, translateAgain, useMaker } from "./maker.ts";
 import { nameOf as nameOfModel, useModels } from "./models.ts";
 import { SeeQueue } from "./SeeQueue.tsx";
 import { ClickLanguage } from "./WordBox.tsx";
@@ -151,6 +151,53 @@ export const ReadIn = ({
       )}
     </div>
   );
+};
+
+/** The model compares what a learner explains with the points that belong to it. */
+export const useCompare = (
+  roadmap: Id,
+  step: Step,
+  language: string,
+): StepLook["compare"] | undefined => {
+  const { t } = useT();
+  const { told, heard } = useAsides();
+  const { installed } = useModels();
+  const { aside, problem } = useMaker();
+  const reads = aside?.kind === "tell";
+  const canAsk = inDesktopApp && installed.length > 0;
+  return useMemo(() => {
+    if (!canAsk) return undefined;
+    return (b) => {
+      const waits = told.some((x) => x.block === b.id);
+      const last = waits ? undefined : heard[b.id];
+      return {
+        told: last?.result ? { ...last.result, text: last.text } : null,
+        waits: waits && problem === null,
+        failed: last?.result === null || (waits && problem !== null),
+        note: waits ? (
+          <p>
+            {problem
+              ? t("make.problem", { reason: problem.reason })
+              : t(reads ? "tell.reads" : "click.waits")}
+          </p>
+        ) : last ? (
+          <small>
+            {last.result ? t("tell.by", { model: nameOfModel(last.model) }) : t("tell.failed")}
+          </small>
+        ) : null,
+        send: (text) =>
+          void compare({
+            roadmap,
+            block: b.id,
+            prompt: b.prompt,
+            points: b.mustMention,
+            text,
+            lesson: lessonText(step),
+            language,
+          }),
+      };
+    };
+  }, [canAsk, told, heard, problem, reads, roadmap, step, language, t]);
 };
 
 /** What stands above each snippet: its language, and the way to another one. */

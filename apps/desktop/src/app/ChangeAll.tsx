@@ -213,14 +213,3 @@ export const ChangeAll = ({ project }: { project: Project }) => {
     </>
   );
 };
-
-/** On the plan and on the map. Closed, so that the map stays in sight. */
-export const ChangeAllSection = ({ project }: { project: Project }) => {
-  const { t } = useT();
-  return (
-    <details className="mr-tools mr-all">
-      <summary>{t("all.title")}</summary>
-      <ChangeAll project={project} />
-    </details>
-  );
-};

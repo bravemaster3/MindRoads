@@ -463,10 +463,10 @@ button.mr-go {
   display: block;
   color: var(--mr-ink-soft);
 }
-#plan-again li small {
+[data-tool="replan"] li small {
   color: var(--mr-ink-soft);
 }
-#plan-again li li small {
+[data-tool="replan"] li li small {
   display: block;
 }
 .mr-given details {
@@ -612,15 +612,54 @@ button.mr-go {
 .mr-all > .mr-sheet-actions {
   margin-block-start: var(--mr-space-4);
 }
-.mr-all > summary {
-  display: list-item;
-  min-height: 28px;
-  cursor: pointer;
-  font-size: 1.1rem;
-  font-weight: 700;
+.mr-all[hidden] {
+  display: none;
 }
-.mr-all[open] > summary {
-  margin-block-end: var(--mr-space-4);
+.mr-toolrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mr-space-2);
+}
+.mr-toolrow button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--mr-space-4);
+  border: 0;
+  border-radius: 14px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 650;
+  gap: var(--mr-space-2);
+}
+.mr-toolrow button::after {
+  width: 0.45em;
+  height: 0.45em;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  content: "";
+  transform: translateY(-25%) rotate(45deg);
+}
+.mr-toolrow button[aria-expanded="true"] {
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+}
+.mr-toolrow button[aria-expanded="true"]::after {
+  transform: translateY(25%) rotate(225deg);
+}
+.mr-toolrow ~ .mr-all {
+  margin-block-start: var(--mr-space-3);
+}
+.mr-waits {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mr-sun);
+}
+[aria-expanded="true"] > .mr-waits {
+  background: currentcolor;
 }
 .mr-tools h3 {
   font-weight: 700;

@@ -13,7 +13,6 @@ import {
   type Project,
 } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
-import { useState } from "react";
 import { useT } from "../i18n.tsx";
 import { AskForm, GivenList, useAsk } from "./Ask.tsx";
 import { NeedsModel } from "./ChangeAll.tsx";
@@ -22,11 +21,10 @@ import { SeeQueue } from "./SeeQueue.tsx";
 import { givenWords, Working } from "./Working.tsx";
 
 /** Another plan for a roadmap that is written, so that it can follow a curriculum. */
-export const PlanAgain = ({ project }: { project: Project }) => {
+export const PlanAgain = ({ project, onDone }: { project: Project; onDone: () => void }) => {
   const { t } = useT();
   const { running, job } = useMaker();
   const { id, revision, paused } = project;
-  const [open, setOpen] = useState(revision !== null);
   const ask = useAsk(revision?.failed ? revision.wish : "");
   const ready = isRevisionReady(project);
   const doing =
@@ -38,13 +36,7 @@ export const PlanAgain = ({ project }: { project: Project }) => {
   const lessons = steps.filter((s) => fate(s) !== "stays").length;
   const leave = () => void (doing ? editNow : edit)(id, dropRevision);
   return (
-    <details
-      id="plan-again"
-      className="mr-tools mr-all"
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary>{t("replan.title")}</summary>
+    <>
       {(!revision || revision.failed) && (
         <>
           <NeedsModel />
@@ -166,7 +158,7 @@ export const PlanAgain = ({ project }: { project: Project }) => {
             <Button
               kind="primary"
               onClick={() => {
-                setOpen(false);
+                onDone();
                 ask.clear();
                 void edit(id, acceptRevision).then(() => run(id));
               }}
@@ -179,6 +171,6 @@ export const PlanAgain = ({ project }: { project: Project }) => {
           </Button>
         </div>
       )}
-    </details>
+    </>
   );
 };

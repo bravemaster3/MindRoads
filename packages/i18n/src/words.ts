@@ -7,7 +7,7 @@ import { catalogues, directionOf, type MessageKey, type Translator } from "./ind
  * the language of the lesson, not in that of the app. For a language without a catalogue a model
  * translates them, so they are given to it as plain texts, one for each plural form.
  */
-const AROUND = /^(?:block|practice|claim|visual|video|test|help|step|sheet|lab\.map)\./;
+const AROUND = /^(?:block|practice|claim|visual|video|test|tell|help|step|sheet|lab\.map)\./;
 const MORE: readonly MessageKey[] = [
   "sure.ask",
   "sure.guess",
@@ -29,8 +29,8 @@ const MORE: readonly MessageKey[] = [
   "alone.allRight",
   "alone.missed",
 ];
-/** Only the screens for trying things out show these. */
-const NOT_SHOWN = /^lab\.map\.(?:title|drawn|label|list)$/;
+/** The app says these itself, or only the screens for trying things out show these. */
+const NOT_SHOWN = /^(?:lab\.map\.(?:title|drawn|label|list)|tell\.(?:reads|by|failed))$/;
 export const LESSON_KEYS = (Object.keys(en) as MessageKey[]).filter(
   (k) => (AROUND.test(k) || MORE.includes(k)) && !NOT_SHOWN.test(k),
 );

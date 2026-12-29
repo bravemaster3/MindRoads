@@ -177,6 +177,48 @@
   outline: none;
 }
 .mr-actions,
+.mr-tell {
+  display: grid;
+  gap: var(--mr-space-2);
+  justify-items: start;
+}
+.mr-tell label {
+  font-weight: 650;
+}
+.mr-tell textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--mr-space-3);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 14px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+  resize: vertical;
+}
+.mr-step .mr-told {
+  display: grid;
+  margin-block: var(--mr-space-4) var(--mr-space-2);
+  padding: 0;
+  gap: var(--mr-space-3);
+  list-style: none;
+}
+.mr-told li {
+  padding-inline-start: var(--mr-space-3);
+  border-inline-start: 4px solid var(--mr-rule);
+}
+.mr-told li[data-said="yes"] {
+  border-color: var(--mr-good);
+}
+.mr-told li[data-said="wrong"] {
+  border-color: var(--mr-error);
+}
+.mr-told :is(q, span) {
+  display: block;
+}
+.mr-told q {
+  color: var(--mr-ink-soft);
+}
 .mr-selfmark {
   display: flex;
   flex-wrap: wrap;

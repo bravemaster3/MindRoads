@@ -4,8 +4,6 @@ import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Button, Notice } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Speaking, useT } from "../i18n.tsx";
-import { AddSteps } from "./AddSteps.tsx";
-import { ChangeAllSection } from "./ChangeAll.tsx";
 import { coverColour } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
@@ -14,7 +12,7 @@ import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
 import { useReading, useWords } from "./asides.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
-import { PlanAgain } from "./PlanAgain.tsx";
+import { RoadmapTools } from "./RoadmapTools.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { StepSheet } from "./StepSheet.tsx";
 
@@ -94,9 +92,7 @@ export const RoadmapPage = ({
         </Notice>
       )}
       {project && <Shorten project={project} />}
-      {changeable && <ChangeAllSection project={changeable} />}
-      {changeable && <AddSteps project={changeable} />}
-      {changeable && <PlanAgain project={changeable} />}
+      {changeable && <RoadmapTools project={changeable} />}
       <SkillMap
         stages={stages}
         links={roadmap.links}

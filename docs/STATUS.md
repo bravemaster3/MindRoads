@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
+Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
 
 ## Done
 
@@ -22,7 +22,9 @@ Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks withou
 - Requests can hold links and long texts ([record](decisions/0015-links-and-course-plans.md)). The app reads a link as soon as it is typed or pasted, shows what it read, and does not start before every page was read or left out. The model takes the points out of a curriculum, with the words of the page as proof.
 - Files can be uploaded, and the files behind a link are offered: PDF, Word, PowerPoint and plain text. Old exams are read question by question, with their official answers, and what they ask most gets the most lessons ([record](decisions/0017-files-and-old-exams.md)).
 - What the learner says at the start about the lessons themselves ("give the French word in brackets") is found by the model, copied word for word, and shown with the plan as wishes for every lesson. They can be changed or taken out before anything is written.
-- Click or tap a word in a lesson and a box shows it in a language the learner knows: from words that the model prepared for the lesson, from Wiktionary and Wikipedia, or from the model for that sentence. Select an expression or whole sentences, and those are translated. On a phone the box is a sheet at the bottom. One language for all roadmaps ([record](decisions/0018-click-a-word.md)). It replaced the terms in brackets. Not tried on a real phone, and the prepared words and sentences not yet with a real model.
+- Click or tap a word in a lesson and a box shows it in a language the learner knows: from words that the model prepared for the lesson, from Wiktionary and Wikipedia, or from the model for that sentence. Select an expression or whole sentences, and those are translated. On a phone the box is a sheet at the bottom. One language for all roadmaps ([record](decisions/0018-click-a-word.md)). It replaced the terms in brackets. Not tried on a real phone. With Gemma 4 12B, sentences took 1 to 3 seconds and were right in the 6 that were tried.
+- Explaining an idea in own words, in any language: the model says which points are there, which are missing and what is wrong, with the words of the learner as proof ([record](decisions/0019-explaining-back.md)).
+- What can be done with a whole roadmap (change all steps, add steps, plan it again) stands in one row, and one opens below it at a time.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next
@@ -30,7 +32,6 @@ Updated: 2026-12-28. **Phase 3 has begun: reviews, help styles and checks withou
 The rest of Phase 3:
 
 - The tutor, with the first and the fourth step of the hint ladder (a question back, and a similar worked example). It needs the tests that it cannot be talked into the answer.
-- Explaining back in own words, compared by the model. Today the learner compares alone.
 - Projects at the end of stages in roadmaps that the app makes, and less help in later steps.
 
 The rest of Phase 2:

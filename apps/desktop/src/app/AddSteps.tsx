@@ -7,7 +7,6 @@ import {
   type Project,
 } from "@mindroads/engine";
 import { Button, Notice } from "@mindroads/ui";
-import { useState } from "react";
 import { useT } from "../i18n.tsx";
 import { AskForm, useAsk } from "./Ask.tsx";
 import { NeedsModel } from "./ChangeAll.tsx";
@@ -16,11 +15,10 @@ import { SeeQueue } from "./SeeQueue.tsx";
 import { givenWords, Working } from "./Working.tsx";
 
 /** For what a roadmap does not teach yet. The steps that are there stay as they are. */
-export const AddSteps = ({ project }: { project: Project }) => {
+export const AddSteps = ({ project, onDone }: { project: Project; onDone: () => void }) => {
   const { t } = useT();
   const { running, job } = useMaker();
   const { id, addition, paused } = project;
-  const [open, setOpen] = useState(addition !== null);
   const ask = useAsk(addition?.wish ?? "");
   const steps = addition?.stage?.steps;
   const planning =
@@ -30,12 +28,7 @@ export const AddSteps = ({ project }: { project: Project }) => {
   /** The answer to a question that was taken back must not come after all. */
   const leave = () => void (planning ? editNow : edit)(id, dropAddition);
   return (
-    <details
-      className="mr-tools mr-all"
-      open={open}
-      onToggle={(e) => setOpen(e.currentTarget.open)}
-    >
-      <summary>{t("add.title")}</summary>
+    <>
       {(!addition || addition.failed) && (
         <>
           <NeedsModel />
@@ -97,7 +90,7 @@ export const AddSteps = ({ project }: { project: Project }) => {
             <Button
               kind="primary"
               onClick={() => {
-                setOpen(false);
+                onDone();
                 ask.clear();
                 void edit(id, acceptAddition).then(() => run(id));
               }}
@@ -108,6 +101,6 @@ export const AddSteps = ({ project }: { project: Project }) => {
           <Button onClick={leave}>{t(steps ? "add.other" : "change.cancel")}</Button>
         </div>
       )}
-    </details>
+    </>
   );
 };

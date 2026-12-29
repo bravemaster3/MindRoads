@@ -44,6 +44,7 @@ export type RenderKey =
   | "block.yourAnswer"
   | "block.explainBack"
   | "block.mention"
+  | `tell.${"yours" | "go" | "yes" | "partly" | "no" | "wrong" | "all"}`
   | "block.project"
   | "block.resource"
   | "block.warning"

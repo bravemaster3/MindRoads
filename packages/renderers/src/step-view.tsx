@@ -12,6 +12,7 @@ import {
 import "./renderers.css";
 import { Button, Notice } from "@mindroads/ui";
 import {
+  useEffect,
   useCallback,
   useId,
   useLayoutEffect,
@@ -39,6 +40,24 @@ export interface StepLook {
         shows: string,
       ) => { visual: Snippet; head: ReactNode; note: ReactNode } | null)
     | undefined;
+  /** Somebody who compares an explanation with its points. Without one the learner does it. */
+  compare?:
+    | ((question: Extract<Block, { type: "explain_back" }>) => {
+        told: Told | null;
+        waits: boolean;
+        /** It did not work, so the learner compares. */
+        failed: boolean;
+        note: ReactNode;
+        send: (text: string) => void;
+      })
+    | undefined;
+}
+/** What a reader of an explanation found in it. */
+export interface Told {
+  /** The words that it is about. */
+  text: string;
+  points: readonly { point: string; said: "yes" | "partly" | "no"; quote: string }[];
+  mistakes: readonly { quote: string; why: string }[];
 }
 type Snippet = Extract<Visual, { type: "code" }>;
 
@@ -644,6 +663,98 @@ const cardsOf = (blocks: readonly Block[]): Block[][] =>
     return cards;
   }, []);
 
+const LONGEST_TOLD = 3000;
+/** In own words. Afterwards the points are open, and the mark of the learner is the last word. */
+const ExplainBack = ({
+  block: b,
+  look,
+  onAnswer,
+}: {
+  block: Extract<Block, { type: "explain_back" }>;
+  look: StepLook;
+  onAnswer?: OnAnswer | undefined;
+}) => {
+  const { say } = look;
+  const id = useId();
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState("");
+  // Only while a learner answers, and not where a step is looked over.
+  const reader = onAnswer && look.compare?.(b);
+  const told = reader?.told?.text === sent && sent ? reader.told : null;
+  const all = told !== null && !told.mistakes.length && told.points.every((p) => p.said === "yes");
+  const answer = useRef(onAnswer);
+  useEffect(() => {
+    answer.current = onAnswer;
+  });
+  useEffect(() => {
+    if (told) answer.current?.({ right: all, hints: 0, shown: false });
+  }, [told, all]);
+  const alone = !reader || reader.failed || told !== null;
+  return (
+    <>
+      <h2>{say("block.explainBack")}</h2>
+      <RichText text={b.prompt} />
+      {reader && (
+        <form
+          className="mr-tell"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const words = text.trim();
+            if (!words) return;
+            setSent(words);
+            reader.send(words);
+          }}
+        >
+          <label htmlFor={id}>{say("tell.yours")}</label>
+          <textarea
+            id={id}
+            rows={5}
+            dir="auto"
+            maxLength={LONGEST_TOLD}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <Button
+            type="submit"
+            kind={told ? "secondary" : "primary"}
+            disabled={!text.trim() || (reader.waits && text.trim() === sent)}
+          >
+            {say("tell.go")}
+          </Button>
+        </form>
+      )}
+      <div role="status">
+        {told && (
+          <>
+            {all && <p>{say("tell.all")}</p>}
+            <ul className="mr-told">
+              {told.points.map((p) => (
+                <li key={p.point} data-said={p.said}>
+                  <strong>{say(`tell.${p.said}`)}</strong> <InlineText text={p.point} />
+                  {p.quote && <q dir="auto">{p.quote}</q>}
+                </li>
+              ))}
+              {told.mistakes.map((m) => (
+                <li key={m.quote} data-said="wrong">
+                  <strong>{say("tell.wrong")}</strong> <q dir="auto">{m.quote}</q>
+                  <span>{m.why}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        {sent && reader?.note}
+      </div>
+      {alone && !told && (
+        <Reveal label={say("block.mention")}>
+          <Items items={b.mustMention} />
+        </Reveal>
+      )}
+      {alone && <SelfMark say={say} onAnswer={onAnswer} />}
+    </>
+  );
+};
+
 export const BlockView = ({
   block: b,
   sources,
@@ -717,16 +828,7 @@ export const BlockView = ({
         <Practice id={b.id} exercise={b.exercise} look={look} onAnswer={onAnswer} help={help} />
       );
     case "explain_back":
-      return (
-        <>
-          <h2>{say("block.explainBack")}</h2>
-          <RichText text={b.prompt} />
-          <Reveal label={say("block.mention")}>
-            <Items items={b.mustMention} />
-          </Reveal>
-          <SelfMark say={say} onAnswer={onAnswer} />
-        </>
-      );
+      return <ExplainBack block={b} look={look} onAnswer={onAnswer} />;
     case "project":
       return (
         <>
