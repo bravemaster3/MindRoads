@@ -1,0 +1,40 @@
+{
+  "name": "@mindroads/hub",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@huggingface/tokenizers": "0.3.0",
+    "@mindroads/format": "workspace:*",
+    "@mindroads/i18n": "workspace:*",
+    "@mindroads/learning": "workspace:*",
+    "@mindroads/renderers": "workspace:*",
+    "@mindroads/ui": "workspace:*",
+    "@react-router/node": "^8.5.5",
+    "better-auth": "^1.7.32",
+    "hono": "^5.0.6",
+    "isbot": "^5.2.10",
+    "nodemailer": "^11.4.1",
+    "onnxruntime-web": "1.31.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@react-router/dev": "^8.5.5",
+    "@types/nodemailer": "*",
+    "@types/pg": "^8.0.0",
+    "vite": "^8.4.5"
+  },
+  "scripts": {
+    "build": "react-router build",
+    "local": "react-router build && tsx src/server/local.ts"
+  }
+}

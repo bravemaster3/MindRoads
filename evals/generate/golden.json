@@ -1,0 +1,20 @@
+[
+  { "topic": "Sensors and electronics", "language": "en", "level": "starter" },
+  { "topic": "Ownership and borrowing in Rust", "language": "en", "level": "intermediate" },
+  { "topic": "Everyday French for a week in Paris", "language": "en", "level": "starter" },
+  { "topic": "Orbital mechanics", "language": "en", "level": "intermediate" },
+  { "topic": "Bayesian statistics", "language": "en", "level": "advanced" },
+  { "topic": "SQL for analysing data", "language": "en", "level": "starter" },
+  { "topic": "Reading and writing jazz harmony", "language": "en", "level": "intermediate" },
+  { "topic": "How vaccines work", "language": "en", "level": "starter" },
+  { "topic": "Réparer son vélo", "language": "fr", "level": "starter" },
+  { "topic": "La Révolution française", "language": "fr", "level": "intermediate" },
+  { "topic": "Faire son pain au levain", "language": "fr", "level": "starter" },
+  { "topic": "Fotografía nocturna", "language": "es", "level": "intermediate" },
+  { "topic": "Contabilidad para un negocio pequeño", "language": "es", "level": "starter" },
+  { "topic": "Lineare Algebra", "language": "de", "level": "starter" },
+  { "topic": "أساسيات الخط العربي", "language": "ar", "level": "starter" },
+  { "topic": "تاريخ الأندلس", "language": "ar", "level": "intermediate" },
+  { "topic": "日本の茶道", "language": "ja", "level": "starter" },
+  { "topic": "Kilimo cha mboga nyumbani", "language": "sw", "level": "starter" }
+]

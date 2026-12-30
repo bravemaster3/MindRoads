@@ -1,0 +1,410 @@
+.hub-top,
+.hub-foot,
+.hub-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1200px;
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+a {
+  color: var(--mr-accent);
+}
+.hub-skip {
+  position: absolute;
+  inset-inline-start: -999px;
+}
+.hub-skip:focus {
+  inset-inline-start: 16px;
+}
+main:focus {
+  outline: none;
+}
+.hub-top {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mr-space-3);
+}
+.hub-brand {
+  color: var(--mr-ink);
+  font: 750 1.35rem var(--mr-font-display);
+  text-decoration: none;
+}
+.hub-top nav,
+.hub-foot,
+.hub-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--mr-space-4);
+}
+.hub-top nav a,
+.hub-foot a,
+.hub-row a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 600;
+}
+.hub-top nav {
+  justify-content: flex-end;
+}
+.hub-top nav a,
+.hub-foot a {
+  color: var(--mr-ink-soft);
+}
+.hub-foot {
+  padding-block: var(--mr-space-8);
+  font-size: var(--mr-text-small);
+}
+.hub-page {
+  display: grid;
+  align-content: start;
+  gap: var(--mr-space-4);
+  min-height: 60vh;
+  padding-block: var(--mr-space-4) var(--mr-space-12);
+}
+.hub-page > * {
+  min-width: 0;
+  margin-block: 0;
+}
+.hub-page > h2 {
+  margin-block-start: var(--mr-space-4);
+}
+.hub-page h1 {
+  max-width: 24ch;
+  font-size: var(--mr-text-display);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.hub-page li {
+  overflow-wrap: anywhere;
+}
+.hub-narrow {
+  max-width: 720px;
+}
+.hub-reader {
+  max-width: 1000px;
+}
+.hub-intro {
+  max-width: var(--mr-measure);
+  color: var(--mr-ink-soft);
+}
+.hub-search,
+.hub-form {
+  display: grid;
+  gap: var(--mr-space-2);
+}
+.hub-search > div {
+  display: flex;
+  max-width: 640px;
+  gap: var(--mr-space-2);
+}
+.hub-search label,
+.hub-form > label {
+  font-weight: 600;
+}
+.hub-form > label:not(:first-of-type) {
+  margin-block-start: var(--mr-space-2);
+}
+:is(.hub-search, .hub-form) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--mr-control);
+  padding: var(--mr-space-2) var(--mr-space-3);
+  border: 1px solid var(--mr-rule);
+  border-radius: var(--mr-radius-small);
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+}
+.hub-form .mr-button {
+  justify-self: start;
+  margin-block-start: var(--mr-space-2);
+}
+.hub-form small {
+  color: var(--mr-ink-soft);
+}
+.hub-form .hub-check {
+  display: flex;
+  align-items: start;
+  gap: var(--mr-space-2);
+  font-weight: 400;
+}
+.hub-check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin: 0;
+}
+.hub-cards {
+  display: grid;
+  padding: 0;
+  gap: var(--mr-space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  list-style: none;
+}
+.hub-cards li {
+  position: relative;
+  display: grid;
+  align-content: start;
+  padding: var(--mr-space-6);
+  border-block-start: 12px solid var(--cover);
+  border-radius: var(--mr-radius);
+  background: var(--mr-surface);
+  gap: var(--mr-space-2);
+}
+.hub-cards :is(h3, p) {
+  margin: 0;
+}
+.hub-cards h3 a {
+  color: var(--mr-ink);
+  text-decoration: none;
+}
+/* The whole card is the link, with one name for a screen reader. */
+.hub-cards h3 a::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+}
+.hub-facts {
+  color: var(--mr-ink-soft);
+  font-size: var(--mr-text-small);
+}
+.hub-head {
+  padding: clamp(18px, 3vw, 32px);
+  border-radius: var(--mr-radius-large);
+  background: var(--cover);
+  color: var(--mr-on-cover);
+}
+.hub-head h1 {
+  margin: 0;
+}
+.hub-head p {
+  max-width: var(--mr-measure);
+}
+.hub-head :focus-visible {
+  outline-color: var(--mr-on-cover);
+}
+.hub-go {
+  display: inline-flex;
+  min-height: 48px;
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--mr-space-2) 24px;
+  border-radius: 28px;
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+.hub-note,
+.hub-preview,
+.hub-test {
+  padding: var(--mr-space-4);
+  border-radius: var(--mr-radius);
+  background: var(--mr-surface);
+}
+.hub-note {
+  border-inline-start: 4px solid var(--mr-accent);
+}
+.hub-preview :is(h2, h3),
+.hub-test h2 {
+  margin-block: 0 var(--mr-space-2);
+}
+.hub-preview h2 {
+  font-size: var(--mr-text-large);
+}
+.hub-list a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+}
+summary {
+  padding-block: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hub-row {
+  justify-content: space-between;
+}
+.hub-form label:has(> textarea, > input:not([type="checkbox"], [type="radio"])) {
+  display: grid;
+  font-weight: 600;
+  gap: 4px;
+}
+.hub-form > div:has(> textarea) {
+  display: grid;
+  gap: 4px;
+}
+textarea {
+  /* As tall as its text, where the browser knows this. */
+  field-sizing: content;
+  resize: vertical;
+}
+.hub-count {
+  min-width: 22px;
+  box-sizing: border-box;
+  padding-inline: 6px;
+  margin-inline-start: 6px;
+  border-radius: 11px;
+  background: var(--mr-sun);
+  color: var(--mr-on-sun);
+  font-size: var(--mr-text-small);
+  text-align: center;
+}
+.hub-said {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.hub-along {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2) var(--mr-space-4);
+}
+.hub-along > p {
+  margin: 0;
+  font-weight: 600;
+}
+.hub-start {
+  justify-content: flex-start;
+}
+.hub-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mr-space-2);
+}
+.hub-change,
+.hub-clash {
+  padding: var(--mr-space-4);
+  border: 0;
+  border-radius: var(--mr-radius);
+  background: var(--mr-surface);
+}
+.hub-change :is(h2, h3, h4, p) {
+  margin-block: 0 var(--mr-space-2);
+}
+.hub-change h4 {
+  color: var(--mr-ink-soft);
+  font-size: var(--mr-text-small);
+}
+.hub-words {
+  max-width: var(--mr-measure);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.hub-words ins {
+  border-block-end: 2px solid var(--mr-good);
+  color: var(--mr-good);
+  font-weight: 600;
+  text-decoration: none;
+}
+.hub-words del {
+  color: var(--mr-error);
+}
+.hub-drawings {
+  display: grid;
+  gap: var(--mr-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.hub-drawings figure {
+  min-width: 0;
+  margin: 0;
+}
+.hub-clash {
+  min-width: 0;
+}
+.hub-clash label > span {
+  min-width: 0;
+}
+.hub-clash label {
+  display: flex;
+  gap: var(--mr-space-2);
+  padding-block: var(--mr-space-2);
+}
+.hub-clash label > span > * {
+  display: block;
+}
+.hub-clash input[type="radio"] {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+}
+.hub-talk {
+  padding-block-start: var(--mr-space-6);
+  border-block-start: 1px solid var(--mr-rule);
+}
+.hub-talk ul,
+.hub-notices {
+  display: grid;
+  padding: 0;
+  gap: var(--mr-space-3);
+  list-style: none;
+}
+.hub-talk ul ul {
+  margin-block-start: var(--mr-space-3);
+  margin-inline-start: clamp(12px, 4vw, 32px);
+}
+.hub-comment,
+.hub-notices li {
+  padding: var(--mr-space-3) var(--mr-space-4);
+  border-radius: var(--mr-radius);
+  background: var(--mr-surface);
+  scroll-margin-block-start: var(--mr-space-4);
+}
+.hub-comment[data-solved="true"] {
+  border-inline-start: 4px solid var(--mr-good);
+}
+.hub-comment:target {
+  outline: 3px solid var(--mr-accent);
+}
+.hub-comment p {
+  margin-block: 0 var(--mr-space-1);
+}
+.hub-solved {
+  color: var(--mr-good);
+  font-weight: 600;
+}
+.hub-small {
+  justify-content: flex-start;
+}
+.hub-small :is(a, button) {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mr-ink-soft);
+  font: 600 var(--mr-text-small) var(--mr-font);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.hub-notices li[data-new="true"] {
+  border-inline-start: 4px solid var(--mr-accent);
+}
+.hub-notices p {
+  margin-block: var(--mr-space-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+/* On a phone the name stands above the links, so that these fit into one or two rows. */
+@media (max-width: 560px) {
+  .hub-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .hub-top nav {
+    justify-content: flex-start;
+  }
+}

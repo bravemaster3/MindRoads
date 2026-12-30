@@ -1,0 +1,12 @@
+# Only for scripts/check-deploy.ts: an open port, and a mailbox instead of real mail.
+services:
+  hub:
+    ports:
+      - "127.0.0.1:4280:3000"
+    environment:
+      SEARCH_ACROSS_LANGUAGES: "true"
+    mem_limit: 1g
+  mail:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:4281:8025"

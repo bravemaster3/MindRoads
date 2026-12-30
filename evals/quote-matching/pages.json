@@ -1,0 +1,32 @@
+{
+  "en": [
+    "https://en.wikipedia.org/wiki/Orbital_mechanics",
+    "https://en.wikipedia.org/wiki/Bread",
+    "https://science.nasa.gov/learn/basics-of-space-flight/chapter3-1/",
+    "https://www.gutenberg.org/files/1228/1228-h/1228-h.htm"
+  ],
+  "fr": [
+    "https://fr.wikipedia.org/wiki/Photosynth%C3%A8se",
+    "https://fr.wikipedia.org/wiki/Piano",
+    "https://fr.wikipedia.org/wiki/R%C3%A9volution_fran%C3%A7aise",
+    "https://fr.wikibooks.org/wiki/Photographie"
+  ],
+  "sv": [
+    "https://sv.wikipedia.org/wiki/Fotosyntes",
+    "https://sv.wikipedia.org/wiki/Sverige",
+    "https://sv.wikipedia.org/wiki/Piano",
+    "https://sv.wikipedia.org/wiki/Vatten"
+  ],
+  "ar": [
+    "https://ar.wikipedia.org/wiki/%D9%85%D8%A7%D8%A1",
+    "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%A3%D8%B1%D8%B6",
+    "https://ar.wikipedia.org/wiki/%D8%AE%D8%A8%D8%B2",
+    "https://ar.wikipedia.org/wiki/%D8%A8%D9%8A%D8%A7%D9%86%D9%88"
+  ],
+  "ja": [
+    "https://ja.wikipedia.org/wiki/%E5%85%89%E5%90%88%E6%88%90",
+    "https://ja.wikipedia.org/wiki/%E5%9C%B0%E7%90%83",
+    "https://ja.wikipedia.org/wiki/%E3%83%94%E3%82%A2%E3%83%8E",
+    "https://ja.wikipedia.org/wiki/%E3%83%91%E3%83%B3"
+  ]
+}

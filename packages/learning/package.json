@@ -1,0 +1,15 @@
+{
+  "name": "@mindroads/learning",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "ts-fsrs": "^6.0.1",
+    "zod": "^4.6.7",
+    "@mindroads/format": "workspace:*"
+  }
+}

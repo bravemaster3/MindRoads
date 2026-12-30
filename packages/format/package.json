@@ -1,0 +1,15 @@
+{
+  "name": "@mindroads/format",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "ulid": "^3.0.2",
+    "zod": "^4.6.7"
+  }
+}

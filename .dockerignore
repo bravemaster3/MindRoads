@@ -1,0 +1,16 @@
+# Only what apps/hub/Dockerfile copies may get in.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!packages
+!apps/hub
+!infra/*.sh
+**/node_modules
+**/build
+**/dist
+**/.react-router
+**/.env*
+**/*.test.ts
+**/*.test.tsx

@@ -1,0 +1,29 @@
+{
+  "name": "@mindroads/renderers",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.tsx"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "@xyflow/react": "^13.1.0",
+    "elkjs": "^0.12.2",
+    "katex": "^0.19.1",
+    "mermaid": "^13.0.0",
+    "vega": "^6.4.3",
+    "vega-lite": "^6.5.0",
+    "vega-interpreter": "^2.3.3",
+    "jsxgraph": "^1.14.4",
+    "abcjs": "^6.7.3",
+    "smiles-drawer": "^2.4.2",
+    "maplibre-gl": "^6.23.1",
+    "dompurify": "^3.5.2",
+    "shiki": "^4.8.2",
+    "@mindroads/format": "workspace:*",
+    "@mindroads/ui": "workspace:*"
+  }
+}
