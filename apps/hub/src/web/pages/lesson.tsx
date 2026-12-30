@@ -122,8 +122,9 @@ const Reader = () => {
   };
   return (
     <div className="hub-page hub-reader">
-      <p>
+      <p className="hub-back">
         <Link to={`/road/${road.id}${at}`}>{t("step.toMap")}</Link>
+        <span lang={road.language}>{road.title}</span>
       </p>
       {testing ? (
         <StepTest
@@ -157,7 +158,7 @@ const Reader = () => {
           </p>
         </StepView>
       )}
-      <nav className="hub-row" aria-label={t("step.onward")}>
+      <nav className="hub-row hub-onward" aria-label={t("step.onward")}>
         {before && (
           <Link to={`/road/${road.id}/${before.id}${at}`}>
             {t("step.before", { title: before.title })}

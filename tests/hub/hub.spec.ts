@@ -7,7 +7,7 @@ import { edit } from "../../packages/format/src/testing.ts";
 import { examples } from "../../apps/desktop/src/examples/index.ts";
 
 const shots = process.env["SHOTS"];
-const WIDTHS = [360, 768, 1440];
+const WIDTHS = [320, 360, 768, 1024, 1440, 1920];
 
 /** No page may be wider than the screen or break the rules for accessibility, at any size. */
 const look = async (page: Page, name: string) => {
@@ -345,6 +345,22 @@ test("the pages around it, in both languages", async ({ page }) => {
   // It is remembered.
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+});
+
+test("light or dark can be chosen, and is remembered", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Light or dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.goto("/rules");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  // The choice counts more than the device.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.getByRole("button", { name: "Light or dark" }).click();
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
 });
 
 test("a form on another site cannot act here", async ({ request }) => {

@@ -1,6 +1,7 @@
 import { Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { hub } from "../../server/context.ts";
 import { lineOf, markRead, noticesOf } from "../../server/notices.ts";
+import { Empty } from "../layout.tsx";
 import { signedIn } from "../server.ts";
 import { about, localeIn, useT } from "../words.ts";
 
@@ -21,7 +22,7 @@ export default function Messages() {
   return (
     <div className="hub-page hub-narrow">
       <h1>{t("hub.news")}</h1>
-      {notices.length === 0 && <p>{t("hub.newsNone")}</p>}
+      {notices.length === 0 && <Empty>{t("hub.newsNone")}</Empty>}
       <ul className="hub-notices">
         {notices.map((n) => (
           <li key={n.id} data-new={!n.read}>

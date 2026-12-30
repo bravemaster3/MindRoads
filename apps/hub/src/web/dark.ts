@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from "react";
 
-const dark = "(prefers-color-scheme: dark)";
+const root = () => document.documentElement;
+/** Whether the page is dark now. public/theme.js decides it, and writes it on the page. */
 export const useDark = () =>
   useSyncExternalStore(
     (listener) => {
-      const query = matchMedia(dark);
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
+      const watch = new MutationObserver(listener);
+      watch.observe(root(), { attributes: true, attributeFilter: ["data-theme"] });
+      return () => watch.disconnect();
     },
-    () => matchMedia(dark).matches,
+    () => root().dataset["theme"] === "dark",
     () => false,
   );

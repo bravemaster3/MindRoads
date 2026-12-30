@@ -1,5 +1,6 @@
 import { Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { hub } from "../../server/context.ts";
+import { Contact, TextPage } from "../layout.tsx";
 import { about, localeIn, useT } from "../words.ts";
 
 /** Change it together with the text. */
@@ -10,33 +11,35 @@ export const loader = ({ context }: LoaderFunctionArgs) => {
   return { name, email, site: new URL(HUB_URL).host };
 };
 export const meta: MetaFunction = ({ matches }) => about(localeIn(matches).t("hub.terms"));
-const BEFORE = ["free", "account", "yours"] as const;
-const AFTER = ["check", "as", "remove", "end", "change"] as const;
+const PARTS = [
+  "free",
+  "account",
+  "yours",
+  "rules",
+  "check",
+  "as",
+  "remove",
+  "end",
+  "change",
+] as const;
 
 export default function Terms() {
   const { t, locale } = useT();
   const { name, email, site } = useLoaderData<typeof loader>();
   const date = new Date(SINCE).toLocaleDateString(locale, { dateStyle: "long", timeZone: "UTC" });
+  const parts = PARTS.map((id) => ({
+    id,
+    title: t(`hub.terms.title.${id}`),
+    body: (
+      <>
+        {t(`hub.terms.${id}`)} {id === "rules" && <Link to="/rules">{t("hub.rules")}</Link>}
+        {id === "change" && t("hub.terms.date", { date })}
+      </>
+    ),
+  }));
   return (
-    <div className="hub-page hub-narrow">
-      <h1>{t("hub.terms")}</h1>
-      <p>{t("hub.terms.start", { site })}</p>
-      <ul>
-        {BEFORE.map((x) => (
-          <li key={x}>{t(`hub.terms.${x}`)}</li>
-        ))}
-        <li>
-          {t("hub.terms.rules")} <Link to="/rules">{t("hub.rules")}</Link>
-        </li>
-        {AFTER.map((x) => (
-          <li key={x}>{t(`hub.terms.${x}`)}</li>
-        ))}
-      </ul>
-      <p>{t("hub.terms.date", { date })}</p>
-      <h2>{t("hub.contact")}</h2>
-      <p>
-        {name}, <a href={`mailto:${email}`}>{email}</a>
-      </p>
-    </div>
+    <TextPage title={t("hub.terms")} start={t("hub.terms.start", { site })} parts={parts} cover={5}>
+      <Contact name={name} email={email} />
+    </TextPage>
   );
 }

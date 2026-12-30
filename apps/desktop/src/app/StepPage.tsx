@@ -1,10 +1,10 @@
 import type { Content, Id, Step } from "@mindroads/format";
 import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
-import { Button } from "@mindroads/ui";
+import { Button, coverColour } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Speaking, useT } from "../i18n.tsx";
-import { RoadArt, coverColour } from "./Cover.tsx";
+import { RoadArt } from "./Cover.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { useChangeable, writeNext } from "./maker.ts";
 import { following, nextAfter, numbersOf } from "./next.ts";

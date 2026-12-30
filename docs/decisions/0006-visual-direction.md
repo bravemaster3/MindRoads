@@ -22,3 +22,12 @@ The owner asked that maps and drawings can be explored, for deep subjects too.
 - **Format, new and optional:** `topics` on a step (label and short explanation, at most 10), and `detail` on the nodes of concept maps, flows and mind maps. Older files stay valid.
 - **Flows are drawn like concept maps** (React Flow and ELK) instead of by Mermaid, so that their boxes can be chosen. Mermaid now only draws sequences.
 - The marked keys of a keyboard sound. The tones are made on the device.
+
+## 2026-12-30: the hub
+
+The owner asked for an attractive base for the whole site that later pages can build on.
+
+- **The map is the look everywhere.** The first screen has a drawn map, every roadmap the same cover as in the app (`Stations` is now in `packages/ui`), and the rules, privacy and terms are stops on a line.
+- **Pages are made of a few parts** in `apps/hub/src/web/layout.tsx`: `TextPage`, `Contact`, `Empty`, `Metro`, `Mark`. The list of classes stands at the top of `hub.css`. Still no gradients.
+- **Light or dark** follows the device until somebody presses the button. The choice stays in the browser.
+- The tests look at every page from 320 to 1920 px, light and dark.

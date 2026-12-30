@@ -1,5 +1,6 @@
 import { useLoaderData, type LoaderFunctionArgs, type MetaFunction } from "react-router";
 import { hub } from "../../server/context.ts";
+import { Contact, TextPage } from "../layout.tsx";
 import { about, localeIn, useT } from "../words.ts";
 
 export const loader = ({ context }: LoaderFunctionArgs) => {
@@ -24,18 +25,17 @@ const FACTS = [
 
 export default function Privacy() {
   const { t } = useT();
-  const contact = useLoaderData<typeof loader>();
+  const { name, email, sender } = useLoaderData<typeof loader>();
+  const parts = FACTS.map((id) => ({
+    id,
+    title: t(`hub.privacy.title.${id}`),
+    body: t(`hub.privacy.${id}`),
+  }));
   return (
-    <div className="hub-page hub-narrow">
-      <h1>{t("hub.privacy")}</h1>
-      {FACTS.map((f) => (
-        <p key={f}>{t(`hub.privacy.${f}`)}</p>
-      ))}
-      <h2>{t("hub.contact")}</h2>
-      <p>
-        {contact.name}, <a href={`mailto:${contact.email}`}>{contact.email}</a>
-      </p>
-      {contact.sender && <p>{t("hub.privacy.sender", { name: contact.sender })}</p>}
-    </div>
+    <TextPage title={t("hub.privacy")} start={t("hub.privacy.start")} parts={parts} cover={6}>
+      <Contact name={name} email={email}>
+        {sender && <p>{t("hub.privacy.sender", { name: sender })}</p>}
+      </Contact>
+    </TextPage>
   );
 }

@@ -15,6 +15,7 @@ import { MAIL_CHOICES, chooseMail, mailChoices, type MailChoice } from "../../se
 import { cleanName, setName, sharedBy } from "../../server/sharing.ts";
 import { alongWith } from "../../server/talk.ts";
 import { Cards } from "../cards.tsx";
+import { Empty } from "../layout.tsx";
 import { askAccounts, cookiesOf, signedIn, textOf } from "../server.ts";
 import { about, localeIn, useT } from "../words.ts";
 
@@ -141,30 +142,32 @@ export default function Account() {
         </ul>
       )}
       <h2>{t("hub.yours")}</h2>
-      {cards.length > 0 ? <Cards cards={cards} /> : <p>{t("hub.yoursNone")}</p>}
+      {cards.length > 0 ? <Cards cards={cards} /> : <Empty>{t("hub.yoursNone")}</Empty>}
       <h2>{t("hub.data")}</h2>
-      <p>
-        <a href="/account/data" download="mindroads-account.json">
-          {t("hub.download")}
-        </a>
-      </p>
-      <Form method="post">
-        <button className="mr-button" data-kind="secondary" name="do" value="leave">
-          {t("hub.leave")}
-        </button>
-      </Form>
-      <details>
-        <summary>{t("hub.delete")}</summary>
-        <p>{t("hub.deleteNote")}</p>
-        <Form method="post" className="hub-form">
-          <label className="hub-check">
-            <input type="checkbox" name="sure" required /> {t("hub.deleteSure")}
-          </label>
-          <button className="mr-button" data-kind="secondary" name="do" value="delete">
-            {t("hub.deleteNow")}
+      <div className="hub-panel">
+        <p>
+          <a href="/account/data" download="mindroads-account.json">
+            {t("hub.download")}
+          </a>
+        </p>
+        <Form method="post">
+          <button className="mr-button" data-kind="secondary" name="do" value="leave">
+            {t("hub.leave")}
           </button>
         </Form>
-      </details>
+        <details>
+          <summary>{t("hub.delete")}</summary>
+          <p>{t("hub.deleteNote")}</p>
+          <Form method="post" className="hub-form">
+            <label className="hub-check">
+              <input type="checkbox" name="sure" required /> {t("hub.deleteSure")}
+            </label>
+            <button className="mr-button" data-kind="secondary" name="do" value="delete">
+              {t("hub.deleteNow")}
+            </button>
+          </Form>
+        </details>
+      </div>
     </div>
   );
 }

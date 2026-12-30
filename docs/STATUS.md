@@ -40,6 +40,7 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 The rest of Phase 5:
 
 - Signing in with Google and GitHub, and sending through Resend, were not tried with real accounts. The rest of these parts has tests.
+- The hub has its own look: a drawn map, covers with stations, pages of text with stops, light or dark by choice. The parts are in `apps/hub/src/web/layout.tsx` and `hub.css`. Pages of text were not read by a lawyer.
 - On a server, search across languages is off unless `SEARCH_ACROSS_LANGUAGES` is set, because it takes 500 MB of memory.
 - The hub has no public address yet, so the Share button asks for one. A build can know it with `VITE_HUB_URL`.
 - Categories and filters, and roadmaps from the hub inside the app.

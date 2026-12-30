@@ -1,10 +1,9 @@
 import { plannedSteps, type Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import { SkillMap, type SkillStage } from "@mindroads/renderers";
-import { Button, Info, Notice } from "@mindroads/ui";
+import { Button, Info, Notice, coverColour } from "@mindroads/ui";
 import { useMemo, useState, type CSSProperties } from "react";
 import { Speaking, useT } from "../i18n.tsx";
-import { coverColour } from "./Cover.tsx";
 import { ExamCard } from "./ExamPage.tsx";
 import { roadmapHref, stepHref } from "./Home.tsx";
 import { saveFile } from "./library.ts";
