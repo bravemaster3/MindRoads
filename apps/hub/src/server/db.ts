@@ -170,6 +170,44 @@ const MIGRATIONS: { name: string; sql: string }[] = [
         created_at timestamptz not null default now()
       );`,
   },
+  {
+    name: "0004-kept-and-apps",
+    sql: `
+      -- Copies that somebody keeps here for themselves. Apart from the shared ones on purpose: no
+      -- search, card or list of others ever reads this table.
+      create table kept (
+        key text primary key,
+        profile_id text not null references profiles(id) on delete cascade,
+        roadmap_id text not null,
+        file bytea not null,
+        title text not null,
+        summary text not null,
+        language text not null,
+        level text not null,
+        hours real not null,
+        steps integer not null,
+        open boolean not null default false,
+        updated_at timestamptz not null default now(),
+        unique (profile_id, roadmap_id)
+      );
+      -- An app that waits until its person says yes in the browser.
+      create table app_links (
+        code text primary key,
+        secret text not null unique,
+        name text not null,
+        profile_id text references profiles(id) on delete cascade,
+        created_at timestamptz not null default now()
+      );
+      create table app_keys (
+        id text primary key,
+        profile_id text not null references profiles(id) on delete cascade,
+        name text not null,
+        secret text not null unique,
+        created_at timestamptz not null default now(),
+        used_at timestamptz not null default now()
+      );
+      create index app_keys_of on app_keys (profile_id);`,
+  },
 ];
 
 /** Two servers that start together wait for each other. */

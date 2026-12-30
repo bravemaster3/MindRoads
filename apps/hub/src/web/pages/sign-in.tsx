@@ -1,5 +1,6 @@
 import {
   Form,
+  Link,
   data,
   redirect,
   useActionData,
@@ -13,6 +14,7 @@ import type { MessageKey } from "@mindroads/i18n";
 import { z } from "zod";
 import { LINK_MINUTES } from "../../server/auth.ts";
 import { hub } from "../../server/context.ts";
+import { Logo, Metro } from "../layout.tsx";
 import { askAccounts, cookiesOf, nextOf, personOf, textOf } from "../server.ts";
 import { about, localeIn, useT } from "../words.ts";
 
@@ -79,49 +81,59 @@ export default function SignIn() {
       ? t(ERRORS[error] ?? "hub.signIn.failed")
       : null;
   return (
-    <div className="hub-page hub-narrow">
-      <h1>{t("hub.signIn")}</h1>
-      <p>{t("hub.signInNote")}</p>
-      {problem && (
-        <p role="alert" className="hub-note">
-          {problem}
-        </p>
-      )}
-      {(methods.google || methods.github) && (
-        <Form method="post" className="hub-form">
-          <label className="hub-check">
-            <input type="checkbox" name="age" required /> {t("hub.age")}
-          </label>
-          {(["google", "github"] as const).map(
-            (name) =>
-              methods[name] && (
-                <button
-                  key={name}
-                  className="mr-button"
-                  data-kind="primary"
-                  name="with"
-                  value={name}
-                  disabled={busy}
-                >
-                  {t(`hub.${name}`)}
-                </button>
-              ),
-          )}
-          <small>{t("hub.signInMail")}</small>
-        </Form>
-      )}
-      {methods.email && (
-        <Form method="post" className="hub-form">
-          <label htmlFor="email">{t("hub.email")}</label>
-          <input id="email" name="email" type="email" autoComplete="email" required />
-          <label className="hub-check">
-            <input type="checkbox" name="age" required /> {t("hub.age")}
-          </label>
-          <button className="mr-button" data-kind="secondary" disabled={busy}>
-            {t("hub.sendLink")}
-          </button>
-        </Form>
-      )}
+    <div className="hub-page hub-split">
+      <div className="hub-split-art">
+        <Metro />
+        <p>{t("hub.hero")}</p>
+      </div>
+      <div className="hub-split-form">
+        <h1>{t("hub.signIn")}</h1>
+        <p>{t("hub.signInNote")}</p>
+        {problem && (
+          <p role="alert" className="hub-note">
+            {problem}
+          </p>
+        )}
+        {(methods.google || methods.github) && (
+          <Form method="post" className="hub-form">
+            <label className="hub-check">
+              <input type="checkbox" name="age" required /> {t("hub.age")}
+            </label>
+            {(["google", "github"] as const).map(
+              (name) =>
+                methods[name] && (
+                  <button
+                    key={name}
+                    className="mr-button"
+                    data-kind="secondary"
+                    name="with"
+                    value={name}
+                    disabled={busy}
+                  >
+                    <Logo of={name} /> {t(`hub.${name}`)}
+                  </button>
+                ),
+            )}
+            <small>{t("hub.signInMail")}</small>
+            <small>
+              <Link to="/terms">{t("hub.terms")}</Link> ·{" "}
+              <Link to="/privacy">{t("hub.privacy")}</Link>
+            </small>
+          </Form>
+        )}
+        {methods.email && (
+          <Form method="post" className="hub-form">
+            <label htmlFor="email">{t("hub.email")}</label>
+            <input id="email" name="email" type="email" autoComplete="email" required />
+            <label className="hub-check">
+              <input type="checkbox" name="age" required /> {t("hub.age")}
+            </label>
+            <button className="mr-button" data-kind="secondary" disabled={busy}>
+              {t("hub.sendLink")}
+            </button>
+          </Form>
+        )}
+      </div>
     </div>
   );
 }

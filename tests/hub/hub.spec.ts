@@ -7,7 +7,7 @@ import { edit } from "../../packages/format/src/testing.ts";
 import { examples } from "../../apps/desktop/src/examples/index.ts";
 
 const shots = process.env["SHOTS"];
-const WIDTHS = [360, 768, 1440];
+const WIDTHS = [320, 360, 768, 1024, 1440, 1920];
 
 /** No page may be wider than the screen or break the rules for accessibility, at any size. */
 const look = async (page: Page, name: string) => {
@@ -323,6 +323,82 @@ test("from the Share button of the app to a public roadmap, through signing in",
   await expect(page.getByText("What the app sent is gone")).toBeVisible();
 });
 
+test("the app is connected, keeps a roadmap for its person, and opens it by a link", async ({
+  page,
+  browser,
+}) => {
+  const errors = listen(page);
+  const content = await examples.bread();
+  const { title } = content.roadmap;
+  const file = Buffer.from(await writeRoadmapFile(content));
+  const stranger = await (await browser.newContext()).newPage();
+  const app = stranger.request;
+  const started = await app.post("/api/v1/app/start", { data: "Ada PC" });
+  const { code, secret, url } = (await started.json()) as Record<string, string>;
+  const finish = () => app.post("/api/v1/app/finish", { data: secret! });
+  expect((await finish()).status()).toBe(202);
+
+  await signIn(page, "cy@example.org");
+  await page.goto("/mine");
+  await expect(page.getByText("Nothing here yet")).toBeVisible();
+  await look(page, "mine-empty");
+  await page.goto(url!);
+  await expect(page.getByText(code!)).toBeVisible();
+  await expect(page.getByText("Ada PC")).toBeVisible();
+  await look(page, "connect");
+  await page.getByRole("button", { name: "Yes, connect it" }).click();
+  await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
+
+  const { key } = (await (await finish()).json()) as { key: string };
+  expect((await finish()).status()).toBe(410);
+  const headers = { authorization: `Bearer ${key}` };
+  const me = await app.get("/api/v1/app/me", { headers });
+  expect(await me.json()).toMatchObject({ email: "cy@example.org", news: 0 });
+  expect((await app.get("/api/v1/app/me")).status()).toBe(401);
+  expect((await app.post("/api/v1/app/keep", { data: file })).status()).toBe(401);
+  const kept = await app.post("/api/v1/app/keep", { data: file, headers });
+  const { path } = (await kept.json()) as { path: string };
+
+  // Their own list shows it. Nobody else finds or opens it.
+  await page.goto("/mine");
+  await expect(page.getByText("Only you see this")).toBeVisible();
+  await look(page, "mine");
+  await page.getByRole("link", { name: title }).click();
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await look(page, "kept");
+  expect((await app.get(path)).status()).toBe(404);
+  expect((await app.get(`${path}/file`)).status()).toBe(404);
+  const first = content.roadmap.stages[0]!.stepIds[0]!;
+  expect((await app.get(`${path}/${first}`)).status()).toBe(404);
+
+  await page.getByRole("button", { name: "Let people with the link read it" }).click();
+  const link = await page.getByLabel("The link").inputValue();
+  await look(page, "kept-link");
+  await stranger.goto(link);
+  await expect(stranger.getByRole("heading", { level: 1 })).toHaveText(title);
+  await expect(stranger.getByText("Somebody gave you this link.")).toBeVisible();
+  await expect(stranger.getByRole("button", { name: "Close the link" })).toHaveCount(0);
+  await stranger.goto(`${path}/${first}`);
+  await expect(stranger.getByRole("heading", { level: 1 })).toContainText(
+    content.steps[first]!.title,
+  );
+  await look(stranger, "kept-lesson");
+
+  await page.getByRole("button", { name: "Close the link" }).click();
+  await expect(page.getByRole("heading", { name: "Only you see this" })).toBeVisible();
+  expect((await app.get(link)).status()).toBe(404);
+
+  // From private to everybody goes through the same page as every sharing.
+  await page.getByRole("link", { name: "Share with everybody" }).click();
+  await expect(page.getByRole("heading", { name: "This becomes public" })).toBeVisible();
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "Disconnect" }).click();
+  await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
+  expect((await app.get("/api/v1/app/me", { headers })).status()).toBe(401);
+  expect(errors).toEqual([]);
+});
+
 test("without scripts, a lesson can still be found and read", async ({ browser }) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
   await page.goto("/");
@@ -335,6 +411,8 @@ test("the pages around it, in both languages", async ({ page }) => {
   await look(page, "rules");
   await page.goto("/privacy");
   await look(page, "privacy");
+  await page.goto("/terms");
+  await look(page, "terms");
   await page.goto("/sign-in");
   await look(page, "sign-in");
   await page.getByRole("link", { name: "Français" }).click();
@@ -343,6 +421,22 @@ test("the pages around it, in both languages", async ({ page }) => {
   // It is remembered.
   await page.goto("/");
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+});
+
+test("light or dark can be chosen, and is remembered", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Light or dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.goto("/rules");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  // The choice counts more than the device.
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.getByRole("button", { name: "Light or dark" }).click();
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
 });
 
 test("a form on another site cannot act here", async ({ request }) => {

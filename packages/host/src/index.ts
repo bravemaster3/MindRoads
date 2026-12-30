@@ -1,6 +1,6 @@
 /**
  * Everything the TypeScript side may ask of the computer it runs on (SPEC 4.4). Only abilities
- * that exist are listed. Secrets and file dialogs join when their phase builds them.
+ * that exist are listed. File dialogs join when their phase builds them.
  */
 export interface FetchedPage {
   /** Address after redirects. */
@@ -10,9 +10,25 @@ export interface FetchedPage {
   fetchedAt: string;
 }
 
-/** Hands a file to the hub and opens the page there, in the browser of the learner. */
+export interface HubPerson {
+  name: string | null;
+  email: string;
+  /** Messages that were not read yet. */
+  news: number;
+}
+/** The key to the account stays in the key store of the system. This side never sees it. */
 export interface HubLink {
+  /** Without an account: hands a file over and opens the page there, in the browser. */
   send(hub: string, file: Uint8Array): Promise<void>;
+  /** Opens the page to sign in, and gives back the code to compare. */
+  connect(hub: string): Promise<string>;
+  /** True once the person said yes there. Throws when it is too late. */
+  connected(hub: string): Promise<boolean>;
+  me(hub: string): Promise<HubPerson | null>;
+  /** Puts a private copy online. Gives back the path of its page. */
+  keep(hub: string, file: Uint8Array): Promise<string>;
+  open(hub: string, path: string): Promise<void>;
+  leave(hub: string): Promise<void>;
 }
 
 export interface PageFetcher {

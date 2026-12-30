@@ -1,5 +1,5 @@
 import { createTranslator } from "@mindroads/i18n";
-import { SkillMap, type SkillStage } from "@mindroads/renderers";
+import { Stations } from "@mindroads/ui";
 import { useMemo } from "react";
 import {
   Form,
@@ -8,7 +8,6 @@ import {
   redirect,
   useActionData,
   useLoaderData,
-  useNavigate,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
@@ -18,6 +17,7 @@ import { authorsOf, copy, suggestionsOf } from "../../server/improve.ts";
 import { ShareError, read, withdraw } from "../../server/sharing.ts";
 import { goAlong, isAlong, questionCounts } from "../../server/talk.ts";
 import { Facts, coverOf } from "../cards.tsx";
+import { RoadMap, outlineOf } from "../map.tsx";
 import { useDone } from "../progress.ts";
 import { localeOf, named, personOf, signedIn, textOf } from "../server.ts";
 import { about, useT } from "../words.ts";
@@ -65,12 +65,7 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     mine: person?.profile.id === keeperId,
     road: { stages, links, outcomes, assumedKnowledge, title, summary, language },
     // Only the outline. The lessons come one at a time.
-    steps: Object.fromEntries(
-      Object.values(content.steps).map(({ id, title, minutes, topics = [] }) => [
-        id,
-        { title, minutes, topics },
-      ]),
-    ),
+    steps: outlineOf(content.steps),
   };
 };
 export const action = async (asked: ActionFunctionArgs) => {
@@ -107,7 +102,6 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function Road() {
   const { t, locale } = useT();
-  const navigate = useNavigate();
   const { card, versions, shown, mine, road, steps, origin, companions, ...more } =
     useLoaderData<typeof loader>();
   const { authors, suggestions, questions, along, me, sources } = more;
@@ -117,36 +111,22 @@ export default function Road() {
   const next = order.find((id) => !done.includes(id));
   const at = shown === card.version ? "" : `?version=${shown}`;
   const to = (id: string) => `/road/${card.id}/${id}${at}`;
-  const stages = useMemo(
-    (): SkillStage[] =>
-      road.stages.map((stage) => ({
-        id: stage.id,
-        title: stage.title,
-        steps: stage.stepIds.map((id) => {
-          const step = steps[id]!;
-          const state = done.includes(id) ? "done" : id === next ? "next" : "todo";
-          return {
-            id,
-            title: step.title,
-            number: order.indexOf(id) + 1,
-            note: [
-              t("step.minutes", { count: step.minutes }),
-              ...(questions[id] ? [t("hub.questions", { count: questions[id] })] : []),
-            ].join(" "),
-            state,
-            stateLabel: t(`lab.map.${state}`),
-            topics: step.topics,
-          };
-        }),
-      })),
-    [road, steps, done, next, order, questions, t],
-  );
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return (
     <div className="hub-page">
       <header className="hub-head" style={coverOf(card.id)} lang={road.language}>
+        <div className="hub-head-art">
+          <Stations
+            id={card.id}
+            count={order.length}
+            done={order.filter((id) => done.includes(id)).length}
+          />
+        </div>
         <h1>{road.title}</h1>
         <p>{road.summary}</p>
+        <div lang={locale}>
+          <Facts card={card} />
+        </div>
         {done.length > 0 && (
           <p lang={locale}>
             {t("hub.finished", {
@@ -168,9 +148,6 @@ export default function Road() {
           <Link to={`/road/${card.id}`}>{t("hub.toNewest")}</Link>
         </p>
       )}
-      <p className="hub-facts">
-        <Facts card={card} />
-      </p>
       <p className="hub-facts">
         {t("hub.keptBy", { name: card.keeper ?? t("hub.nobody") })} · {t("hub.unchecked")}
       </p>
@@ -196,111 +173,114 @@ export default function Road() {
         </Form>
         <small>{t("hub.alongNote")}</small>
       </section>
-      <div lang={road.language}>
-        <SkillMap
-          stages={stages}
-          links={road.links}
-          label={t("road.map")}
-          onOpen={(id) => void navigate(to(id))}
-        />
-      </div>
-      <details>
-        <summary>{t("hub.asList")}</summary>
-        <ol className="hub-list" lang={road.language}>
-          {order.map((id) => (
-            <li key={id}>
-              <Link to={to(id)}>{steps[id]!.title}</Link>
-            </li>
-          ))}
-        </ol>
-      </details>
-      {road.outcomes.length > 0 && (
-        <section>
-          <h2>{t("road.outcomes")}</h2>
-          <ul lang={road.language}>
-            {road.outcomes.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {sources.length > 0 && (
-        <details>
-          <summary>{t("hub.sources", { count: sources.length })}</summary>
-          <ul className="hub-list">
-            {sources.map((s) => (
-              <li key={s.id}>
-                <a href={s.url} rel="noreferrer nofollow ugc" target="_blank">
-                  {s.title}
-                </a>
-                {s.publisher && <small> {s.publisher}</small>}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <section>
-        <h2>{t("hub.suggestions")}</h2>
-        {suggestions.length === 0 && <p>{t("hub.suggestionsNone")}</p>}
-        <ul>
-          {suggestions.map((s) => (
-            <li key={s.id}>
-              <Link to={`/road/${card.id}/suggestions/${s.id}`}>{s.message}</Link>{" "}
-              <small>
-                {t("hub.by", { name: s.author ?? t("hub.nobody") })}, {t(`hub.state.${s.state}`)}
-              </small>
-            </li>
-          ))}
-        </ul>
-        <p className="hub-row hub-start">
-          <Link to={`/road/${card.id}/suggest`}>{t("hub.suggest")}</Link>
-          <a href={`/road/${card.id}/file${at}`} download>
-            {t("hub.toFile")}
-          </a>
-        </p>
-        {problem && (
-          <p role="alert" className="hub-note">
-            {t(`hub.problem.${problem}`)}
-          </p>
-        )}
-        <details>
-          <summary>{t("hub.copy")}</summary>
-          <p>{t("hub.copyNote")}</p>
-          <Form method="post" className="hub-form">
-            {me && !me.name && (
-              <label>
-                {t("hub.name")}
-                <input name="name" minLength={2} maxLength={60} required />
-              </label>
+      <RoadMap road={road} steps={steps} done={done} questions={questions} to={to} />
+      <div className="hub-panels">
+        <div>
+          {road.outcomes.length > 0 && (
+            <section className="hub-panel">
+              <h2>{t("road.outcomes")}</h2>
+              <ul className="hub-ticks" lang={road.language}>
+                {road.outcomes.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <details className="hub-panel">
+            <summary>{t("hub.asList")}</summary>
+            <ol className="hub-list" lang={road.language}>
+              {order.map((id) => (
+                <li key={id}>
+                  <Link to={to(id)}>{steps[id]!.title}</Link>
+                </li>
+              ))}
+            </ol>
+          </details>
+          {sources.length > 0 && (
+            <details className="hub-panel">
+              <summary>{t("hub.sources", { count: sources.length })}</summary>
+              <ul className="hub-list">
+                {sources.map((s) => (
+                  <li key={s.id}>
+                    <a href={s.url} rel="noreferrer nofollow ugc" target="_blank">
+                      {s.title}
+                    </a>
+                    {s.publisher && <small> {s.publisher}</small>}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+        <div>
+          <section className="hub-panel">
+            <h2>{t("hub.suggestions")}</h2>
+            {suggestions.length === 0 && <p>{t("hub.suggestionsNone")}</p>}
+            <ul>
+              {suggestions.map((s) => (
+                <li key={s.id}>
+                  <Link to={`/road/${card.id}/suggestions/${s.id}`}>{s.message}</Link>{" "}
+                  <small>
+                    {t("hub.by", { name: s.author ?? t("hub.nobody") })},{" "}
+                    {t(`hub.state.${s.state}`)}
+                  </small>
+                </li>
+              ))}
+            </ul>
+            <p className="hub-row hub-start">
+              <Link to={`/road/${card.id}/suggest`}>{t("hub.suggest")}</Link>
+              <a href={`/road/${card.id}/file${at}`} download>
+                {t("hub.toFile")}
+              </a>
+            </p>
+            {problem && (
+              <p role="alert" className="hub-note">
+                {t(`hub.problem.${problem}`)}
+              </p>
             )}
-            <button className="mr-button" data-kind="secondary" name="do" value="copy">
-              {t("hub.copy")}
-            </button>
-          </Form>
-        </details>
-      </section>
-      <section>
-        <h2>{t("hub.versions")}</h2>
-        <ol className="hub-versions" reversed>
-          {versions.map((v) => (
-            <li key={v.number}>
-              <Link to={v.number === card.version ? `/road/${card.id}` : `?version=${v.number}`}>
-                {t("hub.version", { number: v.number })}
-              </Link>{" "}
-              {v.message}
-              <small>
-                {" "}
-                {v.author ?? t("hub.nobody")}, {date.format(new Date(v.date))}
-              </small>{" "}
-              {v.number > 1 && (
-                <Link to={`/road/${card.id}/changes?from=${v.number - 1}&to=${v.number}`}>
-                  {t("hub.changed")}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
+            <details>
+              <summary>{t("hub.copy")}</summary>
+              <p>{t("hub.copyNote")}</p>
+              <Form method="post" className="hub-form">
+                {me && !me.name && (
+                  <label>
+                    {t("hub.name")}
+                    <input name="name" minLength={2} maxLength={60} required />
+                  </label>
+                )}
+                <button className="mr-button" data-kind="secondary" name="do" value="copy">
+                  {t("hub.copy")}
+                </button>
+              </Form>
+            </details>
+          </section>
+          <section className="hub-panel">
+            <h2>{t("hub.versions")}</h2>
+            <ol className="hub-versions" reversed>
+              {versions.map((v) => (
+                <li key={v.number}>
+                  <Link
+                    to={v.number === card.version ? `/road/${card.id}` : `?version=${v.number}`}
+                  >
+                    {t("hub.version", { number: v.number })}
+                  </Link>{" "}
+                  {v.message}
+                  <small>
+                    {" "}
+                    {v.author ?? t("hub.nobody")}, {date.format(new Date(v.date))}
+                  </small>{" "}
+                  {v.number > 1 && (
+                    <Link to={`/road/${card.id}/changes?from=${v.number - 1}&to=${v.number}`}>
+                      {t("hub.changed")}
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      </div>
       <p className="hub-facts">
         {t("hub.licence")} <Link to={`/road/${card.id}/report`}>{t("hub.report")}</Link>
       </p>

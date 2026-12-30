@@ -1,11 +1,13 @@
 import { isFinished } from "@mindroads/engine";
 import { APP_NAME } from "@mindroads/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { Lab, isLabPage } from "../lab/Lab.tsx";
 import { useDark } from "../theme.ts";
 import "./app.css";
+import { useAccount, useKeptOnline } from "./account.ts";
+import { AccountPage } from "./AccountPage.tsx";
 import { ExamPage } from "./ExamPage.tsx";
 import { Home } from "./Home.tsx";
 import { useLibrary, type Entry } from "./library.ts";
@@ -50,6 +52,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   if (inDesktopApp && hash.startsWith("#/new"))
     return <NewPage topic={decode(hash.slice("#/new/".length))} />;
   if (inDesktopApp && hash === "#/models") return <ModelsPage />;
+  if (inDesktopApp && hash === "#/account") return <AccountPage />;
   return <Home entries={entries} />;
 };
 
@@ -68,12 +71,21 @@ const Shell = ({ hash }: { hash: string }) => {
   const learning = useProgress();
   // Read again after a file was opened.
   const files = useLibrary(hash);
-  const made = Object.values(maker.contents).map((content) => ({ content, own: true }));
   // The project knows more than a file that was saved from it.
-  const entries =
-    files && maker.loaded && learning.loaded
-      ? [...made, ...files.filter((f) => !maker.contents[f.content.roadmap.id])]
-      : null;
+  const ready = maker.loaded && learning.loaded;
+  const { contents } = maker;
+  const entries = useMemo(
+    () =>
+      files && ready
+        ? [
+            ...Object.values(contents).map((content) => ({ content, own: true })),
+            ...files.filter((f) => !contents[f.content.roadmap.id]),
+          ]
+        : null,
+    [files, ready, contents],
+  );
+  const { person } = useAccount();
+  useKeptOnline(entries, maker.running);
   return (
     <>
       <header className="mr-top">
@@ -102,6 +114,11 @@ const Shell = ({ hash }: { hash: string }) => {
         {inDesktopApp && (
           <a href="#/models" className="mr-plain">
             {t("models.title")}
+          </a>
+        )}
+        {inDesktopApp && (
+          <a href="#/account" className="mr-plain">
+            {t(person ? "account.title" : "account.in")}
           </a>
         )}
         <a href="#map" className="mr-plain">

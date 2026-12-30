@@ -15,7 +15,8 @@ const models = "../../.cache/meaning";
 await mkdir(folder, { recursive: true });
 const base = await smallDatabase(`${folder}/database`);
 const settings = settingsFrom({
-  HUB_URL: `http://localhost:${port}`,
+  // Another address is for trying what happens behind a proxy.
+  HUB_URL: process.env["HUB_URL"] ?? `http://localhost:${port}`,
   PORT: port,
   DATABASE_URL: base.url,
   DATABASE_CONNECTIONS: "1",

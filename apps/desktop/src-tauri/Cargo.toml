@@ -12,6 +12,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+keyring-core = "1.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 getrandom = "0.4"
 encoding_rs = "0.8"
@@ -27,7 +28,14 @@ ts-rs = "12"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "gpu"] }
 sha2 = { version = "0.11.3", default-features = false }
 
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
+
 [target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1", default-features = false }
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Performance"] }
 
 [profile.release]

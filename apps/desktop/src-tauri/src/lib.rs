@@ -5,6 +5,7 @@ mod hub;
 mod install;
 mod jobs;
 mod model;
+mod secrets;
 mod store;
 #[cfg(windows)]
 mod together;
@@ -14,6 +15,7 @@ use tauri::{Manager, RunEvent};
 pub fn run() {
     tauri::Builder::default()
         .manage(model::ModelState::default())
+        .manage(hub::Waiting::default())
         .manage(install::InstallState::default())
         .invoke_handler(tauri::generate_handler![
             model::model_list,
@@ -29,6 +31,12 @@ pub fn run() {
             fetch::fetch_file,
             fetch::open_link,
             hub::send_to_hub,
+            hub::hub_connect,
+            hub::hub_connected,
+            hub::hub_me,
+            hub::hub_keep,
+            hub::hub_open,
+            hub::hub_leave,
             store::store_list,
             store::store_put,
             store::store_remove,

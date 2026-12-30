@@ -402,6 +402,9 @@ export const forgetName = async (db: Database, user: string) => {
   const mine = "(select id from profiles where user_id = $1)";
   await db.query(`delete from companions where profile_id = ${mine}`, [user]);
   await db.query(`delete from notices where profile_id = ${mine}`, [user]);
+  // What only they saw goes with them, and their apps are signed out.
+  for (const table of ["kept", "app_links", "app_keys"])
+    await db.query(`delete from ${table} where profile_id = ${mine}`, [user]);
   await db.query(
     `update profiles set name = null, mail_direct = false, mail_weekly = false, mail_news = false
      where user_id = $1`,

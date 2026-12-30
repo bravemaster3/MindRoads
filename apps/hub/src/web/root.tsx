@@ -2,6 +2,7 @@ import { APP_NAME, SUPPORT_URL, directionOf } from "@mindroads/i18n";
 import {
   Link,
   Links,
+  NavLink,
   Meta,
   Outlet,
   Scripts,
@@ -16,6 +17,7 @@ import type { ReactNode } from "react";
 import { hub } from "../server/context.ts";
 import { unread } from "../server/notices.ts";
 import { localeOf, personOf } from "./server.ts";
+import { Mark, Metro, ThemeButton } from "./layout.tsx";
 import { useT } from "./words.ts";
 import "@mindroads/ui/tokens.css";
 import "./hub.css";
@@ -59,49 +61,71 @@ export const Layout = ({ children }: { children: ReactNode }) => {
         <a className="hub-skip" href="#main">
           {t("hub.skip")}
         </a>
-        <header className="hub-top">
-          <Link className="hub-brand" to="/">
-            {APP_NAME}
-          </Link>
-          <nav aria-label={t("hub.nav")}>
-            <Link to="/share">{t("hub.share")}</Link>
-            {known?.signedIn ? (
-              <>
-                <Link to="/messages">
-                  {t("hub.news")}
-                  {known.news > 0 && (
-                    <span
-                      className="hub-count"
-                      role="img"
-                      aria-label={t("hub.newsCount", { count: known.news })}
-                    >
-                      {known.news}
-                    </span>
-                  )}
-                </Link>
-                {known.moderates && <Link to="/moderate">{t("hub.moderate")}</Link>}
-                <Link to="/account">{t("hub.account")}</Link>
-              </>
-            ) : (
-              <Link to="/sign-in">{t("hub.signIn")}</Link>
-            )}
-          </nav>
+        <header className="hub-bar">
+          <div className="hub-top">
+            <Link className="hub-brand" to="/">
+              <Mark />
+              {APP_NAME}
+            </Link>
+            <nav aria-label={t("hub.nav")}>
+              {known?.signedIn && (
+                <>
+                  <NavLink to="/mine">{t("hub.mine")}</NavLink>
+                  <NavLink to="/messages">
+                    {t("hub.news")}
+                    {known.news > 0 && (
+                      <span
+                        className="hub-count"
+                        role="img"
+                        aria-label={t("hub.newsCount", { count: known.news })}
+                      >
+                        {known.news}
+                      </span>
+                    )}
+                  </NavLink>
+                  {known.moderates && <NavLink to="/moderate">{t("hub.moderate")}</NavLink>}
+                  <NavLink to="/account">{t("hub.account")}</NavLink>
+                </>
+              )}
+              {known && !known.signedIn && <NavLink to="/sign-in">{t("hub.signIn")}</NavLink>}
+              <NavLink className="hub-cta" to="/share">
+                {t("hub.share")}
+              </NavLink>
+            </nav>
+            <ThemeButton />
+          </div>
         </header>
         <main id="main" tabIndex={-1}>
           {children}
         </main>
         <footer className="hub-foot">
-          <Link to="/rules">{t("hub.rules")}</Link>
-          <Link to="/privacy">{t("hub.privacy")}</Link>
-          <a href={SUPPORT_URL} rel="noreferrer">
-            {t("hub.support", { name: APP_NAME })}
-          </a>
-          <a href="?lang=en" hrefLang="en" lang="en">
-            English
-          </a>
-          <a href="?lang=fr" hrefLang="fr" lang="fr">
-            Français
-          </a>
+          <div>
+            <section>
+              <p className="hub-brand">
+                <Mark />
+                {APP_NAME}
+              </p>
+              <p>{t("hub.foot")}</p>
+            </section>
+            <nav aria-label={t("hub.about")}>
+              <h2>{t("hub.about")}</h2>
+              <Link to="/rules">{t("hub.rules")}</Link>
+              <Link to="/privacy">{t("hub.privacy")}</Link>
+              <Link to="/terms">{t("hub.terms")}</Link>
+              <a href={SUPPORT_URL} rel="noreferrer">
+                {t("hub.support", { name: APP_NAME })}
+              </a>
+            </nav>
+            <nav aria-label={t("hub.language")}>
+              <h2>{t("hub.language")}</h2>
+              <a href="?lang=en" hrefLang="en" lang="en">
+                English
+              </a>
+              <a href="?lang=fr" hrefLang="fr" lang="fr">
+                Français
+              </a>
+            </nav>
+          </div>
         </footer>
         <ScrollRestoration />
         <Scripts />
@@ -118,14 +142,19 @@ export const ErrorBoundary = () => {
   const error = useRouteError();
   const missing = isRouteErrorResponse(error) && error.status === 404;
   return (
-    <div className="hub-page">
-      <h1>{t(missing ? "hub.missing" : "hub.broken")}</h1>
-      <p>{t(missing ? "hub.missingNote" : "hub.brokenNote")}</p>
-      <p>
-        <Link className="hub-go" to="/">
-          {t("hub.toAll")}
-        </Link>
-      </p>
+    <div className="hub-page hub-split">
+      <div className="hub-split-art">
+        <Metro />
+      </div>
+      <div className="hub-split-form">
+        <h1>{t(missing ? "hub.missing" : "hub.broken")}</h1>
+        <p>{t(missing ? "hub.missingNote" : "hub.brokenNote")}</p>
+        <p>
+          <Link className="hub-go" to="/">
+            {t("hub.toAll")}
+          </Link>
+        </p>
+      </div>
     </div>
   );
 };

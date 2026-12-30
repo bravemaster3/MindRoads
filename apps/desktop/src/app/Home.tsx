@@ -1,11 +1,11 @@
 import { isFinished, isReady, plannedSteps, type Project } from "@mindroads/engine";
 import { RoadmapFileError, type Content } from "@mindroads/format";
 import { minutesOf, todayOf } from "@mindroads/learning";
-import { Notice } from "@mindroads/ui";
+import { Notice, Stations, coverColour } from "@mindroads/ui";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
-import { RoadArt, Stations, coverColour } from "./Cover.tsx";
+import { RoadArt } from "./Cover.tsx";
 import { openFile, type Entry } from "./library.ts";
 import { useNames, useReading } from "./asides.ts";
 import { useMaker } from "./maker.ts";
