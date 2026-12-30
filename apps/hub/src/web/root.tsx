@@ -93,6 +93,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
         <footer className="hub-foot">
           <Link to="/rules">{t("hub.rules")}</Link>
           <Link to="/privacy">{t("hub.privacy")}</Link>
+          <Link to="/terms">{t("hub.terms")}</Link>
           <a href={SUPPORT_URL} rel="noreferrer">
             {t("hub.support", { name: APP_NAME })}
           </a>

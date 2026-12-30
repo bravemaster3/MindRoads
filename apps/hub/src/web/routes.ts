@@ -19,5 +19,6 @@ export default [
   route("mail/stop", "pages/stop.tsx"),
   route("rules", "pages/rules.tsx"),
   route("privacy", "pages/privacy.tsx"),
+  route("terms", "pages/terms.tsx"),
   route("*", "pages/missing.tsx"),
 ] satisfies RouteConfig;

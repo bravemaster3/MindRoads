@@ -335,6 +335,8 @@ test("the pages around it, in both languages", async ({ page }) => {
   await look(page, "rules");
   await page.goto("/privacy");
   await look(page, "privacy");
+  await page.goto("/terms");
+  await look(page, "terms");
   await page.goto("/sign-in");
   await look(page, "sign-in");
   await page.getByRole("link", { name: "Français" }).click();

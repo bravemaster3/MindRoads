@@ -32,6 +32,18 @@ export interface Parts {
   assets?: string;
 }
 
+/**
+ * The request with the address that visitors see. A proxy speaks https with them and http with the
+ * hub, and React Router refuses every form when the two differ. Who sent the form was checked before.
+ */
+const atPublicAddress = (request: Request, own: string): Request => {
+  const from = new URL(request.url);
+  const to = new URL(own);
+  to.pathname = from.pathname;
+  to.search = from.search;
+  return new Request(to, request);
+};
+
 export const createApp = ({
   settings,
   db,
@@ -129,7 +141,7 @@ export const createApp = ({
   app.all("*", (c) => {
     const context = new RouterContextProvider();
     context.set(hub, { settings, db, store, accounts, post, meaning } satisfies Hub);
-    return page(asked(c.req.raw, direct(c)), context);
+    return page(atPublicAddress(asked(c.req.raw, direct(c)), own), context);
   });
   app.onError((error, c) => {
     console.error(error);
