@@ -86,6 +86,22 @@ describe("a worked example", () => {
     const { ask } = script(says("4"), says("4"), wrong, null);
     expect(await checkedExample(divider, step, "en", ask)).toBeNull();
   });
+  it("is not even solved when it may not be shown, and neither is the next one", async () => {
+    const other = {
+      wrong: "",
+      problem: "A man is dizzy. What first?",
+      parts: ["Ask the man.", "Look at him."],
+    };
+    const refuse = (x: Worked) => (x.problem.includes("dizzy") ? [] : ["it makes up a formula"]);
+    const { ask, asked } = script(other, solution, solution, other);
+    expect(await checkedExample(divider, step, "en", ask, refuse)).toEqual({
+      problem: other.problem,
+      parts: other.parts,
+    });
+    expect(asked[0]).toContain("it makes up a formula");
+    const never = script(right);
+    expect(await checkedExample(divider, step, "en", never.ask, () => ["no"])).toBeNull();
+  });
   it("compares every number that is asked for", () => {
     const [a, b, c] = [says("4", "4/3"), says("4", "1.333"), says("12", "4/3")].map((x) =>
       solved({ ...x, canBeSolved: "yes" }),

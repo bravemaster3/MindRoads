@@ -4,7 +4,7 @@ import { GOOD_FOR, picturesFor } from "./pictures.ts";
 import type { Subject } from "./project.ts";
 import type { Passage } from "./step-draft.ts";
 
-export const STEP_WRITER_VERSION = "step-writer/20";
+export const STEP_WRITER_VERSION = "step-writer/21";
 
 export interface StepWriterInput {
   title?: string;
@@ -18,6 +18,8 @@ export interface StepWriterInput {
   about?: string;
   /** A learner could get hurt. */
   care?: boolean;
+  /** Then the example is a patient, and no sum is made up. */
+  health?: boolean;
   /** A version that exists already, and what the learner wants to be different. */
   change?: { text: string; wish: string };
   /** The programming languages of the other steps, the most used first. */
@@ -92,6 +94,9 @@ const BY_SUBJECT: Record<Subject, string> = {
     "This is about facts, events and ideas. Explain causes, not lists. The pictures are a flow of cause and effect, a timeline, a mind map or a compare_table.",
 };
 
+const HEALTH =
+  "This is about health. The example is a short case: a person, what they feel and what is found. Its parts go from the findings to what they mean, and to what to examine or do first, each with its reason. It calculates nothing. Pictures are a flow of what happens or what to do, a compare_table of conditions that are easily mixed up, or a sketch of a place in the body. Never make up a formula, a dose, a risk or a measured effect, not in a question either. Calculate only with a formula that stands word for word in what you were given, or with a plain definition such as NNT. Without one, no question is numeric. When a value comes from a laboratory or a calculator, say that, and teach how to read it.";
+
 const PICTURES =
   "Give 2 or 3 pictures: card 0 for the whole step, and the others for the cards that are easiest to understand by looking. Leave the third one out rather than show something twice.";
 const kindsFor = (subject: Subject, about?: string) =>
@@ -108,7 +113,7 @@ export const stepWriterMessages = (input: StepWriterInput) => [
     role: "system" as const,
     content: [
       STEP_WRITER_GUIDE,
-      ...(input.subject ? [BY_SUBJECT[input.subject]] : []),
+      ...(input.health ? [HEALTH] : input.subject ? [BY_SUBJECT[input.subject]] : []),
       ...(input.subject === "programming"
         ? ["Give 1 or 2 pictures. The first is for card 0."]
         : [PICTURES]),

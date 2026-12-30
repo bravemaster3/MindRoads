@@ -90,6 +90,40 @@ export const dropCorrection = (p: Project, step: Id): Project => {
   return { ...p, corrections };
 };
 
+/**
+ * "The word is A, not B" taught small models the word B: they explained it, and asked about it.
+ * So they never read B. The program looks for it in what they wrote.
+ */
+const A_WORD = "(?:ordet|the word|le mot|la palabra|das wort)";
+const NAME = "[\"'«“”]?([\\p{L}][\\p{L}\\p{M}-]{2,})[\"'»“”]?";
+const NO_SUCH = new RegExp(
+  `^${A_WORD}\\s+${NAME}\\s+(?:finns inte|does not exist|n.existe pas|no existe|gibt es nicht)`,
+  "iu",
+);
+const NOT_THIS = new RegExp(
+  `^(${A_WORD}\\s.*?),?\\s+(?:inte|not|et non(?: pas)?|pas|no|y no|nicht)\\s+${NAME}\\s*[.!]?$`,
+  "iu",
+);
+const withoutWrongWords = (correction: string): { text: string; wrong: string[] } => {
+  const wrong: string[] = [];
+  const kept = correction.split(/(?<=[.!?])\s+/).flatMap((sentence) => {
+    const none = NO_SUCH.exec(sentence);
+    const other = none ? null : NOT_THIS.exec(sentence);
+    if (none) wrong.push(none[1]!);
+    if (other) wrong.push(other[2]!);
+    return none ? [] : [other ? `${other[1]!}.` : sentence];
+  });
+  return { text: kept.join(" "), wrong };
+};
+/** The corrections as a model may read them. */
+export const toldTo = (corrections: readonly string[]): string[] =>
+  corrections.map((x) => withoutWrongWords(x).text).filter(Boolean);
+/** Words that a correction calls wrong and that still stand in a text, also with an ending. */
+export const wrongWordsIn = (text: string, corrections: readonly string[]): string[] =>
+  [...new Set(corrections.flatMap((x) => withoutWrongWords(x).wrong))].filter((word) =>
+    new RegExp(`(?<!\\p{L})${word}\\p{L}{0,3}(?!\\p{L})`, "iu").test(text),
+  );
+
 const inside = (text: string) => text.replace(/<(\/?)(lesson|topics)\b/gi, "($1$2");
 const listed = (x: readonly string[]) => x.map((c, i) => `n${i + 1}. ${c}`).join("\n");
 
@@ -121,14 +155,18 @@ export const mendPlan = async (
           content: [
             `Lesson: ${JSON.stringify(plan.title)}\nOutput language: ${languageName(p.request.language)}`,
             `<topics>\n${inside(plan.topics.map((t, i) => `${i + 1}. ${t.label}: ${t.detail}`).join("\n"))}\n</topics>`,
-            `The corrections:\n${listed(corrections)}`,
+            `The corrections:\n${listed(toldTo(corrections))}`,
             ...reminder(p.request.language, "names stay as they are"),
           ].join("\n\n"),
         },
       ],
       jsonSchemaOf(Shape),
       1500,
-      reading(Shape),
+      reading(Shape, (x) =>
+        wrongWordsIn(JSON.stringify(x), corrections).map(
+          (w) => `"${w}" is a wrong word. Leave it out`,
+        ),
+      ),
     );
     return { ...plan, topics: plan.topics.map((t, i) => ({ ...t, ...topics[i]! })) };
   } catch (error) {
@@ -175,6 +213,30 @@ export const against = async (
   corrections: readonly string[],
   s: Services,
 ): Promise<Doubt[]> => {
+  const all = JSON.stringify(step);
+  const words = corrections.flatMap((text) => {
+    const found = wrongWordsIn(all, [text]);
+    return found.length
+      ? [{ text, why: `The lesson uses a wrong word: ${found.map((w) => `"${w}"`).join(", ")}.` }]
+      : [];
+  });
+  const rest = corrections.filter(
+    (x) => toldTo([x]).length > 0 && !words.some((y) => y.text === x),
+  );
+  if (rest.length === 0) return words;
+  return [
+    ...words,
+    ...(await readAgainst(step, rest, s).catch((error: unknown) => {
+      if (error instanceof GaveUp) return [];
+      throw error;
+    })),
+  ];
+};
+const readAgainst = async (
+  step: Step,
+  corrections: readonly string[],
+  s: Services,
+): Promise<Doubt[]> => {
   const Shape = z.strictObject(
     Object.fromEntries(corrections.map((_, i) => [`n${i + 1}`, Verdict])),
   );
@@ -194,7 +256,7 @@ A question may name a mistake as a wrong option. That is no contradiction. The l
       },
       {
         role: "user" as const,
-        content: `<lesson>\n${inside(lessonWithAnswers(step))}\n</lesson>\n\nThe corrections:\n${listed(corrections)}`,
+        content: `<lesson>\n${inside(lessonWithAnswers(step))}\n</lesson>\n\nThe corrections:\n${listed(corrections.map((x) => toldTo([x])[0]!))}`,
       },
     ],
     jsonSchemaOf(Shape),

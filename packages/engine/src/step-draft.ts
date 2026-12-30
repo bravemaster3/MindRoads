@@ -12,6 +12,7 @@ import {
   type Id,
   type Topic,
 } from "@mindroads/format";
+import { hasSum, inventedSum } from "./health.ts";
 import { slidIntoEnglish } from "./own-language.ts";
 import { GOOD_FOR, picturesFor, type PictureKind } from "./pictures.ts";
 import { mendCode } from "./python.ts";
@@ -312,6 +313,14 @@ const weakSpots = (draft: StepDraft, language: string) => {
   ];
 };
 
+const inventedIn = (draft: StepDraft, given: string) =>
+  [
+    ["example", [draft.example.problem, ...draft.example.parts].join("\n")] as const,
+    ...draft.explanation.map((x, i) => [`explanation.${i}`, x.text] as const),
+  ].flatMap(([at, text]) =>
+    hasSum(text) ? inventedSum(text, given).map((x) => `${at}: ${x}`) : [],
+  );
+
 /** The learner never sees the passages, so a remark about them means nothing to anybody. */
 const withoutNotes = (text: string) =>
   text.replace(/\s*[([]\s*passages?\s+\d+[^()[\]]*(?:\([^()]*\)[^()[\]]*)*[)\]]/gi, "").trim();
@@ -497,6 +506,8 @@ export interface StepFrame {
   topics?: Topic[];
   /** For languages, where models count coffees when they are asked for a number. */
   noNumbers?: boolean;
+  /** For health only: every text the lesson may take a formula from. See health.ts. */
+  given?: string;
   /** BCP 47 tag. Left out where the lesson may be full of English, because it teaches it. */
   language?: string;
   /**
@@ -533,6 +544,7 @@ export const buildStep = (
       ? ["there are no facts. Give 1 or 2 for every card that states something a passage proves"]
       : []),
     ...(frame.strict ? weakSpots(draft, frame.language ?? "en") : []),
+    ...(frame.strict && frame.given !== undefined ? inventedIn(draft, frame.given) : []),
     ...tooLong(draft),
     ...fewLines(draft),
   ];
@@ -569,6 +581,10 @@ export const buildStep = (
       if (PASSAGE.test(JSON.stringify(p))) throw new Error("it asks about a passage");
       if (p.kind === "numeric" && frame.noNumbers)
         throw new Error("a number says nothing about this subject");
+      if (p.kind === "numeric" && frame.given !== undefined) {
+        const [invented] = inventedSum(`${p.prompt}\n${p.explanation}`, frame.given);
+        if (invented) throw new Error(invented);
+      }
       return [exerciseOf(p)];
     } catch (error) {
       dropped.push(`practice.${i}: ${error instanceof Error ? error.message : String(error)}`);

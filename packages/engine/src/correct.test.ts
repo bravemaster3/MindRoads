@@ -1,6 +1,6 @@
 import { newId } from "@mindroads/format";
 import { describe, expect, it } from "vitest";
-import { correct, correctionsIn, dropCorrection } from "./correct.ts";
+import { correct, correctionsIn, dropCorrection, toldTo, wrongWordsIn } from "./correct.ts";
 import { newProject, plannedSteps, type Project } from "./project.ts";
 import { nextJob, runJob, type Services } from "./run.ts";
 import { nothingWrong, scope, solution, step } from "./samples.ts";
@@ -117,4 +117,30 @@ it("a lesson is written with its correction, read again, and says what stays wro
       doubt: 'The lesson says: "never mania" It needs one.',
     },
   ]);
+});
+
+describe("a word that a correction calls wrong", () => {
+  const list = [
+    "Ordet är talträngdhet, inte talmighet. Det hör till mani.",
+    "Ordet förkalkningsmotstånd finns inte och ska inte stå i lektionen.",
+    "The word is “pressure”, not “presure”.",
+  ];
+  it("is never told to the model", () => {
+    expect(toldTo(list)).toEqual([
+      "Ordet är talträngdhet. Det hör till mani.",
+      "The word is “pressure”.",
+    ]);
+  });
+  it("is found by code, also with an ending", () => {
+    expect(wrongWordsIn("Tecken: Talmigheten ökar, presure", list)).toEqual([
+      "talmighet",
+      "presure",
+    ]);
+    expect(wrongWordsIn("Talträngdhet and pressure", list)).toEqual([]);
+  });
+  it("does not take a fact with a no in it for a word", () => {
+    const facts = ["Protamin är motgift mot heparin, inte mot warfarin.", "Type 2 is not type 1."];
+    expect(toldTo(facts)).toEqual(facts);
+    expect(wrongWordsIn("mot warfarin", facts)).toEqual([]);
+  });
 });

@@ -13,7 +13,8 @@ import {
   type Source,
   type Step,
 } from "@mindroads/format";
-import { against, mendPlan, type Doubt } from "./correct.ts";
+import { against, mendPlan, toldTo, wrongWordsIn, type Doubt } from "./correct.ts";
+import { hasSum, inventedSum, isAboutHealth } from "./health.ts";
 import { UnusableAnswerError, type PageFetcher } from "@mindroads/host";
 import {
   extractPage,
@@ -1049,8 +1050,12 @@ const settleName = async (p: Project, s: Services): Promise<Project> => {
 const settlePlan = async (p: Project, id: Id, s: Services): Promise<Project> => {
   const known = p.corrections?.[id] ?? [];
   const plan = plannedSteps(p).find((x) => x.id === id);
-  if (!plan || known.every((x) => x.planned)) return p;
   const texts = known.map((x) => x.text);
+  if (
+    !plan ||
+    (known.every((x) => x.planned) && wrongWordsIn(JSON.stringify(plan.topics), texts).length === 0)
+  )
+    return p;
   const mended = await mendPlan(p, plan, texts, s);
   return {
     ...p,
@@ -1060,6 +1065,18 @@ const settlePlan = async (p: Project, id: Id, s: Services): Promise<Project> => 
       steps: stage.steps?.map((x) => (x.id === id ? mended : x)) ?? null,
     })),
   };
+};
+
+/** Where a lesson about health may take a formula from. Nothing for other subjects. */
+const givenTexts = (p: Project, plan: PlannedStep): string | undefined => {
+  if (!p.scope!.care || !isAboutHealth(aboutOf(p))) return undefined;
+  const { notes, exam } = givenForStep(p, plan);
+  return [
+    ...passagesFor(p, plan).map((x) => x.text),
+    ...notes,
+    ...exam,
+    ...(p.corrections?.[plan.id] ?? []).map((x) => x.text),
+  ].join("\n");
 };
 
 const write = async (before: Project, id: Id, s: Services): Promise<Project> => {
@@ -1077,6 +1094,7 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
   const old = p.written[id]?.step;
   const wish = p.wishes[id]?.text;
   const known = (p.corrections?.[id] ?? []).map((x) => x.text);
+  const given = givenTexts(project, plan);
   let first = true;
   const compose = (missed: readonly string[] = []) =>
     insist(
@@ -1091,13 +1109,14 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
         subject: p.scope!.subject,
         about: aboutOf(p),
         care: p.scope!.care,
+        health: given !== undefined,
         language: p.request.language,
         passages,
         rules: p.rules,
         ...givenForStep(project, plan),
         ...(coding ? { languages: codeLanguages(p, id) } : {}),
         ...(old && wish ? { change: { text: stepAsText(old), wish } } : {}),
-        ...(known.length ? { corrections: known, missed } : {}),
+        ...(known.length ? { corrections: toldTo(known), missed } : {}),
       }),
       stepDraftJsonSchema(p.scope!.subject, aboutOf(p)),
       coding ? 9000 : 7000,
@@ -1109,6 +1128,7 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
           title: plan.title,
           topics: plan.topics,
           noNumbers: p.scope!.subject === "language",
+          ...(given === undefined ? {} : { given }),
           // A lesson that teaches English is full of it, whatever language explains it.
           ...(p.scope!.subject === "language" ? {} : { language: p.request.language }),
         });
@@ -1120,11 +1140,7 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
   let doubts: Doubt[] = [];
   if (known.length) {
     // A second reading, and one more try. What is still wrong then is said to the learner.
-    const read = (step: Step) =>
-      against(step, known, s).catch((error: unknown) => {
-        if (error instanceof GaveUp) return [];
-        throw error;
-      });
+    const read = (step: Step) => against(step, known, s);
     const missed = await read(built.step);
     doubts = missed;
     if (missed.length) {
@@ -1359,6 +1375,8 @@ const settleExample = async (
   const block = step.blocks.find((b) => b.type === "worked_example");
   if (!block) return { step };
   const old = { problem: block.problem, parts: block.parts.map((x) => x.text) };
+  const plan = plannedSteps(p).find((x) => x.id === step.id);
+  const given = plan && givenTexts(p, plan);
   const now = await checkedExample(
     old,
     { title: step.title, goal: step.goal, text: textOf(step) },
@@ -1378,6 +1396,10 @@ const settleExample = async (
         if (error instanceof GaveUp) return null;
         throw error;
       }
+    },
+    ({ problem, parts }) => {
+      const text = [problem, ...parts].join("\n");
+      return given !== undefined && hasSum(text) ? inventedSum(text, given) : [];
     },
   );
   if (now === old) return { step, example: "right" };

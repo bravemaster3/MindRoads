@@ -31,6 +31,7 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - Lessons have numbers on the map, in the lesson and in the buttons to the next one. The number is the place in the plan, so it can change when the plan does.
 - The pictures of an exam (such as an ECG) are cut out of its PDF and stand beside their question. A long list of links can be pasted, and exams can be sat before any lesson is written.
 - A list of corrections, one line for each lesson, sends those lessons back to be written again. They keep to it in every later version ([record](decisions/0022-corrections.md)).
+- In courses about health, code leaves out calculations whose formula nobody gave, and a word that a correction calls wrong never reaches the model ([record](decisions/0025-sums-about-health.md)).
 - Help texts stand behind an "i" that opens on hover, tap or keyboard. Files are added with the paperclip in the text box. Pages and lessons take less room.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
@@ -39,6 +40,7 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 The rest of Phase 5:
 
 - Signing in with Google and GitHub, and sending through Resend, were not tried with real accounts. The rest of these parts has tests.
+- On a server, search across languages is off unless `SEARCH_ACROSS_LANGUAGES` is set, because it takes 500 MB of memory.
 - The hub has no public address yet, so the Share button asks for one. A build can know it with `VITE_HUB_URL`.
 - Categories and filters, and roadmaps from the hub inside the app.
 - A real server: nothing was tried on Coolify, with real mail or with a real bucket yet.
@@ -95,6 +97,7 @@ The rest of Phase 2:
 - A right answer in an exam is only known when the text says it or when a green mark stands beside it. With other marks the lesson has only the questions.
 - Mock exams need options and a right answer: marked, in the text, or in a second file added with the paper. Nothing explains why an answer is right. Pictures come from PDF files only, and curves that are drawn with lines instead of stored as a picture are not found. A file that was uploaded for the plan has no pictures until it is added on the page of the exams.
 - Corrections are checked by the same model that wrote the lesson. What it still finds wrong is shown, and what it misses is not.
+- In courses about health, an invented number without a calculation is not found, and right calculations are left out when their formula was not given.
 - When a roadmap is planned again, the model leaves out lessons that would still fit. The learner can keep them with one press.
 - When a written roadmap is planned again, wishes about the lessons in that request only shape the plan. For the lessons there is "Change all steps".
 - A link in a wish that was made before links could be read is still only an address. It has to be given again.

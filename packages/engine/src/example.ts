@@ -7,7 +7,7 @@ import { isNear, isSaid, wrongSums } from "./sums.ts";
  * Worked examples are what a learner copies, so a wrong one teaches a mistake. The problem is
  * solved again by somebody who has not seen the solution, until two agree. Code does the sums.
  */
-export const EXAMPLE_VERSION = "example/1";
+export const EXAMPLE_VERSION = "example/2";
 export interface Worked {
   problem: string;
   parts: string[];
@@ -218,6 +218,8 @@ export const checkedExample = async (
   step: { title: string; goal: string; text: string },
   tag: string,
   ask: Ask,
+  /** Why an example must not be shown although its sums are right. */
+  refuse: (x: Worked) => string[] = () => [],
 ): Promise<Worked | null> => {
   const language = languageName(tag);
   const inOwn = <T extends { content: string }>([first, last]: T[]) => [
@@ -229,14 +231,15 @@ export const checkedExample = async (
   ];
   let now = old;
   for (let round = 1; round <= 2; round += 1) {
-    const found = await settle(now.problem, step, ask);
+    const [refused] = refuse(now);
+    const found = refused ? { why: refused } : await settle(now.problem, step, ask);
     if ("solution" in found) {
       const { solution } = found;
       const mended = await ask(
         inOwn(mendMessages(now, solution, language)),
         WorkedDraft,
         1500,
-        (x) => mendProblems(x, solution),
+        (x) => [...mendProblems(x, solution), ...refuse({ problem: now.problem, parts: x.parts })],
         1,
       );
       if (mended) {
@@ -252,7 +255,7 @@ export const checkedExample = async (
       inOwn(anotherMessages(step, now, why, language)),
       WorkedDraft,
       1500,
-      (x) => mendProblems(x, null),
+      (x) => [...mendProblems(x, null), ...refuse(x)],
       1,
     );
     if (!other) break;
