@@ -6,7 +6,7 @@ You need a server that Coolify can reach (see [the memory](#8-how-much-memory)),
 
 1. Point the domain, for example `roads.example.org`, at the server (an A record).
 2. In Coolify: **New resource**, then this Git repository and the branch.
-3. Build pack: **Docker Compose**. Base directory: `/`. Compose location: `/infra/compose.yaml`.
+3. Build pack: **Docker Compose**. Base directory: `/infra`. Compose location: `/compose.yaml`. Coolify reads the paths in the file from the base directory, so `/` does not work.
 4. Domains: for the service **hub**, enter `https://roads.example.org:3000`. The number at the end tells Coolify which door of the container to use. Visitors do not see it. Give no domain to the other services.
 5. Environment variables. Coolify stops when a required one is empty:
 
