@@ -190,8 +190,26 @@ export type Job =
 /** What is being worked on: a new version if there is one, otherwise the step itself. */
 const slotOf = (p: Project, id: Id): Written | undefined => p.drafts[id] ?? p.written[id];
 
+/** The learner's own assistant is still at work on it, or will be. */
+export const isWithAssistant = (p: Project): boolean =>
+  p.assistant !== undefined && !p.assistant.handed && !isFinished(p);
+
+/** What the learner asked for in a lesson that is there. It does not wait for the other lessons. */
+const askedChange = (p: Project): Job | null => {
+  for (const { id } of plannedSteps(p)) {
+    const w = p.drafts[id];
+    if (w && !w.judged) return { kind: "check", step: id };
+    if (w?.drawing) return { kind: "draw", step: id };
+  }
+  const wish = plannedSteps(p).find(
+    ({ id }) => p.written[id] && p.wishes[id] && !p.wishes[id].failed && !p.drafts[id],
+  );
+  return wish ? { kind: "improve", step: wish.id } : null;
+};
+
 export const nextJob = (p: Project): Job | null => {
   if (p.trouble) return null;
+  if (isWithAssistant(p)) return p.approved ? askedChange(p) : null;
   // Everything else depends on what the learner gave.
   const unread = p.materials.find((m) => !m.kind);
   if (unread) {
@@ -341,7 +359,7 @@ export const fits = (query: string, title: string, text: string) => {
 };
 
 /** Room for a new page. What a step already quotes always stays. */
-const makeRoom = (p: Project, pages: Project["pages"]) => {
+export const makeRoom = (p: Project, pages: Project["pages"]) => {
   if (Object.keys(pages).length < MAX_PAGES) return;
   const quoted = JSON.stringify([p.written, p.drafts]);
   const chosen = new Set(p.materials.map((m) => m.url));
@@ -355,7 +373,12 @@ const makeRoom = (p: Project, pages: Project["pages"]) => {
 const FEW_PAGES = 4;
 
 /** Looks up one thing and keeps the pages that can be read. */
-const collect = async (p: Project, query: string, s: Services, alone = false) => {
+export const collect = async (
+  p: Project,
+  query: string,
+  s: Pick<Services, "fetcher" | "connectors">,
+  alone = false,
+) => {
   const pages = { ...p.pages };
   // The sources of a roadmap from elsewhere come without their text.
   const have = new Set(Object.values(pages).flatMap((x) => (x.text ? [x.source.url] : [])));
@@ -468,7 +491,7 @@ const withWritten = (p: Project, id: Id, written: Written): Project =>
     : { ...p, written: { ...p.written, [id]: written } };
 
 /** Right behind the words it belongs to. */
-const insertDrawing = (step: Step, block: Block, after: Id | undefined): Step => {
+export const insertDrawing = (step: Step, block: Block, after: Id | undefined): Step => {
   const texts = step.blocks.flatMap((b, i) => (b.type === "text" ? [i] : []));
   const words = step.blocks.findIndex((b) => b.id === after);
   let at = (words >= 0 ? words : (texts[Math.min(1, texts.length - 1)] ?? 0)) + 1;
@@ -542,7 +565,7 @@ export const drawingSchema = (type: PictureKind) => {
   return schema;
 };
 
-const verdictStatus = (claim: Claim, verdict: Verdict | undefined): Claim => {
+export const verdictStatus = (claim: Claim, verdict: Verdict | undefined): Claim => {
   switch (verdict) {
     case "supports":
       return { ...claim, status: "supported" };
@@ -630,7 +653,7 @@ const newSteps = <S extends StepDraft, T extends { steps: S[] }>(
   };
 };
 /** Numbers become ids. */
-const placed = (before: PlannedStep[], steps: StepDraft[]): PlannedStep[] => {
+export const placed = (before: PlannedStep[], steps: StepDraft[]): PlannedStep[] => {
   const ids = [...before.map((x) => x.id), ...steps.map(() => newId())];
   return steps.map((x, i) => {
     const number = before.length + i;
@@ -1154,7 +1177,7 @@ const write = async (before: Project, id: Id, s: Services): Promise<Project> => 
   }
   // Code belongs where the learner meets code. Elsewhere it is what a model picks when it is lost.
   const snippets = built.step.blocks.some((b) => b.type === "visual");
-  const noCode = snippets || (!coding && !textOf(built.step).includes("`"));
+  const noCode = snippets || (!coding && !wordsOfLesson(built.step).includes("`"));
   const allowed = picturesFor(p.scope!.subject, aboutOf(p));
   const [drawing = null, ...later] = built.drawings
     .map((d): Drawing =>
@@ -1260,7 +1283,7 @@ const prove = async (p: Project, id: Id, claims: Claim[], s: Services): Promise<
   });
 };
 
-const textOf = (step: Step) =>
+export const wordsOfLesson = (step: Step) =>
   step.blocks
     .flatMap((b) => {
       if (b.type === "text") return [b.body.replace(/\s*\[\[claim:\w+\]\]/g, "")];
@@ -1354,7 +1377,7 @@ const solve = async (step: Step, s: Services): Promise<Step> => {
   const shape = solveDraft(asked);
   const answers = await insist(
     s,
-    solveMessages(textOf(step), asked),
+    solveMessages(wordsOfLesson(step), asked),
     jsonSchemaOf(shape),
     2000,
     reading(shape),
@@ -1379,7 +1402,7 @@ const settleExample = async (
   const given = plan && givenTexts(p, plan);
   const now = await checkedExample(
     old,
-    { title: step.title, goal: step.goal, text: textOf(step) },
+    { title: step.title, goal: step.goal, text: wordsOfLesson(step) },
     p.request.language,
     async (messages, schema, maxTokens, problems, seed) => {
       // Another number, or the second solution would be a copy of the first.
@@ -1460,47 +1483,63 @@ const nextDrawing = ({ later = [] }: Written): Pick<Written, "drawing" | "later"
   later: later.slice(1),
 });
 
-const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
-  const written = slotOf(p, id)!;
-  const { step, drawing } = written;
-  const { type, shows, after } = drawing!;
-  const Answer = z.strictObject({
+export const drawingAnswer = (type: PictureKind) =>
+  z.strictObject({
     visual: type === "sketch" ? Sketch : type === "cells" ? Cells : Visual,
     caption: z.string().max(400),
     altText: z.string().min(1).max(800),
   });
+type DrawingAnswer = z.infer<ReturnType<typeof drawingAnswer>>;
+/** What the shape alone does not show. */
+export const drawingProblems = (
+  type: PictureKind,
+  { visual, caption, altText }: DrawingAnswer,
+  lesson: string,
+): string[] => {
+  if (visual.type !== type) return [`the drawing must have the type ${type}`];
+  if (visual.type === "sketch" || visual.type === "cells")
+    return [
+      ...sketchProblems(sketchOf(visual)),
+      ...(namesColour(`${caption} ${altText}`)
+        ? ["caption or altText names a colour. Name the thing by its label instead"]
+        : []),
+    ];
+  if ((visual.type === "concept_map" || visual.type === "flow") && isInPieces(visual))
+    return ["some boxes are not connected to the others. Connect them all, or leave them out"];
+  if (visual.type === "formula") return formulaProblems(visual.tex);
+  if (visual.type === "music" && !/^X:.*\n(?:[A-Z]:.*\n)*K:.+\n.*[A-Ga-g]/.test(visual.abc))
+    return ["abc must begin with the lines X:, M:, L:, Q: and K:, and then the notes"];
+  // Models that cannot draw like to write a program that would.
+  const paints = /matplotlib|pyplot|turtle|tkinter|graphviz/;
+  return visual.type === "code" &&
+    (/\bdrawing\b/i.test(visual.source) || (paints.test(visual.source) && !paints.test(lesson)))
+    ? ["show the code that the step teaches, not code about a picture"]
+    : [];
+};
+/** A sketch is laid out by code, and becomes a drawing like the others. */
+export const drawingBlock = ({ visual, ...words }: DrawingAnswer): Block => ({
+  id: newId(),
+  type: "visual",
+  ...words,
+  visual:
+    visual.type === "sketch" || visual.type === "cells" ? drawSketch(sketchOf(visual)) : visual,
+});
+
+const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
+  const written = slotOf(p, id)!;
+  const { step, drawing } = written;
+  const { type, shows, after } = drawing!;
   const block = await insist(
     s,
     drawMessages(
       type,
       shows,
-      { title: step.title, goal: step.goal, text: textOf(step) },
+      { title: step.title, goal: step.goal, text: wordsOfLesson(step) },
       languageName(p.request.language),
     ),
     drawingSchema(type),
     2500,
-    reading(Answer, ({ visual, caption, altText }) => {
-      if (visual.type !== type) return [`the drawing must have the type ${type}`];
-      if (visual.type === "sketch" || visual.type === "cells")
-        return [
-          ...sketchProblems(sketchOf(visual)),
-          ...(namesColour(`${caption} ${altText}`)
-            ? ["caption or altText names a colour. Name the thing by its label instead"]
-            : []),
-        ];
-      if ((visual.type === "concept_map" || visual.type === "flow") && isInPieces(visual))
-        return ["some boxes are not connected to the others. Connect them all, or leave them out"];
-      if (visual.type === "formula") return formulaProblems(visual.tex);
-      if (visual.type === "music" && !/^X:.*\n(?:[A-Z]:.*\n)*K:.+\n.*[A-Ga-g]/.test(visual.abc))
-        return ["abc must begin with the lines X:, M:, L:, Q: and K:, and then the notes"];
-      // Models that cannot draw like to write a program that would.
-      const paints = /matplotlib|pyplot|turtle|tkinter|graphviz/;
-      return visual.type === "code" &&
-        (/\bdrawing\b/i.test(visual.source) ||
-          (paints.test(visual.source) && !paints.test(textOf(step))))
-        ? ["show the code that the step teaches, not code about a picture"]
-        : [];
-    }),
+    reading(drawingAnswer(type), (x) => drawingProblems(type, x, wordsOfLesson(step))),
   ).catch((error: unknown) => {
     if (type === "formula" && error instanceof GaveUp) return null;
     throw error;
@@ -1524,14 +1563,10 @@ const drawIt = async (p: Project, id: Id, s: Services): Promise<Project> => {
         s,
       );
   }
-  const visual =
-    block.visual.type === "sketch" || block.visual.type === "cells"
-      ? drawSketch(sketchOf(block.visual))
-      : block.visual;
   return used(
     withWritten(p, id, {
       ...written,
-      step: insertDrawing(step, { id: newId(), type: "visual", ...block, visual }, after),
+      step: insertDrawing(step, drawingBlock(block), after),
       ...nextDrawing(written),
     }),
     DRAW_VERSION,
@@ -1682,6 +1717,14 @@ const examSources = (p: Project, cited: ReadonlySet<Id>): Record<Id, Source> => 
   );
 };
 
+const makerOf = ({ assistant, model }: Project) => {
+  if (!assistant) return { model, provider: "local" };
+  const name = assistant.name ?? "assistant";
+  return assistant.handed
+    ? { model: `${name}, ${model}`.slice(0, 120), provider: "assistant, local" }
+    : { model: name, provider: "assistant" };
+};
+
 /** The part that is ready, as a real roadmap: learning starts while the rest is being written. */
 export const contentOf = async (p: Project, appVersion: string): Promise<Content | null> => {
   const steps = plannedSteps(p).filter((s) => isReady(p, s.id));
@@ -1717,7 +1760,7 @@ export const contentOf = async (p: Project, appVersion: string): Promise<Content
           .filter((n) => objects[n] && !s.needs.includes(n))
           .map((from) => ({ from, to: s.id, kind: "helps" as const })),
       ]),
-      madeWith: { appVersion, model: p.model, provider: "local", date: p.created },
+      madeWith: { appVersion, ...makerOf(p), date: p.created },
       ...(p.opened?.basedOn ? { basedOn: p.opened.basedOn } : {}),
       licence: "CC-BY-SA-4.0",
     },

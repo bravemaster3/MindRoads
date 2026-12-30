@@ -456,6 +456,23 @@ test("signing in, keeping roadmaps online only after a yes, and signing out", as
   await expect(page.getByText("What an account is for")).toBeVisible();
 });
 
+/** Plays the learner's assistant: a call goes in through the core, and the answer comes back. */
+const assistantOf =
+  (page: Page, settings: { answers?: string[] }) => async (name: string, given: object) => {
+    const before = settings.answers?.length ?? 0;
+    const params = { name, arguments: given };
+    const line = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params });
+    await page.evaluate(
+      (x) => (window as unknown as { askAssistant: (x: string) => void }).askAssistant(x),
+      line,
+    );
+    await expect.poll(() => settings.answers?.length ?? 0).toBe(before + 1);
+    const { result } = JSON.parse(settings.answers!.at(-1)!) as {
+      result: { content: { text: string }[] };
+    };
+    return result.content[0]!.text;
+  };
+
 test("an assistant proposes a repair, and only a yes changes the lesson", async ({ page }) => {
   const { settings } = await core(page);
   const { roadmap, steps } = await examples.bread();
@@ -478,20 +495,7 @@ test("an assistant proposes a repair, and only a yes changes the lesson", async 
   await page.getByRole("button", { name: "Ask for a check" }).click();
   await expect(page.getByText("1 lesson of 1 still to check.")).toBeVisible();
 
-  const call = async (name: string, given: object) => {
-    const before = settings.answers?.length ?? 0;
-    const params = { name, arguments: given };
-    const line = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params });
-    await page.evaluate(
-      (x) => (window as unknown as { askAssistant: (x: string) => void }).askAssistant(x),
-      line,
-    );
-    await expect.poll(() => settings.answers?.length ?? 0).toBe(before + 1);
-    const { result } = JSON.parse(settings.answers!.at(-1)!) as {
-      result: { content: { text: string }[] };
-    };
-    return result.content[0]!.text;
-  };
+  const call = assistantOf(page, settings);
   const at = { request: roadmap.id, lesson: 1 };
   expect(await call("list_requests", {})).toContain(roadmap.title);
   const { blocks } = JSON.parse(await call("read_lesson", at)) as {
@@ -541,6 +545,44 @@ test("the learner can give a roadmap another name", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("My bread");
   await page.goto("/?lang=en#/");
   await expect(page.getByRole("link", { name: "My bread" }).first()).toBeVisible();
+});
+
+test("an assistant plans a roadmap, the learner accepts it, and it writes the lesson", async ({
+  page,
+}) => {
+  const { settings } = await core(page);
+  const call = assistantOf(page, settings);
+  await page.goto("/?lang=en#/new/Voltage dividers");
+  await page.getByRole("radio", { name: /My own Claude Code or Codex/ }).check();
+  await check(page, "new-assistant");
+  await page.getByRole("button", { name: "Give it to my assistant" }).click();
+  await expect(page.getByText("Plan my Mindroads roadmap.")).toBeVisible();
+  await check(page, "build-plan");
+  const [{ request }] = JSON.parse(await call("list_requests", {})) as [{ request: string }];
+  const { queries: _, ...about } = scope;
+  const lessons = plan(1).steps.map((x, i) => ({ ...x, needs: i ? [1] : [] }));
+  const stages = [{ title: "First light", goal: "Light a lamp", steps: lessons }];
+  await call("save_plan", { request, plan: { ...about, stages }, writtenBy: "Claude Test" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(scope.title);
+  await expect(page.getByText("Your assistant made this plan.")).toBeVisible();
+  await check(page, "build-approve");
+  await page.getByRole("button", { name: "Write these 2 steps" }).click();
+  await expect(page.getByText("Write the lessons of my Mindroads roadmap.")).toBeVisible();
+  const { pictures: __, ...content } = step;
+  content.explanation = content.explanation.map((x) => ({ ...x, facts: [] }));
+  content.readMore = [];
+  const picture = { card: 0, type: "formula", ...drawing, caption: "Watch the ratio of the two." };
+  const sent = { request, lesson: 1, sourceIds: [], content, drawings: [picture], sure: true };
+  expect(await call("save_lesson", sent)).toContain('"saved":true');
+  await expect(page.getByText("1 of 2")).toBeVisible();
+  await check(page, "build-write");
+  await page.getByRole("link", { name: /^Start/ }).click();
+  await expect(page.getByText("Two resistors share the voltage.").first()).toBeVisible();
+  // The one that is left can be written here instead.
+  await page.goBack();
+  await page.getByRole("button", { name: "Go on with the model on this computer" }).click();
+  await page.getByRole("button", { name: "Yes, go on here" }).click();
+  await expect(page.getByText("Plan my Mindroads roadmap.")).toHaveCount(0);
 });
 
 test("another hub can be chosen, and is remembered", async ({ page }) => {

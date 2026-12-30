@@ -1,6 +1,7 @@
 import {
   leaveFixes,
   markLooked,
+  isWithAssistant,
   newCheck,
   propose,
   readCheck,
@@ -9,15 +10,17 @@ import {
   type Project,
 } from "@mindroads/engine";
 import { newId, type Id } from "@mindroads/format";
+import { patient } from "@mindroads/retrieval";
 import type { Desk } from "@mindroads/mcp-tools/checking";
 import { useSyncExternalStore } from "react";
-import { assistantLink, documents, inDesktopApp } from "../host.ts";
-import { edit, projectNow } from "./maker.ts";
+import { assistantLink, documents, inDesktopApp, pageFetcher } from "../host.ts";
+import { edit, projectNow, projectsNow } from "./maker.ts";
 
 // This file must never import what the learner did, such as progress.ts. The assistant sees lessons.
 
 /**
- * The learner's own Claude Code or Codex reads lessons and proposes repairs. It connects to the
+ * The learner's own Claude Code or Codex reads lessons and proposes repairs, or makes a roadmap
+ * that was given to it. It connects to the
  * app, never the other way: the app starts no assistant and sees no login (SPEC 7.6).
  */
 export interface Heard {
@@ -74,6 +77,12 @@ const heard = (tool: string, detail: string) =>
     ),
   });
 const desk: Desk = {
+  builds: () => projectsNow().filter(isWithAssistant),
+  change: async (id, act) => {
+    // The learner may have taken it back meanwhile.
+    await edit(id, (p) => (isWithAssistant(p) ? act(p) : p));
+  },
+  fetcher: patient(pageFetcher),
   requests: () =>
     Object.values(state.checks).flatMap((check) => {
       const project = check.open ? projectNow(check.roadmap) : undefined;
@@ -96,8 +105,8 @@ const answer = async (id: number, line: string) => {
   let text = "";
   try {
     // Only who uses an assistant needs these.
-    const { answerTo, createCheckingServer } = await import("@mindroads/mcp-tools/checking");
-    text = (await answerTo(() => createCheckingServer(desk, heard), line)) ?? "";
+    const { answerTo, createLearnerServer } = await import("@mindroads/mcp-tools/checking");
+    text = (await answerTo(() => createLearnerServer(desk, heard), line)) ?? "";
   } catch (error) {
     heard("problem", String(error));
   }

@@ -3,10 +3,12 @@ import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { lessonsLeft, plannedSteps, type Check, type Fix, type Project } from "@mindroads/engine";
 import type { Id, Step } from "@mindroads/format";
 import { z } from "zod";
+import { partOf, problem, say, type Log } from "./answer.ts";
+import { addBuilding, buildInList, type BuildDesk } from "./building.ts";
 import { CHECKING_GUIDE } from "./guide.ts";
 
 /** What the app lets the assistant of the learner see and do. Nothing else can be reached. */
-export interface Desk {
+export interface Desk extends BuildDesk {
   /** Only roadmaps that the learner asked to have checked. */
   requests(): { check: Check; project: Project }[];
   propose(
@@ -15,30 +17,23 @@ export interface Desk {
   ): Promise<string | null>;
   looked(roadmap: Id, step: Id, by: string, note: string): Promise<void>;
 }
-export type Log = (tool: string, detail: string) => void;
-
-const say = (value: unknown) => ({
-  content: [
-    { type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value) },
-  ],
-});
-const problem = (text: string) => ({ ...say(text), isError: true });
-
-/** Assistants cut what is longer. */
-const PART = 30_000;
 const id = z.string().min(1).max(64);
 const lesson = z.int().min(1).max(500).describe("The number of the lesson in the roadmap");
 const looks = { readOnlyHint: true, openWorldHint: false };
 const proposes = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 
 /**
- * The tools of a check (SPEC 7.6). None can change a lesson, publish, delete, see another roadmap,
- * see what the learner answered, or run a command. A proposal waits for the learner.
+ * The tools of the learner's assistant (SPEC 7.6). None can change a finished lesson, publish,
+ * delete, see another roadmap, see what the learner answered, or run a command. A proposal and a
+ * plan wait for the learner.
  */
-export const createCheckingServer = (desk: Desk, log: Log = () => {}): McpServer => {
+export const createLearnerServer = (desk: Desk, log: Log = () => {}): McpServer => {
   const server = new McpServer(
     { name: "mindroads", version: "1" },
-    { instructions: "Tools to check lessons in Mindroads. Call get_checking_guide first." },
+    {
+      instructions:
+        "Tools to check lessons and to make roadmaps in Mindroads. Call list_requests first, then get_checking_guide or get_building_guide.",
+    },
   );
   const find = (request: string, number: number) => {
     const found = desk.requests().find((r) => r.project.id === request);
@@ -66,16 +61,19 @@ export const createCheckingServer = (desk: Desk, log: Log = () => {}): McpServer
   server.registerTool(
     "list_requests",
     {
-      description: "The roadmaps that the user asked to have checked, and the lessons still to do.",
+      description:
+        "What the user asked for: roadmaps to build, and roadmaps with lessons to check.",
       inputSchema: {},
       annotations: looks,
     },
     () => {
       log("list_requests", "");
-      return say(
-        desk.requests().map(({ check, project }) => {
+      return say([
+        ...desk.builds().map(buildInList),
+        ...desk.requests().map(({ check, project }) => {
           const left = new Set(lessonsLeft(check));
           return {
+            kind: "check",
             request: project.id,
             title: project.scope?.title ?? project.request.topic,
             language: project.request.language,
@@ -85,7 +83,7 @@ export const createCheckingServer = (desk: Desk, log: Log = () => {}): McpServer
             ),
           };
         }),
-      );
+      ]);
     },
   );
   server.registerTool(
@@ -111,21 +109,24 @@ export const createCheckingServer = (desk: Desk, log: Log = () => {}): McpServer
       annotations: looks,
     },
     ({ request, sourceId, part }) => {
+      const own = desk.builds().find((p) => p.id === request);
       const found = desk.requests().find((r) => r.project.id === request);
       // Only what stands under a lesson of the request, not all that was read for the roadmap.
       const asked = found?.check.lessons.some((x) => {
         const written = found.project.written[x];
         return written && sourcesOf(written.step).includes(sourceId);
       });
-      const page = asked ? found?.project.pages[sourceId] : undefined;
+      const page = own
+        ? Object.values(own.pages).find((x) => x.source.id === sourceId)
+        : asked
+          ? found?.project.pages[sourceId]
+          : undefined;
       if (!page?.text) return problem("There is no text of this source here.");
       log("read_source", page.source.title);
       return say({
         title: page.source.title,
         url: page.source.url,
-        part,
-        parts: Math.ceil(page.text.length / PART),
-        text: page.text.slice((part - 1) * PART, part * PART),
+        ...partOf(page.text, part),
       });
     },
   );
@@ -183,6 +184,7 @@ export const createCheckingServer = (desk: Desk, log: Log = () => {}): McpServer
       );
     },
   );
+  addBuilding(server, desk, log);
   return server;
 };
 

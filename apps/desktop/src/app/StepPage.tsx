@@ -1,5 +1,11 @@
 import type { Content, Id, Step } from "@mindroads/format";
-import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engine";
+import {
+  canGoOn,
+  draftReady,
+  isWithAssistant,
+  plannedSteps,
+  type Project,
+} from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
 import { Button, coverColour } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -113,7 +119,9 @@ const Finished = ({
         {waits && project && (
           <p>
             {t(
-              canGoOn(project) && !project.failed[waits.id] ? "make.nextWaits" : "make.nextStopped",
+              (canGoOn(project) || isWithAssistant(project)) && !project.failed[waits.id]
+                ? "make.nextWaits"
+                : "make.nextStopped",
               { title: waits.title },
             )}
           </p>

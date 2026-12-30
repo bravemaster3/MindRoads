@@ -9,7 +9,7 @@ import {
 import { newId, type Block, type Id } from "@mindroads/format";
 import { beforeEach, expect, it } from "vitest";
 import { makeContent, makeStep, textBlock } from "../../format/src/testing.ts";
-import { answerTo, createCheckingServer, type Desk } from "./checking.ts";
+import { answerTo, createLearnerServer, type Desk } from "./checking.ts";
 
 let project: Project;
 let secret: Project;
@@ -24,6 +24,9 @@ beforeEach(async () => {
   log = [];
 });
 const desk: Desk = {
+  builds: () => [],
+  change: () => Promise.resolve(),
+  fetcher: { fetchPage: () => Promise.reject(new Error("no internet here")) },
   requests: () => (check.open ? [{ check, project }] : []),
   propose: (_: Id, given) => {
     const made = propose(check, project, given, newId());
@@ -38,7 +41,7 @@ const desk: Desk = {
 };
 const send = async (method: string, params: object = {}) => {
   const line = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const make = () => createCheckingServer(desk, (tool) => void log.push(tool));
+  const make = () => createLearnerServer(desk, (tool) => void log.push(tool));
   return (JSON.parse((await answerTo(make, line))!) as { result: Record<string, unknown> }).result;
 };
 const call = async (name: string, args: object = {}) => {
@@ -64,9 +67,18 @@ it("speaks the protocol with every message alone", async () => {
     "read_source",
     "propose_fix",
     "finish_lesson",
+    "get_building_guide",
+    "read_request",
+    "read_material",
+    "save_plan",
+    "find_sources",
+    "add_source",
+    "get_drawing_guide",
+    "save_lesson",
+    "judge_facts",
   ]);
   const note = JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" });
-  expect(await answerTo(() => createCheckingServer(desk), note)).toBeNull();
+  expect(await answerTo(() => createLearnerServer(desk), note)).toBeNull();
 });
 
 it("goes from the request to a proposal and to the end", async () => {

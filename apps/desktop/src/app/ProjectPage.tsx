@@ -3,6 +3,7 @@ import {
   giveMaterials,
   isReady,
   isRevisionReady,
+  isWithAssistant,
   nextJob,
   planAgain,
   planBefore,
@@ -34,6 +35,7 @@ import { RoadmapTools } from "./RoadmapTools.tsx";
 import { nameOf, useModels } from "./models.ts";
 import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
 import { useReading, useWords } from "./asides.ts";
+import { WithAssistant } from "./WithAssistant.tsx";
 import { givenWords, Working } from "./Working.tsx";
 
 export const RemoveRoadmap = ({
@@ -292,6 +294,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
   const other = maker.projects.find((p) => p.id === maker.running);
   /** Nothing is written until the learner has chosen between two plans. */
   const deciding = isRevisionReady(project) && nextJob(project) === null;
+  /** Their own assistant makes it, so nothing here is paused or in line. */
+  const theirs = isWithAssistant(project);
   const opened = open && road.steps[open.step];
   return (
     <main className="mr-page">
@@ -328,6 +332,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
             <p>{t("make.review")}</p>
           ) : (
             !trouble &&
+            !theirs &&
             !running && (
               <p>
                 {inLine
@@ -359,7 +364,8 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
           </Button>
         )}
         {(running || inLine) && <Button onClick={() => void pause(id)}>{t("make.pause")}</Button>}
-        {!running && !inLine && !trouble && !deciding && !(planned && !approved) && (
+        {theirs && <WithAssistant project={project} />}
+        {!running && !theirs && !inLine && !trouble && !deciding && !(planned && !approved) && (
           <Button kind="primary" onClick={() => goOn(failed ? tryAgain : undefined)}>
             {t(failed && failed + ready.length === steps.length ? "make.again" : "make.goOn")}
           </Button>
@@ -394,11 +400,11 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
         />
       )}
       <Shorten project={project} />
-      {!running && <WrittenBy project={project} />}
+      {!running && !theirs && <WrittenBy project={project} />}
       {planned && !approved && <Rules project={project} />}
       {planned && !approved && <PlanWish key={id} project={project} />}
       {planned && <ExamCard roadmap={id} project={original} />}
-      {planned && <RoadmapTools key={`tools-${id}`} project={project} />}
+      {planned && !theirs && <RoadmapTools key={`tools-${id}`} project={project} />}
       {steps.length > 0 && (
         <LiveMap
           project={project}
@@ -443,7 +449,7 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
                   >
                     {t("make.startHere")}
                   </Button>
-                  <p>{t("make.startHereNote")}</p>
+                  {!theirs && <p>{t("make.startHereNote")}</p>}
                   <PlanTools
                     key={open.step}
                     project={project}

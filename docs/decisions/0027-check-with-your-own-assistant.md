@@ -19,4 +19,4 @@ Date: 2026-12-30. State: accepted. Follows [0004](0004-assistant-connection.md) 
 
 **Not tested.** Codex, macOS and Linux, and a whole roadmap in one go.
 
-**Left for later.** Building whole roadmaps through the assistant (SPEC 7.6, steps 2 to 4).
+**After this.** Making whole roadmaps through the same connection: [0028](0028-build-with-your-own-assistant.md).

@@ -1,4 +1,10 @@
-import { isFinished, isReady, plannedSteps, type Project } from "@mindroads/engine";
+import {
+  isFinished,
+  isReady,
+  isWithAssistant,
+  plannedSteps,
+  type Project,
+} from "@mindroads/engine";
 import { RoadmapFileError, type Content } from "@mindroads/format";
 import { minutesOf, todayOf } from "@mindroads/learning";
 import { Notice, Stations, coverColour } from "@mindroads/ui";
@@ -142,7 +148,13 @@ const MakingCard = ({ project: original }: { project: Project }) => {
           ? t("make.count", { done: ready, total: steps.length })
           : planned
             ? t("make.cardReview")
-            : t(running === project.id ? "make.cardPlanning" : "make.cardPaused")}
+            : t(
+                isWithAssistant(project)
+                  ? "make.cardAssistant"
+                  : running === project.id
+                    ? "make.cardPlanning"
+                    : "make.cardPaused",
+              )}
       </p>
     </li>
   );
