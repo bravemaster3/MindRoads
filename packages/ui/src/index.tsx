@@ -20,6 +20,26 @@ export const Button = ({
 );
 
 /**
+ * What a link to the lesson before or after shows: an arrow and the title on one line, and on a
+ * narrow screen only the word. The link itself carries the whole text as its label.
+ */
+export const Way = ({
+  to,
+  title,
+  word,
+}: {
+  to: "before" | "next";
+  title: string;
+  word: string;
+}) => (
+  <span className="mr-way" data-to={to}>
+    <span aria-hidden="true">{to === "before" ? "\u2190" : "\u2192"}</span>
+    <span className="mr-way-title">{title}</span>
+    <span className="mr-way-word">{word}</span>
+  </span>
+);
+
+/**
  * Help that takes no room: a small "i". It opens with the mouse over it, with the keyboard, or with
  * a tap, because a phone has nothing to hover with.
  */

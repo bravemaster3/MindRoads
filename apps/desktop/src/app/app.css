@@ -930,13 +930,16 @@ button.mr-go {
 }
 .mr-onward {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mr-space-2) var(--mr-space-6);
+  gap: var(--mr-space-4);
   margin-block-start: var(--mr-space-3);
 }
-.mr-onward > :last-child:not(:first-child) {
+.mr-onward > a {
+  min-width: 0;
+  max-width: 50%;
+}
+.mr-onward > a:has([data-to="next"]) {
   margin-inline-start: auto;
 }
 .mr-totest {

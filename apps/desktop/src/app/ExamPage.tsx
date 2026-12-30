@@ -443,11 +443,13 @@ const Sit = ({
       )}
       <div className="mr-examrow">
         <Button disabled={at === 0} onClick={() => go(at - 1)}>
+          <span aria-hidden="true">{"\u2190"} </span>
           {t("exam.before")}
         </Button>
         {at + 1 < total && (
           <Button kind="primary" onClick={() => go(at + 1)}>
             {t("exam.next")}
+            <span aria-hidden="true"> {"\u2192"}</span>
           </Button>
         )}
         <label className="mr-examcheck">

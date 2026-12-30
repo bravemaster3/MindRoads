@@ -1,4 +1,5 @@
 import { sourcesUsedBy } from "@mindroads/format";
+import { Way } from "@mindroads/ui";
 import { useEffect, useState } from "react";
 import {
   Link,
@@ -114,15 +115,21 @@ const Reader = () => {
         onTest={setTesting}
         onFinish={finish}
       />
-      <nav className="hub-row hub-onward" aria-label={t("step.onward")}>
+      <nav className="hub-onward" aria-label={t("step.onward")}>
         {before && (
-          <Link to={`/road/${road.id}/${before.id}${at}`}>
-            {t("step.before", { title: before.title })}
+          <Link
+            to={`/road/${road.id}/${before.id}${at}`}
+            aria-label={t("step.before", { title: before.title })}
+          >
+            <Way to="before" title={before.title} word={t("step.beforeWord")} />
           </Link>
         )}
         {next && (
-          <Link to={`/road/${road.id}/${next.id}${at}`}>
-            {t("step.next", { title: next.title })}
+          <Link
+            to={`/road/${road.id}/${next.id}${at}`}
+            aria-label={t("step.next", { title: next.title })}
+          >
+            <Way to="next" title={next.title} word={t("step.nextWord")} />
           </Link>
         )}
       </nav>

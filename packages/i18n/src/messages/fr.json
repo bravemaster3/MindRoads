@@ -120,6 +120,8 @@
   "step.next": "Suivant : {title}",
   "step.meanwhile": "En attendant : {title}",
   "step.before": "Précédent : {title}",
+  "step.beforeWord": "Précédent",
+  "step.nextWord": "Suivant",
   "step.onward": "Autres étapes",
   "block.check": "Vérifier",
   "block.right": "C'est juste.",

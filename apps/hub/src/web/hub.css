@@ -655,9 +655,17 @@ details.hub-panel {
   font-weight: 600;
 }
 .hub-onward {
-  gap: var(--mr-space-2);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--mr-space-3);
+}
+.hub-onward a:has([data-to="next"]) {
+  margin-inline-start: auto;
 }
 .hub-onward a {
+  min-width: 0;
+  max-width: 50%;
+  box-sizing: border-box;
   padding: var(--mr-space-2) 18px;
   border: 1px solid var(--mr-rule);
   border-radius: var(--mr-radius);

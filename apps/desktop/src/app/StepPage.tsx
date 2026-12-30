@@ -7,7 +7,7 @@ import {
   type Project,
 } from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
-import { Button, coverColour } from "@mindroads/ui";
+import { Button, Way, coverColour } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Speaking, useT } from "../i18n.tsx";
 import { RoadArt } from "./Cover.tsx";
@@ -57,13 +57,21 @@ const Onward = ({
   return (
     <nav className="mr-onward" aria-label={t("step.onward")}>
       {before && (
-        <a className="mr-plain" href={stepHref(content, before.id)}>
-          {t("step.before", { title: named(before) })}
+        <a
+          className="mr-plain"
+          href={stepHref(content, before.id)}
+          aria-label={t("step.before", { title: named(before) })}
+        >
+          <Way to="before" title={named(before)} word={t("step.beforeWord")} />
         </a>
       )}
       {next && (
-        <a className={isDone ? "mr-go" : "mr-plain"} href={stepHref(content, next.id)}>
-          {t("step.next", { title: named(next) })}
+        <a
+          className={isDone ? "mr-go" : "mr-plain"}
+          href={stepHref(content, next.id)}
+          aria-label={t("step.next", { title: named(next) })}
+        >
+          <Way to="next" title={named(next)} word={t("step.nextWord")} />
         </a>
       )}
     </nav>
