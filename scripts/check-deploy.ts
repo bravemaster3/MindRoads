@@ -11,6 +11,8 @@ const HUB = "http://localhost:4280";
 const env = {
   ...process.env,
   HUB_URL: HUB,
+  // Not the port of a hub that may run here.
+  HUB_PORT: "4282",
   CONTACT_NAME: "Test",
   CONTACT_EMAIL: "test@example.org",
   SMTP_URL: "smtp://mail:1025",

@@ -1,6 +1,6 @@
 # Put the hub online with Coolify
 
-You need a server with Coolify (8 GB of memory if Coolify runs on the same one), a domain, and a Google or GitHub account to set up signing in. Mails are optional.
+You need a server that Coolify can reach (see [the memory](#8-how-much-memory)), a domain, and a Google or GitHub account to set up signing in. Mails are optional.
 
 ## 1. The first time
 
@@ -69,6 +69,33 @@ Copy `infra/.env.example` to `infra/.env` and fill it in, also the two secrets a
 
 ```sh
 docker compose --env-file .env -f compose.yaml -f compose.caddy.yaml up -d --build
+```
+
+## 8. How much memory
+
+Measured on 30 December 2026, with a course of 72 lessons and 20 visitors who clicked without a pause:
+
+| Part                                       | At rest | Busy         | Limit  |
+| ------------------------------------------ | ------- | ------------ | ------ |
+| hub                                        | 57 MB   | 146 MB       | 384 MB |
+| postgres                                   | 64 MB   | 88 MB        | 256 MB |
+| backup                                     | 2 MB    | not measured | 128 MB |
+| building a new version, less than a minute |         | 1 GB         |        |
+
+So 1.5 GB that is free is enough. The build is the heaviest moment. Some swap helps there.
+
+Search that finds a French roadmap for an English question needs about 500 MB more, so it is off. To use it, set `SEARCH_ACROSS_LANGUAGES=true` and `HUB_MEMORY=1g`.
+
+## 9. A server that already has a Caddy or nginx
+
+Only one program can use the ports 80 and 443. In Coolify, open the server, then **Proxy**, and choose **Custom (None)**. Give the service **hub** no domain in step 4 of part 1. The hub answers on `127.0.0.1:3100`, which nobody outside can reach. Change the number with `HUB_PORT`.
+
+Add this to `/etc/caddy/Caddyfile`, below what is there, and run `sudo systemctl reload caddy`:
+
+```
+roads.example.org {
+    reverse_proxy 127.0.0.1:3100
+}
 ```
 
 ## Tried and not tried

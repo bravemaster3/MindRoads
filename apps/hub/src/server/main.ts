@@ -35,7 +35,10 @@ export const prepare = async (settings: Settings) => {
 export const start = async (settings: Settings, assets: string, given?: Post) => {
   const { db, post, accounts } = open(settings, given);
   const store = diskStore(settings.CONTENT_DIR);
-  const meaning = settings.MEANING_DIR ? await openMeaning(settings.MEANING_DIR) : undefined;
+  const meaning =
+    settings.SEARCH_ACROSS_LANGUAGES && settings.MEANING_DIR
+      ? await openMeaning(settings.MEANING_DIR)
+      : undefined;
   const app = createApp({ settings, db, store, accounts, post, meaning, build, assets });
   const server = serve({ fetch: app.fetch, port: settings.PORT, hostname: "0.0.0.0" }, (at) =>
     console.log(`the hub listens on port ${at.port}`),

@@ -20,7 +20,9 @@ RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
 COPY tsconfig.json ./
 COPY packages packages
 COPY apps/hub apps/hub
-RUN pnpm --filter @mindroads/hub build
+# Held back so that it fits on a server with 4 GB that does other work too: 1 GB instead of 1.8.
+RUN NODE_OPTIONS=--max-old-space-size=512 RAYON_NUM_THREADS=1 TOKIO_WORKER_THREADS=1 \
+  pnpm --filter @mindroads/hub build
 # The small model that finds a French roadmap for an English question.
 RUN node apps/hub/get-meaning.mjs /meaning
 

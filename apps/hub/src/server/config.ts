@@ -31,6 +31,11 @@ const Settings = z.object({
   MAIL_FROM: optional,
   /** The folder with the model for search in meaning. Without it, search goes by words. */
   MEANING_DIR: optional,
+  /** Use that model. Off, because it takes 500 MB of memory and few roadmaps do not need it. */
+  SEARCH_ACROSS_LANGUAGES: z
+    .string()
+    .default("")
+    .transform((x) => x === "true"),
   DATABASE_CONNECTIONS: z.coerce.number().int().min(1).default(10),
   /** The service that sends the mails, for the page about privacy. */
   MAIL_SERVICE: optional,

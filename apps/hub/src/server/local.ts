@@ -27,6 +27,7 @@ const settings = settingsFrom({
   // So that a test can come from many addresses.
   TRUSTED_PROXIES: "127.0.0.1,::1",
   MEANING_DIR: existsSync(`${models}/model_quantized.onnx`) ? models : undefined,
+  SEARCH_ACROSS_LANGUAGES: "true",
   MODERATORS: "moderator@example.org",
   // To try Google or GitHub here, set these before `pnpm hub`.
   GOOGLE_CLIENT_ID: process.env["GOOGLE_CLIENT_ID"],
