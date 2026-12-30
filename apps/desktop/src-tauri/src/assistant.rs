@@ -260,6 +260,58 @@ pub async fn assistant_connect(name: String) -> Result<bool, String> {
     add_to(&name, &places(), &program()?).await
 }
 
+/// The link of Claude Code that writes a text in a new window. It is never sent from here.
+fn link_with(text: &str) -> Result<String, String> {
+    if text.is_empty() || text.chars().count() > 500 || text.chars().any(char::is_control) {
+        return Err("not a text for the assistant".into());
+    }
+    let mut link = tauri::Url::parse("claude-cli://open").map_err(|e| e.to_string())?;
+    link.query_pairs_mut().append_pair("q", text);
+    // A form writes a space as "+", a link has to say "%20". A real plus is "%2B" already.
+    Ok(link.as_str().replace('+', "%20"))
+}
+
+/// Claude Code tells the system about its links after the first message that somebody sends in it.
+fn knows_links() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKCU\Software\Classes\claude-cli\shell\open\command",
+            ])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+            .is_ok_and(|done| done.status.success())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        dirs::home_dir().is_some_and(|home| {
+            home.join("Applications/Claude Code URL Handler.app")
+                .exists()
+        })
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        dirs::data_dir().is_some_and(|data| {
+            data.join("applications/claude-code-url-handler.desktop")
+                .exists()
+        })
+    }
+}
+
+/// Only when the learner presses the button for it. False when no link of that kind is known.
+#[tauri::command]
+pub async fn assistant_open(text: String) -> Result<bool, String> {
+    let link = link_with(&text)?;
+    if !knows_links() {
+        return Ok(false);
+    }
+    tauri_plugin_opener::open_url(link, None::<&str>).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
 /// The same folder as the window uses, found without one.
 fn folder() -> Option<PathBuf> {
     match std::env::var_os("MINDROADS_DATA_DIR") {
@@ -349,6 +401,16 @@ mod tests {
         assert_eq!(answer.lines().count(), 1);
         assert!(answer.contains("\"id\":7") && answer.contains("not open"));
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn writes_the_request_in_a_link() {
+        assert_eq!(
+            link_with("Vérifie a+b & c.").unwrap(),
+            "claude-cli://open?q=V%C3%A9rifie%20a%2Bb%20%26%20c."
+        );
+        assert!(link_with("").is_err() && link_with("a\nb").is_err());
+        assert!(link_with(&"a".repeat(501)).is_err());
     }
 
     #[tokio::test]

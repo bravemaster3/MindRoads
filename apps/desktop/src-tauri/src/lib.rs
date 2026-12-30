@@ -37,6 +37,7 @@ pub fn run() {
             fetch::open_link,
             assistant::assistant_listen,
             assistant::assistant_connect,
+            assistant::assistant_open,
             assistant::assistant_answer,
             assistant::assistant_stop,
             hub::send_to_hub,

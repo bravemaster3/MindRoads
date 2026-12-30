@@ -79,6 +79,7 @@ export const openLinksOutside = () => {
 export const assistantLink: AssistantLink = {
   listen: (onAsked) => invoke<string>("assistant_listen", { onAsked: channel<Asked>(onAsked) }),
   connect: (name) => invoke<boolean>("assistant_connect", { name }),
+  open: (text) => invoke<boolean>("assistant_open", { text }),
   answer: (id, text) => invoke("assistant_answer", { id, text }),
   stop: () => invoke("assistant_stop"),
 };

@@ -65,6 +65,10 @@
   line-height: 1.02;
   text-wrap: balance;
 }
+/* The name of a page takes one line when it fits. */
+:is(.mr-page, .mr-headed) > .mr-display {
+  max-width: 100%;
+}
 .mr-go {
   display: inline-flex;
   min-height: 48px;
@@ -765,16 +769,36 @@ button.mr-go {
 .mr-tohub {
   margin-block-start: var(--mr-space-2);
 }
+/* Cards beside each other when there is room for two. */
+.mr-pair {
+  display: grid;
+  align-items: start;
+  gap: var(--mr-space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+}
+.mr-stack {
+  display: grid;
+  min-width: 0;
+  gap: var(--mr-space-4);
+}
 .mr-account {
   display: grid;
-  max-width: var(--mr-measure);
+  min-width: 0;
   gap: var(--mr-space-3);
   justify-items: start;
+}
+form.mr-account {
+  max-width: var(--mr-measure);
 }
 .mr-account > :is(h2, p, ul) {
   margin: 0;
 }
 .mr-account > ul {
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  gap: var(--mr-space-1) var(--mr-space-8);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
   padding-inline-start: 1.2em;
   list-style: disc;
 }

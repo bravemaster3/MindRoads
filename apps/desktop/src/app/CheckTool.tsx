@@ -3,8 +3,8 @@ import { Button, Info, Notice } from "@mindroads/ui";
 import { useId, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { askToCheck, stopCheck, useAssistant } from "./assistant.ts";
-import { Copy } from "./AssistantPage.tsx";
 import { numbersIn } from "./numbers.ts";
+import { Say } from "./Say.tsx";
 
 /** Asks the learner's own assistant to read lessons. What it finds waits for a yes. */
 export const CheckTool = ({ project }: { project: Project }) => {
@@ -34,8 +34,7 @@ export const CheckTool = ({ project }: { project: Project }) => {
       {check?.open ? (
         <div role="status">
           <p>{t("check.waits", { left, total: check.lessons.length })}</p>
-          <p>{t("check.say")}</p>
-          <Copy text={t("check.sentence")} />
+          <Say text={t("check.sentence")} />
           {heard.length === 0 && (
             <p>
               {t("check.notYet")} <a href="#/assistant">{t("check.connect")}</a>

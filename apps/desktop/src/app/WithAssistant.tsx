@@ -3,9 +3,9 @@ import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { useT } from "../i18n.tsx";
 import { turnOn, useAssistant } from "./assistant.ts";
-import { Copy } from "./AssistantPage.tsx";
 import { edit, run } from "./maker.ts";
 import { useModels } from "./models.ts";
+import { Say } from "./Say.tsx";
 
 /** What happens to a roadmap that the learner's own assistant makes, and what to do next. */
 export const WithAssistant = ({ project }: { project: Project }) => {
@@ -29,9 +29,9 @@ export const WithAssistant = ({ project }: { project: Project }) => {
       ) : (
         <>
           <p role="status">
-            <strong>{t(`build.${stage}`)}</strong> {t("build.say")}
+            <strong>{t(`build.${stage}`)}</strong>
           </p>
-          <Copy text={t(`build.sentence.${stage}`)} />
+          <Say text={t(`build.sentence.${stage}`)} />
           <p className="mr-note">
             {last
               ? t("assistant.last", {

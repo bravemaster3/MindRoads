@@ -33,6 +33,8 @@ const core = async (
     /** Copies that went online, and pages that were opened there. */
     kept?: number;
     opened?: string[];
+    /** What was written in the window of the assistant. */
+    written?: string[];
     /** What the app answered to the assistant. */
     answers?: string[];
     breaks?: number;
@@ -245,6 +247,9 @@ const core = async (
         return "C:\\Program Files\\Mindroads\\mindroads.exe";
       case "assistant_connect":
         return args["name"] === "claude";
+      case "assistant_open":
+        settings.written = [...(settings.written ?? []), args["text"]!];
+        return settings.written.length > 1;
       case "assistant_answer":
         settings.answers = [...(settings.answers ?? []), args["text"]!];
         return null;
@@ -494,6 +499,13 @@ test("an assistant proposes a repair, and only a yes changes the lesson", async 
   await check(page, "check-ask");
   await page.getByRole("button", { name: "Ask for a check" }).click();
   await expect(page.getByText("1 lesson of 1 still to check.")).toBeVisible();
+  await check(page, "check-say");
+  // The first time, this computer does not know the links of Claude Code yet.
+  await page.getByRole("button", { name: "Open Claude Code" }).click();
+  await expect(page.getByText("cannot open Claude Code from here yet")).toBeVisible();
+  await page.getByRole("button", { name: "Open Claude Code" }).click();
+  await expect(page.getByText("Look for the window")).toBeVisible();
+  expect(settings.written?.[1]).toBe("Check my Mindroads lessons. Use the Mindroads tools.");
 
   const call = assistantOf(page, settings);
   const at = { request: roadmap.id, lesson: 1 };

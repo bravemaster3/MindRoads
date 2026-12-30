@@ -116,7 +116,7 @@ export const AccountPage = () => {
       <h1 className="mr-display">{t("account.title")}</h1>
       <AccountProblem />
       {person ? (
-        <>
+        <div className="mr-pair">
           <section className="mr-card-plain mr-account">
             <h2>{person.name ?? person.email}</h2>
             {person.name && <p>{person.email}</p>}
@@ -134,7 +134,7 @@ export const AccountPage = () => {
             </div>
           </section>
           <Online />
-        </>
+        </div>
       ) : (
         <section className="mr-card-plain mr-account">
           <h2>{t("account.why")}</h2>

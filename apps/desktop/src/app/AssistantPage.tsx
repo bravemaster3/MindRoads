@@ -96,53 +96,55 @@ export const AssistantPage = () => {
         <h1 className="mr-display">{t("assistant.title")}</h1>
         <Info label={t("info.open")}>{t("assistant.how")}</Info>
       </div>
-      <section className="mr-card-plain mr-account">
-        <p>{t("assistant.what")}</p>
-        <ul>
-          <li>{t("assistant.sees")}</li>
-          <li>{t("assistant.goes")}</li>
-          <li>{t("assistant.never")}</li>
-          <li>{t("assistant.cost")}</li>
-        </ul>
-        <label className="mr-account-check">
-          <input type="checkbox" checked={on} onChange={(e) => void turnOn(e.target.checked)} />
-          {t("assistant.on")}
-        </label>
-        {problem && <Notice tone="error">{t("assistant.problem", { reason: problem })}</Notice>}
-      </section>
-      {commands && (
+      <div className="mr-pair">
         <section className="mr-card-plain mr-account">
-          <h2>{t("assistant.connect")}</h2>
-          <p>{t("assistant.once")}</p>
-          <Connect />
-          <details>
-            <summary>{t("assistant.byHand")}</summary>
-            <p>{t("assistant.byHandHow")}</p>
-            <h3>Claude Code</h3>
-            <Copy text={commands.claude} />
-            <h3>Codex</h3>
-            <Copy text={commands.codex} />
-            <h3>{t("assistant.file")}</h3>
-            <Copy text={commands.config} />
-          </details>
-          <p role="status">
-            {heard[0]
-              ? t("assistant.last", { time: time.format(heard[0].at) })
-              : t("assistant.nobody")}
-          </p>
+          <p>{t("assistant.what")}</p>
+          <ul>
+            <li>{t("assistant.sees")}</li>
+            <li>{t("assistant.goes")}</li>
+            <li>{t("assistant.never")}</li>
+            <li>{t("assistant.cost")}</li>
+          </ul>
+          <label className="mr-account-check">
+            <input type="checkbox" checked={on} onChange={(e) => void turnOn(e.target.checked)} />
+            {t("assistant.on")}
+          </label>
+          {problem && <Notice tone="error">{t("assistant.problem", { reason: problem })}</Notice>}
         </section>
-      )}
-      {commands && (
-        <section className="mr-card-plain mr-account">
-          <h2>{t("assistant.then")}</h2>
-          <p>{t("assistant.thenHow")}</p>
-          {mine.map((p) => (
-            <a key={p.id} href={`#/road/${p.id}/check`}>
-              {p.scope?.title ?? p.request.topic}
-            </a>
-          ))}
-        </section>
-      )}
+        {commands && (
+          <div className="mr-stack">
+            <section className="mr-card-plain mr-account">
+              <h2>{t("assistant.connect")}</h2>
+              <p>{t("assistant.once")}</p>
+              <Connect />
+              <details>
+                <summary>{t("assistant.byHand")}</summary>
+                <p>{t("assistant.byHandHow")}</p>
+                <h3>Claude Code</h3>
+                <Copy text={commands.claude} />
+                <h3>Codex</h3>
+                <Copy text={commands.codex} />
+                <h3>{t("assistant.file")}</h3>
+                <Copy text={commands.config} />
+              </details>
+              <p role="status">
+                {heard[0]
+                  ? t("assistant.last", { time: time.format(heard[0].at) })
+                  : t("assistant.nobody")}
+              </p>
+            </section>
+            <section className="mr-card-plain mr-account">
+              <h2>{t("assistant.then")}</h2>
+              <p>{t("assistant.thenHow")}</p>
+              {mine.map((p) => (
+                <a key={p.id} href={`#/road/${p.id}/check`}>
+                  {p.scope?.title ?? p.request.topic}
+                </a>
+              ))}
+            </section>
+          </div>
+        )}
+      </div>
       {heard.length > 0 && (
         <details>
           <summary>{t("assistant.heard")}</summary>
