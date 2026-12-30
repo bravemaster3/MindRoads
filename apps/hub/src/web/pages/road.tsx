@@ -1,5 +1,4 @@
 import { createTranslator } from "@mindroads/i18n";
-import { SkillMap, type SkillStage } from "@mindroads/renderers";
 import { Stations } from "@mindroads/ui";
 import { useMemo } from "react";
 import {
@@ -9,7 +8,6 @@ import {
   redirect,
   useActionData,
   useLoaderData,
-  useNavigate,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
   type MetaFunction,
@@ -19,6 +17,7 @@ import { authorsOf, copy, suggestionsOf } from "../../server/improve.ts";
 import { ShareError, read, withdraw } from "../../server/sharing.ts";
 import { goAlong, isAlong, questionCounts } from "../../server/talk.ts";
 import { Facts, coverOf } from "../cards.tsx";
+import { RoadMap, outlineOf } from "../map.tsx";
 import { useDone } from "../progress.ts";
 import { localeOf, named, personOf, signedIn, textOf } from "../server.ts";
 import { about, useT } from "../words.ts";
@@ -66,12 +65,7 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     mine: person?.profile.id === keeperId,
     road: { stages, links, outcomes, assumedKnowledge, title, summary, language },
     // Only the outline. The lessons come one at a time.
-    steps: Object.fromEntries(
-      Object.values(content.steps).map(({ id, title, minutes, topics = [] }) => [
-        id,
-        { title, minutes, topics },
-      ]),
-    ),
+    steps: outlineOf(content.steps),
   };
 };
 export const action = async (asked: ActionFunctionArgs) => {
@@ -108,7 +102,6 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
 
 export default function Road() {
   const { t, locale } = useT();
-  const navigate = useNavigate();
   const { card, versions, shown, mine, road, steps, origin, companions, ...more } =
     useLoaderData<typeof loader>();
   const { authors, suggestions, questions, along, me, sources } = more;
@@ -118,30 +111,6 @@ export default function Road() {
   const next = order.find((id) => !done.includes(id));
   const at = shown === card.version ? "" : `?version=${shown}`;
   const to = (id: string) => `/road/${card.id}/${id}${at}`;
-  const stages = useMemo(
-    (): SkillStage[] =>
-      road.stages.map((stage) => ({
-        id: stage.id,
-        title: stage.title,
-        steps: stage.stepIds.map((id) => {
-          const step = steps[id]!;
-          const state = done.includes(id) ? "done" : id === next ? "next" : "todo";
-          return {
-            id,
-            title: step.title,
-            number: order.indexOf(id) + 1,
-            note: [
-              t("step.minutes", { count: step.minutes }),
-              ...(questions[id] ? [t("hub.questions", { count: questions[id] })] : []),
-            ].join(" "),
-            state,
-            stateLabel: t(`lab.map.${state}`),
-            topics: step.topics,
-          };
-        }),
-      })),
-    [road, steps, done, next, order, questions, t],
-  );
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
   return (
     <div className="hub-page">
@@ -204,14 +173,7 @@ export default function Road() {
         </Form>
         <small>{t("hub.alongNote")}</small>
       </section>
-      <div lang={road.language}>
-        <SkillMap
-          stages={stages}
-          links={road.links}
-          label={t("road.map")}
-          onOpen={(id) => void navigate(to(id))}
-        />
-      </div>
+      <RoadMap road={road} steps={steps} done={done} questions={questions} to={to} />
       <div className="hub-panels">
         <div>
           {road.outcomes.length > 0 && (

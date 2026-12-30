@@ -9,6 +9,7 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
 } from "react-router";
+import { appsOf, dropApp } from "../../server/apps.ts";
 import { hub } from "../../server/context.ts";
 import { object, removedFrom } from "../../server/moderate.ts";
 import { MAIL_CHOICES, chooseMail, mailChoices, type MailChoice } from "../../server/notices.ts";
@@ -23,12 +24,13 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   const { email, profile } = await signedIn(asked);
   const cards = await sharedBy(asked.context.get(hub).db, profile.id);
   const { db } = asked.context.get(hub);
-  const [mails, learning, gone] = await Promise.all([
+  const [mails, learning, gone, apps] = await Promise.all([
     mailChoices(db, profile.id),
     alongWith(db, profile.id),
     removedFrom(db, profile.id),
+    appsOf(db, profile.id),
   ]);
-  return { email, name: profile.name, cards, mails, learning, gone };
+  return { email, name: profile.name, cards, mails, learning, gone, apps };
 };
 export const action = async (asked: ActionFunctionArgs) => {
   const { profile } = await signedIn(asked);
@@ -49,6 +51,9 @@ export const action = async (asked: ActionFunctionArgs) => {
       );
       return { said: "saved" as const };
     }
+    case "dropApp":
+      await dropApp(asked.context.get(hub).db, profile.id, textOf(form, "app"));
+      return { said: "saved" as const };
     case "object": {
       const { db } = asked.context.get(hub);
       await object(db, profile.id, textOf(form, "road"), textOf(form, "words"));
@@ -72,8 +77,9 @@ export const action = async (asked: ActionFunctionArgs) => {
 export const meta: MetaFunction = ({ matches }) => about(localeIn(matches).t("hub.account"));
 
 export default function Account() {
-  const { t } = useT();
-  const { email, name, cards, mails, learning, gone } = useLoaderData<typeof loader>();
+  const { t, locale } = useT();
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" });
+  const { email, name, cards, mails, learning, gone, apps } = useLoaderData<typeof loader>();
   const said = useActionData<typeof action>()?.said;
   return (
     <div className="hub-page hub-narrow">
@@ -110,6 +116,20 @@ export default function Account() {
           {t("hub.save")}
         </button>
       </Form>
+      <h2>{t("hub.apps")}</h2>
+      <div className="hub-panel">
+        {apps.length === 0 && <p>{t("hub.appsNone")}</p>}
+        {apps.map((a) => (
+          <Form method="post" key={a.id} className="hub-along">
+            <input type="hidden" name="app" value={a.id} />
+            <p>{a.name}</p>
+            <small>{t("hub.appUsed", { date: date.format(new Date(a.used)) })}</small>
+            <button className="mr-button" data-kind="secondary" name="do" value="dropApp">
+              {t("hub.appDrop")}
+            </button>
+          </Form>
+        ))}
+      </div>
       {gone.length > 0 && <h2>{t("hub.removedYours")}</h2>}
       {gone.map((r) => (
         <Form method="post" key={r.id} className="hub-form hub-change">

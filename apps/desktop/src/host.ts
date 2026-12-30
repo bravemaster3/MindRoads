@@ -2,6 +2,7 @@ import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type {
   DocumentStore,
   HubLink,
+  HubPerson,
   JobClock,
   ModelLibrary,
   ModelProcess,
@@ -75,6 +76,12 @@ export const openLinksOutside = () => {
 
 export const hubLink: HubLink = {
   send: (hub, file) => invoke("send_to_hub", file, { headers: { hub: new URL(hub).origin } }),
+  connect: (hub) => invoke<string>("hub_connect", { hub }),
+  connected: (hub) => invoke<boolean>("hub_connected", { hub }),
+  me: (hub) => invoke<HubPerson | null>("hub_me", { hub }),
+  keep: (hub, file) => invoke<string>("hub_keep", file, { headers: { hub: new URL(hub).origin } }),
+  open: (hub, path) => invoke("hub_open", { hub, path }),
+  leave: (hub) => invoke("hub_leave", { hub }),
 };
 
 export const pageFetcher: PageFetcher = {

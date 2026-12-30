@@ -14,17 +14,27 @@ import {
 } from "react-router";
 import { hub } from "../../server/context.ts";
 import { dropDraft, readDraft } from "../../server/drafts.ts";
+import { readKept } from "../../server/kept.ts";
 import { ShareError, share, type ShareProblem } from "../../server/sharing.ts";
 import { named, signedIn, textOf } from "../server.ts";
 import { about, localeIn, useT } from "../words.ts";
 
 export const loader = async (asked: LoaderFunctionArgs) => {
   const { profile } = await signedIn(asked);
-  const id = new URL(asked.request.url).searchParams.get("draft");
-  const content = id && (await readDraft(asked.context.get(hub).db, id));
+  const search = new URL(asked.request.url).searchParams;
+  const { db } = asked.context.get(hub);
+  const id = search.get("draft");
+  const content = id && (await readDraft(db, id));
+  const key = search.get("kept");
+  const kept = key && (await readKept(db, key, profile.id));
   return {
     name: profile.name,
-    draft: id && content ? { id, content } : null,
+    draft:
+      id && content
+        ? { field: "draft", id, content }
+        : key && kept && kept.mine
+          ? { field: "kept", id: key, content: kept.content }
+          : null,
     /** The app sent something, and too much time went by. */
     late: Boolean(id) && !content,
   };
@@ -39,14 +49,20 @@ export const action = async (asked: ActionFunctionArgs) => {
   const message = textOf(form, "message");
   if (!message || message.length > 500) return fail("message");
   const draft = textOf(form, "draft");
+  const key = textOf(form, "kept");
+  const kept = key ? await readKept(db, key, person.profile.id) : null;
   const content = draft
     ? await readDraft(db, draft)
-    : file instanceof File
-      ? await readRoadmapFile(new Uint8Array(await file.arrayBuffer())).then(
-          (x) => x.content,
-          () => null,
-        )
-      : null;
+    : key
+      ? kept?.mine
+        ? kept.content
+        : null
+      : file instanceof File
+        ? await readRoadmapFile(new Uint8Array(await file.arrayBuffer())).then(
+            (x) => x.content,
+            () => null,
+          )
+        : null;
   if (!content) return fail("invalid");
   try {
     const profile = await named(asked, person.profile, form);
@@ -83,7 +99,7 @@ export default function Share() {
       )}
       <Form method="post" encType="multipart/form-data" className="hub-form">
         {draft ? (
-          <input type="hidden" name="draft" value={draft.id} />
+          <input type="hidden" name={draft.field} value={draft.id} />
         ) : (
           <>
             <label htmlFor="file">{t("hub.file")}</label>

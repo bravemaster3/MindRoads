@@ -70,6 +70,7 @@ export const Layout = ({ children }: { children: ReactNode }) => {
             <nav aria-label={t("hub.nav")}>
               {known?.signedIn && (
                 <>
+                  <NavLink to="/mine">{t("hub.mine")}</NavLink>
                   <NavLink to="/messages">
                     {t("hub.news")}
                     {known.news > 0 && (

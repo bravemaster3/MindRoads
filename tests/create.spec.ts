@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { writeRoadmapFile } from "../packages/format/src/index.ts";
 import { pdfOf } from "../packages/retrieval/src/pdf.sample.ts";
 import { examples } from "../apps/desktop/src/examples/index.ts";
 import {
@@ -27,6 +28,11 @@ const core = async (
     offline?: boolean;
     /** How often a roadmap was handed to the hub. */
     sent?: number;
+    /** Somebody is signed in on the hub. */
+    signedIn?: boolean;
+    /** Copies that went online, and pages that were opened there. */
+    kept?: number;
+    opened?: string[];
     breaks?: number;
     hold?: RegExp;
     models?: string[];
@@ -233,6 +239,21 @@ const core = async (
               body: `<html><head><title>Divider</title></head><body><article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article></body></html>`,
             };
       }
+      case "hub_connect":
+        return "ABCD-2345";
+      case "hub_connected":
+        return (settings.signedIn = true);
+      case "hub_me":
+        return settings.signedIn ? { name: "Ada", email: "ada@example.org", news: 2 } : null;
+      case "hub_keep":
+        settings.kept = (settings.kept ?? 0) + 1;
+        return "/kept/abc";
+      case "hub_open":
+        settings.opened = [...(settings.opened ?? []), args["hub"]! + args["path"]!];
+        return null;
+      case "hub_leave":
+        settings.signedIn = false;
+        return null;
       case "send_to_hub":
         settings.sent = (settings.sent ?? 0) + 1;
         return null;
@@ -362,7 +383,7 @@ const ask = async (page: Page) => {
   await expect(page.getByLabel("Topic", { exact: true })).toHaveValue("Sensors & 50% more");
 };
 
-test("the Share button hands the roadmap to the hub, and says what stays here", async ({
+test("sharing works without an account, and with one the person chooses who sees it", async ({
   page,
 }) => {
   const { settings } = await core(page);
@@ -371,16 +392,62 @@ test("the Share button hands the roadmap to the hub, and says what stays here", 
   await page.getByRole("button", { name: "Share with others" }).click();
   await expect(page.getByText("Your progress and your notes stay on this computer.")).toBeVisible();
   await check(page, "share");
-  await page.getByLabel("Address of the hub").fill("not an address");
-  await page.getByRole("button", { name: "Continue in the browser" }).click();
-  await expect(page.getByText("This is not an address.")).toBeVisible();
-  await page.getByLabel("Address of the hub").fill("roads.example.org");
-  await page.getByRole("button", { name: "Continue in the browser" }).click();
+  await page.getByRole("button", { name: "Continue in the browser without" }).click();
   await expect(page.getByText("Go on in your browser.")).toBeVisible();
   expect(settings.sent).toBe(1);
-  // It is remembered for the next time.
+
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("ABCD-2345")).toBeVisible();
+  await page.getByRole("button", { name: "Continue in the browser", exact: true }).click();
+  await expect.poll(() => settings.opened).toEqual(["https://mindroads.kndev.org/kept/abc"]);
+  expect(settings).toMatchObject({ sent: 1, kept: 1 });
+});
+
+test("signing in, keeping roadmaps online only after a yes, and signing out", async ({ page }) => {
+  const { settings } = await core(page);
+  await page.goto("/?lang=en#/account");
+  await expect(page.getByText("What an account is for")).toBeVisible();
+  await check(page, "account-out");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByText("ABCD-2345")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ada" })).toBeVisible();
+  await check(page, "account-in");
+  // The roadmap of this person, which they opened from a file.
+  await page.goto("/?lang=en#/");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "bread.mindroad",
+    mimeType: "application/octet-stream",
+    buffer: Buffer.from(await writeRoadmapFile(await examples.bread())),
+  });
+  await expect(page).toHaveURL(/#\/road\//);
+  await page.goto("/?lang=en#/account");
+  await expect(page.getByRole("button", { name: "Yes, keep them online" })).toBeVisible();
+  // Longer than the app waits before it sends anything.
+  await page.waitForTimeout(6000);
+  expect(settings.kept).toBeUndefined();
+  await page.getByRole("button", { name: "Yes, keep them online" }).click();
+  // Only that one, not the examples that come with the app, and only once.
+  await expect.poll(() => settings.kept, { timeout: 15_000 }).toBe(1);
+  await check(page, "account-online");
   await page.reload();
-  await page.getByRole("button", { name: "Share with others" }).click();
+  await page.waitForTimeout(6000);
+  expect(settings.kept).toBe(1);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByText("What an account is for")).toBeVisible();
+});
+
+test("another hub can be chosen, and is remembered", async ({ page }) => {
+  await core(page);
+  await page.goto("/?lang=en#/account");
+  await page.getByText("Another hub").click();
+  await expect(page.getByLabel("Address of the hub")).toHaveValue("https://mindroads.kndev.org");
+  await page.getByLabel("Address of the hub").fill("not an address");
+  await page.getByRole("button", { name: "Use this address" }).click();
+  await expect(page.getByText("This is not an address.")).toBeVisible();
+  await page.getByLabel("Address of the hub").fill("roads.example.org");
+  await page.getByRole("button", { name: "Use this address" }).click();
+  await page.reload();
+  await page.getByText("Another hub").click();
   await expect(page.getByLabel("Address of the hub")).toHaveValue("https://roads.example.org");
 });
 

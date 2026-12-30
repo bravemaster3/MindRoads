@@ -3,17 +3,19 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
-import { readRoadmapFile } from "@mindroads/format";
+import { RoadmapFileError, readRoadmapFile } from "@mindroads/format";
+import { dropApp, finishLink, personOfApp, startLink } from "./apps.ts";
 import { proxies, visitorOf } from "./address.ts";
 import type { Accounts } from "./auth.ts";
 import type { Settings } from "./config.ts";
 import { hub, type Hub } from "./context.ts";
 import { keepDraft } from "./drafts.ts";
+import { keep } from "./kept.ts";
 import { perHour } from "./limits.ts";
 import type { Meaning } from "./meaning.ts";
 import type { Database } from "./db.ts";
 import type { Post } from "./mail.ts";
-import { stopMail } from "./notices.ts";
+import { stopMail, unread } from "./notices.ts";
 import { read } from "./sharing.ts";
 import type { Store } from "./store.ts";
 
@@ -98,6 +100,42 @@ export const createApp = ({
     const id = await keepDraft(db, file);
     if (!id) return c.json({ error: "too_many" }, 503);
     return c.json({ url: `${own}/share?draft=${id}` });
+  });
+  // The app on a computer. Its key comes in a header, never as a cookie, so another site cannot use it.
+  const mayStart = perHour(20);
+  app.post("/api/v1/app/start", bodyLimit({ maxSize: 1000 }), async (c) => {
+    if (!mayStart(visitorOf(direct(c), c.req.header("x-forwarded-for"), isProxy)))
+      return c.json({ error: "too_many" }, 429);
+    const made = await startLink(db, (await c.req.text()).slice(0, 200));
+    if (!made) return c.json({ error: "too_many" }, 503);
+    return c.json({ ...made, url: `${own}/connect?code=${made.code}` });
+  });
+  app.post("/api/v1/app/finish", bodyLimit({ maxSize: 1000 }), async (c) => {
+    const answer = await finishLink(db, await c.req.text());
+    if (answer === null) return c.json({ error: "too_late" }, 410);
+    return answer === "waiting" ? c.json({ waiting: true }, 202) : c.json(answer);
+  });
+  app.get("/api/v1/app/me", async (c) => {
+    const person = await personOfApp(db, c.req.header("authorization"));
+    if (!person) return c.json({ error: "signed_out" }, 401);
+    const { name, email, profile } = person;
+    return c.json({ name, email, news: await unread(db, profile) });
+  });
+  app.post("/api/v1/app/keep", bodyLimit({ maxSize: LARGEST }), async (c) => {
+    const person = await personOfApp(db, c.req.header("authorization"));
+    if (!person) return c.json({ error: "signed_out" }, 401);
+    try {
+      const key = await keep(db, person.profile, new Uint8Array(await c.req.arrayBuffer()));
+      return key ? c.json({ path: `/kept/${key}` }) : c.json({ error: "too_many" }, 409);
+    } catch (error) {
+      if (error instanceof RoadmapFileError) return c.json({ error: "invalid" }, 400);
+      throw error;
+    }
+  });
+  app.post("/api/v1/app/leave", async (c) => {
+    const person = await personOfApp(db, c.req.header("authorization"));
+    if (person) await dropApp(db, person.profile, person.id);
+    return c.json({ done: true });
   });
   // A form on another site must not act for somebody who is signed in here.
   app.use(async (c, next) => {

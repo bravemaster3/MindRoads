@@ -984,6 +984,47 @@ textarea {
     transition: none !important;
   }
 }
+/* Who can see a kept roadmap. */
+.hub-link {
+  display: grid;
+  max-width: 640px;
+  margin-block-end: var(--mr-space-4);
+  font-weight: 600;
+  gap: 4px;
+}
+.hub-link input {
+  width: 100%;
+  min-height: var(--mr-control);
+  box-sizing: border-box;
+  padding-inline: var(--mr-space-3);
+  border: 1px solid var(--mr-rule);
+  border-radius: var(--mr-radius-small);
+  background: var(--mr-paper);
+  color: var(--mr-ink);
+  font: inherit;
+  font-weight: 400;
+}
+.hub-button {
+  display: inline-flex;
+  min-height: var(--mr-control);
+  box-sizing: border-box;
+  align-items: center;
+  padding: var(--mr-space-2) 20px;
+  border: 1px solid var(--mr-rule);
+  border-radius: var(--mr-radius);
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.hub-button:hover {
+  background: var(--mr-sunken);
+}
+.hub-code {
+  font: 750 clamp(1.6rem, 6vw, 2.4rem) var(--mr-font-display);
+  letter-spacing: 0.06em;
+}
+
 /* Smaller screens. */
 @media (max-width: 820px) {
   .hub-hero,

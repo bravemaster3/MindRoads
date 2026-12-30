@@ -19,6 +19,12 @@
 .mr-top .mr-brand {
   margin-inline-end: auto;
 }
+/* A page for the people who build the app. On a telephone the others need the room. */
+@media (max-width: 560px) {
+  .mr-top [href="#map"] {
+    display: none;
+  }
+}
 .mr-brand {
   display: inline-flex;
   min-height: 44px;
@@ -733,7 +739,45 @@ button.mr-go {
 .mr-tohub {
   margin-block-start: var(--mr-space-2);
 }
-.mr-tohub form:not([hidden]) {
+.mr-account {
+  display: grid;
+  max-width: var(--mr-measure);
+  gap: var(--mr-space-3);
+  justify-items: start;
+}
+.mr-account > :is(h2, p, ul) {
+  margin: 0;
+}
+.mr-account > ul {
+  padding-inline-start: 1.2em;
+  list-style: disc;
+}
+.mr-account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--mr-space-2);
+}
+.mr-account-check {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-account-check input {
+  width: 22px;
+  height: 22px;
+}
+.mr-account-code {
+  display: grid;
+  gap: var(--mr-space-2);
+  justify-items: start;
+}
+.mr-account-code strong {
+  font-size: 1.6rem;
+  letter-spacing: 0.06em;
+}
+.mr-tohub-open:not([hidden]) {
   display: grid;
   max-width: var(--mr-measure);
   margin-block-start: var(--mr-space-3);
@@ -743,7 +787,7 @@ button.mr-go {
 .mr-tohub p {
   margin: 0;
 }
-.mr-tohub input {
+.mr-account input:not([type="checkbox"]) {
   width: 100%;
   min-height: 44px;
   box-sizing: border-box;
