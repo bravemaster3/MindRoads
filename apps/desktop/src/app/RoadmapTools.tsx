@@ -1,11 +1,13 @@
-import { isRevisionReady, type Project } from "@mindroads/engine";
+import { isRevisionReady, waitingFixes, type Project } from "@mindroads/engine";
 import { useId, useState } from "react";
 import { useT } from "../i18n.tsx";
 import { AddSteps } from "./AddSteps.tsx";
+import { useAssistant } from "./assistant.ts";
 import { ChangeAll } from "./ChangeAll.tsx";
+import { CheckTool } from "./CheckTool.tsx";
 import { PlanAgain } from "./PlanAgain.tsx";
 
-type Tool = "all" | "add" | "replan";
+type Tool = "all" | "add" | "replan" | "check";
 
 /**
  * What can be done with a whole roadmap, side by side in one row. One opens below the row at a
@@ -15,6 +17,7 @@ export const RoadmapTools = ({ project }: { project: Project }) => {
   const { t } = useT();
   const id = useId();
   const { addition, revision, approved } = project;
+  const found = waitingFixes(useAssistant().checks[project.id], project).length;
   const [open, setOpen] = useState<Tool | null>(revision ? "replan" : addition ? "add" : null);
   const close = () => setOpen(null);
   const tools = [
@@ -30,6 +33,11 @@ export const RoadmapTools = ({ project }: { project: Project }) => {
             tool: "replan",
             waits: isRevisionReady(project),
             panel: <PlanAgain project={project} onDone={close} />,
+          },
+          {
+            tool: "check",
+            waits: found > 0,
+            panel: <CheckTool project={project} />,
           },
         ] as const)
       : []),

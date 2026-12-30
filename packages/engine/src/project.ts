@@ -340,6 +340,11 @@ export const withoutStep = (p: Project, id: Id): Project => {
   return { ...p, stages };
 };
 
+/** The name of the whole roadmap, as the learner wants it. */
+export const renameRoadmap = (p: Project, title: string): Project => {
+  const clean = title.trim().slice(0, 160).trim();
+  return clean && p.scope ? { ...p, scope: { ...p.scope, title: clean } } : p;
+};
 export const renameStep = (p: Project, id: Id, title: string): Project => {
   const clean = title.trim().slice(0, 120);
   if (!clean) return p;

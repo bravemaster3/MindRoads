@@ -18,6 +18,7 @@
     "@mindroads/host": "workspace:*",
     "@mindroads/i18n": "workspace:*",
     "@mindroads/learning": "workspace:*",
+    "@mindroads/mcp-tools": "workspace:*",
     "@mindroads/providers": "workspace:*",
     "@mindroads/renderers": "workspace:*",
     "@mindroads/retrieval": "workspace:*",

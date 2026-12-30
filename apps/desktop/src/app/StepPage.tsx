@@ -13,6 +13,7 @@ import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress
 import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useCompare, useSnippets } from "./Reading.tsx";
 import { useClickIn, useReading, useWords } from "./asides.ts";
+import { LookedAt } from "./LookedAt.tsx";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 import { WordBox } from "./WordBox.tsx";
 
@@ -289,6 +290,7 @@ export const StepPage = ({
               whole={translated !== null}
               problemHere
             />
+            {made && <LookedAt project={made} step={step} />}
             {made && (
               <VersionBar project={made} step={step} showNew={showNew} onShow={setShowNew} />
             )}

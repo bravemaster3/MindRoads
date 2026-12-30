@@ -8,7 +8,9 @@ import { useDark } from "../theme.ts";
 import "./app.css";
 import { useAccount, useKeptOnline } from "./account.ts";
 import { AccountPage } from "./AccountPage.tsx";
+import { AssistantPage } from "./AssistantPage.tsx";
 import { ExamPage } from "./ExamPage.tsx";
+import { FixesPage } from "./FixesPage.tsx";
 import { Home } from "./Home.tsx";
 import { useLibrary, type Entry } from "./library.ts";
 import { useMaker } from "./maker.ts";
@@ -43,6 +45,9 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
         content={examContent}
       />
     );
+  const [, checked] = /^#\/road\/(\w+)\/check$/.exec(hash) ?? [];
+  const mended = checked ? projects.find((p) => p.id === checked) : undefined;
+  if (inDesktopApp && mended) return <FixesPage key={mended.id} project={mended} dark={dark} />;
   if (hash === "#/review") return <ReviewPage entries={entries} dark={dark} />;
   const step = content && stepId ? content.steps[stepId] : undefined;
   if (content && step)
@@ -52,6 +57,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   if (inDesktopApp && hash.startsWith("#/new"))
     return <NewPage topic={decode(hash.slice("#/new/".length))} />;
   if (inDesktopApp && hash === "#/models") return <ModelsPage />;
+  if (inDesktopApp && hash === "#/assistant") return <AssistantPage />;
   if (inDesktopApp && hash === "#/account") return <AccountPage />;
   return <Home entries={entries} />;
 };

@@ -212,6 +212,32 @@
   margin-block: var(--mr-space-2) var(--mr-space-3);
   line-height: 1.45;
 }
+.mr-renamer {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mr-rename {
+  display: grid;
+  max-width: 640px;
+  padding: var(--mr-space-4);
+  border-radius: var(--mr-radius-large);
+  margin-block-end: var(--mr-space-3);
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  gap: var(--mr-space-3);
+}
+.mr-roadhead .mr-rename :focus-visible {
+  outline-color: var(--mr-accent);
+}
 .mr-roadhead > .mr-finished {
   margin-block-end: 0;
   font-weight: 700;
@@ -1724,4 +1750,74 @@ a.mr-button {
 }
 .mr-headed > .mr-switch {
   margin: 0;
+}
+
+/* Something to copy, and what an assistant proposes. */
+.mr-copy {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-copy code {
+  overflow: auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  flex: 1 1 260px;
+  padding: var(--mr-space-3);
+  border-radius: var(--mr-radius);
+  background: var(--mr-sunken);
+  color: var(--mr-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mr-heard {
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.mr-fixes > ul {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  gap: var(--mr-space-6);
+  list-style: none;
+}
+.mr-fixes > ul,
+.mr-fix {
+  width: 100%;
+  max-width: none;
+}
+.mr-fixes h2 a {
+  color: inherit;
+}
+.mr-fix-both {
+  display: grid;
+  margin-block: var(--mr-space-3);
+  gap: var(--mr-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+}
+.mr-fix-both > * {
+  min-width: 0;
+}
+.mr-fix-side {
+  padding: var(--mr-space-3);
+  border-inline-start: 4px solid var(--mr-rule);
+  border-radius: var(--mr-radius);
+  background: var(--mr-sunken);
+}
+.mr-fix-side[data-kind="ins"] {
+  border-color: var(--mr-accent);
+}
+.mr-fix-side h4 {
+  margin: 0 0 var(--mr-space-1);
+  font-size: 0.9rem;
+}
+.mr-fix-side :is(del, ins) {
+  display: block;
+  margin-block-end: var(--mr-space-1);
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }

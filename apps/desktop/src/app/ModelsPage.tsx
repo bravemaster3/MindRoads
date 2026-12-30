@@ -199,6 +199,9 @@ export const ModelsPage = () => {
         </Info>
       </div>
       <Suggestion />
+      <p>
+        {t("assistant.offer")} <a href="#/assistant">{t("assistant.title")}</a>
+      </p>
       {fits.some((f) => f.place) && (
         <section className="mr-guide">
           <h2>{t("models.guide")}</h2>

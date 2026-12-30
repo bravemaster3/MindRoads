@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
+Updated: 2026-12-30. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
 
 ## Done
 
@@ -33,6 +33,7 @@ Updated: 2026-12-29. **Phase 3 has begun: reviews, help styles and checks withou
 - A list of corrections, one line for each lesson, sends those lessons back to be written again. They keep to it in every later version ([record](decisions/0022-corrections.md)).
 - In courses about health, code leaves out calculations whose formula nobody gave, and a word that a correction calls wrong never reaches the model ([record](decisions/0025-sums-about-health.md)).
 - Help texts stand behind an "i" that opens on hover, tap or keyboard. Files are added with the paperclip in the text box. Pages and lessons take less room.
+- The learner's own Claude Code or Codex can check finished lessons and propose small repairs, which the learner takes or leaves one by one ([record](decisions/0027-check-with-your-own-assistant.md)). Building whole roadmaps that way is not there yet.
 - A finished roadmap can be planned again, for example after a curriculum. The learner sees the new plan first, with the points that no step teaches, and can keep lessons that it leaves out.
 
 ## Next

@@ -1,5 +1,6 @@
 import { Channel, invoke, isTauri } from "@tauri-apps/api/core";
 import type {
+  AssistantLink,
   DocumentStore,
   HubLink,
   HubPerson,
@@ -8,6 +9,7 @@ import type {
   ModelProcess,
   PageFetcher,
 } from "@mindroads/host";
+import type { Asked } from "./generated/Asked.ts";
 import type { Computer } from "./generated/Computer.ts";
 import type { InstallProgress } from "./generated/InstallProgress.ts";
 import type { JobTick } from "./generated/JobTick.ts";
@@ -72,6 +74,13 @@ export const openLinksOutside = () => {
     e.preventDefault();
     void invoke("open_link", { url: link.href });
   });
+};
+
+export const assistantLink: AssistantLink = {
+  listen: (onAsked) => invoke<string>("assistant_listen", { onAsked: channel<Asked>(onAsked) }),
+  connect: (name) => invoke<boolean>("assistant_connect", { name }),
+  answer: (id, text) => invoke("assistant_answer", { id, text }),
+  stop: () => invoke("assistant_stop"),
 };
 
 export const hubLink: HubLink = {

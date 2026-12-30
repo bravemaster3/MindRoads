@@ -29,6 +29,7 @@ import { ExamCard } from "./ExamPage.tsx";
 import { edit, minutesLeft, pause, removeProject, run, useMaker, writeNext } from "./maker.ts";
 import { nextOf, useProgress } from "./progress.ts";
 import { StepSheet } from "./StepSheet.tsx";
+import { RoadTitle } from "./RoadTitle.tsx";
 import { RoadmapTools } from "./RoadmapTools.tsx";
 import { nameOf, useModels } from "./models.ts";
 import { ReadIn, languageOf, useFollow } from "./Reading.tsx";
@@ -298,9 +299,11 @@ export const ProjectPage = ({ project: original }: { project: Project }) => {
         {t("road.back")}
       </a>
       <header className="mr-roadhead" style={{ "--cover": coverColour(id) } as CSSProperties}>
-        <h1 className="mr-display" {...spoken}>
-          {scope?.title ?? project.request.topic}
-        </h1>
+        <RoadTitle
+          title={scope?.title ?? project.request.topic}
+          project={original}
+          spoken={spoken}
+        />
         {scope && <p {...spoken}>{scope.summary}</p>}
         {approved && next && (
           <a className="mr-go" href={`#/road/${id}/${next.id}`}>
