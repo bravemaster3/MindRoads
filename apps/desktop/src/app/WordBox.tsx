@@ -1,21 +1,24 @@
 import { isPassage, MOST_PICKED, type Id } from "@mindroads/format";
-import { directionOf } from "@mindroads/i18n";
-import { mark, picked, placeFor, pointed, type Spot } from "@mindroads/renderers";
-import type { DictionaryAnswer, DictionaryWord } from "@mindroads/retrieval";
+import { LANGUAGES, directionOf, languageIn } from "@mindroads/i18n";
+import {
+  FromDictionary,
+  InDictionary,
+  WRITTEN,
+  placeFor,
+  placed,
+  useSheet,
+  useSpot,
+  type Spot,
+} from "@mindroads/renderers";
+import type { DictionaryAnswer } from "@mindroads/retrieval";
 import { Button, Info } from "@mindroads/ui";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../i18n.tsx";
 import { useAsides, useClickIn, wordOf } from "./asides.ts";
 import { inDictionaries } from "./dictionary.ts";
-import { LANGUAGES, languageIn } from "./languages.ts";
 import { explain, translateClicksInto, useMaker } from "./maker.ts";
 import { nameOf as nameOfModel, useModels } from "./models.ts";
-
-/** A word that somebody wrote instead of clicking, for the box of the open lesson. */
-const WRITTEN = "mr-written-word";
-/** Below this width the box is a sheet at the bottom of the screen, as in app.css. */
-const PHONE = "(max-width: 600px)";
 
 const Languages = ({
   id,
@@ -110,21 +113,6 @@ export const ClickLanguage = ({
 
 type Found = DictionaryAnswer | "looking" | "offline";
 
-const Meaning = ({ word, wanted }: { word: DictionaryWord; wanted: string }) => {
-  const { t, locale } = useT();
-  return (
-    <>
-      {word.base && <small>{t("click.form", { base: word.base })}</small>}
-      {word.language !== new Intl.Locale(wanted).language && (
-        <small>{t("click.english", { language: languageIn(locale)(wanted) })}</small>
-      )}
-      <p className="mr-meaning" lang={word.language} dir={directionOf(word.language)}>
-        {word.words.join("; ")}
-      </p>
-    </>
-  );
-};
-
 const Box = ({
   spot,
   roadmap,
@@ -142,7 +130,7 @@ const Box = ({
   about: string;
   onClose: () => void;
 }) => {
-  const { t } = useT();
+  const { t, locale } = useT();
   const id = useId();
   const asides = useAsides();
   const { installed } = useModels();
@@ -181,25 +169,11 @@ const Box = ({
       live = false;
     };
   }, [known, tooLong, passage, from, to, canAsk, wish]);
-  const sheet = useRef<HTMLElement>(null);
-  useEffect(() => {
-    // On a phone the box lies over the bottom of the page, and never over the word itself.
-    const box = sheet.current;
-    if (!box || !matchMedia(PHONE).matches) return;
-    // It grows when the answer comes.
-    const grows = new ResizeObserver(() => {
-      const free = window.innerHeight - box.offsetHeight - 16;
-      const hidden = spot.bottom - window.scrollY - free;
-      if (hidden > 0) window.scrollBy({ top: hidden, behavior: "instant" });
-    });
-    grows.observe(box);
-    return () => grows.disconnect();
-  }, [spot]);
+  const sheet = useSheet(spot);
   const answer = typeof found === "string" ? null : found;
   const whole = answer?.whole;
   const word = said?.expression ?? prepared?.expression ?? whole?.expression ?? wish.word;
   const mine = running !== null && aside?.kind === "word";
-  const source = whole ?? answer?.parts[0];
   return (
     <section
       ref={sheet}
@@ -207,13 +181,9 @@ const Box = ({
       role="dialog"
       aria-labelledby={`${id}h`}
       data-above={spot.above || undefined}
-      style={{
-        // Also when the window becomes narrower while the box is open.
-        ["--left" as string]: `min(${spot.left}px, 100% - 12px - min(22rem, 100% - 24px))`,
-        ["--top" as string]: `${spot.top}px`,
-      }}
+      style={placed(spot)}
     >
-      <header>
+      <div className="mr-wordbox-top">
         {passage ? (
           <h2 id={`${id}h`}>{t("click.passage")}</h2>
         ) : (
@@ -224,7 +194,7 @@ const Box = ({
         <button type="button" className="mr-link" onClick={onClose}>
           {t("click.close")}
         </button>
-      </header>
+      </div>
       <div role="status">
         {tooLong ? (
           <p>{t("click.long")}</p>
@@ -253,22 +223,8 @@ const Box = ({
           <p>{t("click.looking")}</p>
         ) : found === "offline" ? (
           <p>{t("click.offline")}</p>
-        ) : whole ? (
-          <Meaning word={whole} wanted={to} />
-        ) : answer!.parts.length > 0 ? (
-          <>
-            <small>{t("click.parts")}</small>
-            <ul>
-              {answer!.parts.map((x) => (
-                <li key={x.expression}>
-                  <strong lang={from}>{x.expression}</strong>
-                  <Meaning word={x} wanted={to} />
-                </li>
-              ))}
-            </ul>
-          </>
         ) : (
-          <p>{t("click.none")}</p>
+          <InDictionary answer={answer!} from={from} to={to} say={t} locale={locale} />
         )}
         {together && !said && (
           <p>
@@ -276,15 +232,7 @@ const Box = ({
             <span lang={to}>{together.word}</span>
           </p>
         )}
-        {!known && source && (
-          <small>
-            {t("click.from", { source: source.source })}{" "}
-            <a href={source.url} target="_blank" rel="noreferrer">
-              {t("click.licence")}
-            </a>{" "}
-            (CC BY-SA)
-          </small>
-        )}
+        {!known && answer && <FromDictionary answer={answer} say={t} />}
         {waits && problem === null && (
           <p>{t(mine ? (passage ? "click.translating" : "click.asking") : "click.waits")}</p>
         )}
@@ -324,83 +272,18 @@ export const WordBox = (props: {
 }) => {
   const { from, to } = props;
   const { t } = useT();
-  const [spot, setSpot] = useState<Spot | null>(null);
-  const [ready, setReady] = useState<Spot | null>(null);
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let finger = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const own = (e: Event) => box.current !== null && e.composedPath().includes(box.current);
-    const down = (e: PointerEvent) => {
-      if (!own(e)) finger = e.pointerType !== "mouse";
-    };
-    const click = (e: MouseEvent) => {
-      // A button that was pressed may be gone from the box by now, but not from the path.
-      if (own(e)) return;
-      const selected = picked(from);
-      if (selected && finger) return;
-      const next = selected ?? pointed(e, from);
-      if (!next || selected) mark(null);
-      setSpot(next);
-    };
-    const selecting = () => {
-      clearTimeout(timer);
-      if (!finger) return;
-      timer = setTimeout(() => {
-        const next = picked(from);
-        setReady(next);
-        if (next) setSpot(null);
-      }, 250);
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      mark(null);
-      setSpot(null);
-      setReady(null);
-    };
-    const written = (e: Event) => setSpot((e as CustomEvent<Spot>).detail);
-    document.addEventListener("pointerdown", down, true);
-    document.addEventListener("selectionchange", selecting);
-    document.addEventListener("click", click);
-    document.addEventListener("keydown", key);
-    document.addEventListener(WRITTEN, written);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener("pointerdown", down, true);
-      document.removeEventListener("selectionchange", selecting);
-      document.removeEventListener("click", click);
-      document.removeEventListener("keydown", key);
-      document.removeEventListener(WRITTEN, written);
-      mark(null);
-    };
-  }, [from]);
+  const { spot, ready, take, close } = useSpot(from, box);
   if (!spot && !ready) return null;
   return createPortal(
     <div ref={box}>
       {ready && !spot && (
         <div className="mr-pickbar">
-          <Button
-            onClick={() => {
-              setSpot(ready);
-              setReady(null);
-              // The menu of the phone goes away with the selection.
-              window.getSelection()?.removeAllRanges();
-            }}
-          >
-            {t("click.translate")}
-          </Button>
+          <Button onClick={take}>{t("click.translate")}</Button>
         </div>
       )}
       {spot && (
-        <Box
-          key={`${spot.word} ${spot.sentence} ${to}`}
-          {...props}
-          spot={spot}
-          onClose={() => {
-            mark(null);
-            setSpot(null);
-          }}
-        />
+        <Box key={`${spot.word} ${spot.sentence} ${to}`} {...props} spot={spot} onClose={close} />
       )}
     </div>,
     document.body,

@@ -18,6 +18,8 @@ Date: 2026-12-30. State: accepted. Follows [0004](0004-assistant-connection.md) 
 
 **First real try.** On 2026-12-30 Claude Code 2.1.358 read four Swedish medical lessons of a copy of a real roadmap, through the real app on Windows. It took 2 minutes 22 seconds and 33 turns, and made 17 proposals. All mistakes that an earlier reading had listed for these lessons were among them, and more. No expert has judged the proposals. Claude Code gave the use as about 1 US dollar at API prices.
 
+**Added on 2026-12-31.** The link names a folder of its own, `assistant` in the folder of the app. Without one Claude Code opens in the home folder, and its documentation says that trust given there is not kept, so it asked every time. A window that is still open can take the next request: the learner writes "next", and the assistant looks at the list again.
+
 **Not tested.** Codex, macOS and Linux, and a whole roadmap in one go.
 
 **After this.** Making whole roadmaps through the same connection: [0028](0028-build-with-your-own-assistant.md).

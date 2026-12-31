@@ -12,12 +12,16 @@ import {
   type MetaFunction,
 } from "react-router";
 import { hub } from "../../server/context.ts";
+import { examsOf } from "../../server/exams.ts";
 import { ShareError, read } from "../../server/sharing.ts";
 import { say, solve, takeBack, threadsOf } from "../../server/talk.ts";
+import { wishesAt } from "../../server/wishes.ts";
+import { LessonExams, Wishes } from "../lesson-more.tsx";
 import { finishLesson, openLesson } from "../progress.ts";
 import { LessonText } from "../reader.tsx";
 import { named, personOf, signedIn, textOf } from "../server.ts";
 import { Talk } from "../talk.tsx";
+import { actOnWish } from "../wish-action.ts";
 import { about, useT } from "../words.ts";
 import { versionIn } from "./road.tsx";
 
@@ -38,6 +42,12 @@ export const loader = async ({ request, params, context }: LoaderFunctionArgs) =
     return other ? { id: other.id, title: `${i + 1}. ${other.title}` } : null;
   };
   const used = sourcesUsedBy(step);
+  const place = { owner: found.keeperId, roadmap: card.id, shared: true };
+  const [threads, exams, wishes] = await Promise.all([
+    threadsOf(parts.db, card.id, id),
+    examsOf(parts.db, place),
+    wishesAt(parts.db, found.keeperId, card.id, id, person?.profile.id ?? null),
+  ]);
   return {
     road: { id: card.id, title: content.roadmap.title, language: content.roadmap.language },
     step,
@@ -49,7 +59,9 @@ export const loader = async ({ request, params, context }: LoaderFunctionArgs) =
     version: card.version,
     keeper: found.keeperId,
     me: person && { id: person.profile.id, name: person.profile.name },
-    threads: await threadsOf(parts.db, card.id, id),
+    threads,
+    exams: exams?.lessons[id] ?? 0,
+    wishes,
   };
 };
 export const action = async (asked: ActionFunctionArgs) => {
@@ -64,8 +76,16 @@ export const action = async (asked: ActionFunctionArgs) => {
   const comment = textOf(form, "comment");
   if (act === "solve") await solve(db, person.profile.id, comment);
   if (act === "takeBack") await takeBack(db, person.profile.id, comment);
-  if (act === "say")
-    try {
+  const about = {
+    keeper: found.keeperId,
+    roadmap: found.card.id,
+    step,
+    path: `/road/${found.card.id}/${step}`,
+  };
+  const at = act === "say" ? "talk" : "wish";
+  try {
+    if (await actOnWish(asked, form, person.profile, about)) return { problem: null, at };
+    if (act === "say")
       await say(db, await named(asked, person.profile, form), {
         road: found.card.id,
         step,
@@ -73,11 +93,11 @@ export const action = async (asked: ActionFunctionArgs) => {
         body: textOf(form, "body"),
         thread: textOf(form, "thread") || undefined,
       });
-    } catch (error) {
-      if (error instanceof ShareError) return data({ problem: error.problem }, { status: 400 });
-      throw error;
-    }
-  return { problem: null };
+  } catch (error) {
+    if (error instanceof ShareError) return data({ problem: error.problem, at }, { status: 400 });
+    throw error;
+  }
+  return { problem: null, at };
 };
 export const meta: MetaFunction<typeof loader> = ({ loaderData }) =>
   loaderData ? about(loaderData.step.title, loaderData.step.goal) : [];
@@ -91,9 +111,25 @@ export default function Lesson() {
 const Reader = () => {
   const { t } = useT();
   const navigate = useNavigate();
-  const { road, step, sources, number, before, next, at, version, keeper, me, threads } =
-    useLoaderData<typeof loader>();
-  const problem = useActionData<typeof action>()?.problem ?? null;
+  const {
+    road,
+    step,
+    sources,
+    number,
+    before,
+    next,
+    at,
+    version,
+    keeper,
+    me,
+    threads,
+    exams,
+    wishes,
+  } = useLoaderData<typeof loader>();
+  const did = useActionData<typeof action>();
+  const said =
+    did?.problem &&
+    t(did.problem === "invalid" ? "hub.signIn.failed" : `hub.problem.${did.problem}`);
   const [testing, setTesting] = useState(false);
   useEffect(() => openLesson(road.id, step.id), [road.id, step.id]);
   const finish = () => {
@@ -114,7 +150,9 @@ const Reader = () => {
         testing={testing}
         onTest={setTesting}
         onFinish={finish}
-      />
+      >
+        <LessonExams to={`/road/${road.id}/exams/lesson/${step.id}`} count={exams} />
+      </LessonText>
       <nav className="hub-onward" aria-label={t("step.onward")}>
         {before && (
           <Link
@@ -135,6 +173,13 @@ const Reader = () => {
       </nav>
       {!testing && (
         <>
+          <Wishes
+            wishes={wishes}
+            me={me !== null}
+            keeps={me?.id === keeper}
+            named={Boolean(me?.name)}
+            problem={(did?.at === "wish" && said) || null}
+          />
           <p>
             <Link to={`/road/${road.id}/suggest?step=${step.id}`}>{t("hub.suggest")}</Link>
           </p>
@@ -145,9 +190,7 @@ const Reader = () => {
             named={Boolean(me?.name)}
             keeper={keeper}
             version={version}
-            problem={
-              problem && t(problem === "invalid" ? "hub.signIn.failed" : `hub.problem.${problem}`)
-            }
+            problem={(did?.at === "talk" && said) || null}
           />
         </>
       )}

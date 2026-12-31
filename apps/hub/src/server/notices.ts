@@ -16,6 +16,9 @@ export const KINDS = [
   "version",
   "removed",
   "back",
+  "wish",
+  "wishDone",
+  "wishDeclined",
   "news",
 ] as const;
 export type Kind = (typeof KINDS)[number];

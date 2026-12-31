@@ -1,38 +1,35 @@
-import { lessonsFor, withKeys, type Project } from "@mindroads/engine";
+import { codeOf, lessonsFor, plannedSteps, withKeys, type Project } from "@mindroads/engine";
 import type { Content, Id } from "@mindroads/format";
 import {
-  choosing,
   historyOf,
-  isClosed,
-  marking,
   mixOf,
   nameOfQuestion,
   newSitting,
   resultOf,
   type Sitting,
 } from "@mindroads/learning";
-import { Button, Info, Notice } from "@mindroads/ui";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ExamResult, ExamSitting } from "@mindroads/renderers";
+import { Button, Info } from "@mindroads/ui";
+import { useId, useMemo, useState } from "react";
 import { inDesktopApp } from "../host.ts";
 import { useT } from "../i18n.tsx";
 import { AskForm, useAsk } from "./Ask.tsx";
+import { dropSitting, keepSitting, useExams } from "./exams.ts";
+import { useProjectOf } from "./maker.ts";
 import {
   addPapers,
   dropPaper,
-  dropSitting,
-  keepSitting,
-  useExams,
+  questionsOf,
   usePictures,
   type OwnPaper,
-  type OwnQuestion,
-} from "./exams.ts";
+  type Question,
+} from "./papers.ts";
+import { SortTool } from "./SortTool.tsx";
+import { useSortings } from "./sortings.ts";
 import { languageOf } from "./Reading.tsx";
 
-type Question = OwnQuestion & { paper: Id };
 const examHref = (roadmap: Id, sitting?: Id) =>
   `#/road/${roadmap}/exam${sitting ? `/${sitting}` : ""}`;
-const questionsOf = (papers: readonly OwnPaper[]): Question[] =>
-  papers.flatMap((p) => p.questions.map((q) => ({ ...q, paper: p.id })));
 
 /** On the page of a roadmap. */
 export const ExamCard = ({ roadmap, project }: { roadmap: Id; project?: Project | undefined }) => {
@@ -55,19 +52,6 @@ export const ExamCard = ({ roadmap, project }: { roadmap: Id; project?: Project 
   );
 };
 
-/** From the paper itself. Nothing but the picture was cut out, so no answer is on it. */
-const Images = ({ of: { images = [] } }: { of: Question }) => {
-  const { t } = useT();
-  if (images.length === 0) return null;
-  return (
-    <div className="mr-examimages">
-      {images.map((src, i) => (
-        <img key={i} src={src} alt={t("exam.image", { number: i + 1, total: images.length })} />
-      ))}
-    </div>
-  );
-};
-
 const PACES = [null, 1, 1.5, 2, 3] as const;
 const SIZES = [10, 20, 40, 80, 140];
 /** Shorter papers often ask about one text that has to be read first. */
@@ -79,6 +63,7 @@ const Choose = ({
   sittings,
   find,
   fetching,
+  changeable,
 }: {
   roadmap: Id;
   papers: OwnPaper[];
@@ -86,6 +71,8 @@ const Choose = ({
   find: Map<string, Question>;
   /** Papers whose pictures are still to come. */
   fetching: number;
+  /** The roadmap whose lessons can have questions. */
+  changeable: Project | undefined;
 }) => {
   const { t, locale } = useT();
   const have = useMemo(() => new Set(papers.flatMap((p) => p.url ?? [])), [papers]);
@@ -110,8 +97,8 @@ const Choose = ({
   };
   const number = (x: number) => x.toLocaleString(locale);
   const day = (at: string) => new Date(at).toLocaleDateString(locale, { dateStyle: "medium" });
-  const open = sittings.filter((s) => !s.ended);
-  const done = sittings.filter((s) => s.ended).reverse();
+  const open = sittings.filter((s) => !s.ended && !s.lesson);
+  const done = sittings.filter((s) => s.ended && !s.lesson).reverse();
   const scoreOf = (s: Sitting) =>
     resultOf(
       s,
@@ -264,6 +251,7 @@ const Choose = ({
           </ul>
         </section>
       )}
+      {changeable && all.length > 0 && <SortTool project={changeable} questions={all} />}
       {done.length > 0 && (
         <section className="mr-card-plain">
           <h2>{t("exam.results")}</h2>
@@ -312,283 +300,6 @@ const Choose = ({
   );
 };
 
-const clock = (seconds: number) => {
-  const s = Math.max(0, Math.round(seconds));
-  const [h, m] = [Math.floor(s / 3600), Math.floor((s % 3600) / 60)];
-  const two = (x: number) => String(x).padStart(2, "0");
-  return h > 0 ? `${h}:${two(m)}:${two(s % 60)}` : `${m}:${two(s % 60)}`;
-};
-const SAVE_EACH = 15;
-
-const Sit = ({
-  roadmap,
-  sitting: saved,
-  asked,
-  papers,
-  language,
-}: {
-  roadmap: Id;
-  sitting: Sitting;
-  asked: (Question | undefined)[];
-  papers: OwnPaper[];
-  language: ReturnType<typeof languageOf>;
-}) => {
-  const { t } = useT();
-  const id = useId();
-  const [s, setS] = useState(saved);
-  const now = useRef(s);
-  const [at, setAt] = useState(saved.reached);
-  const [sure, setSure] = useState(false);
-  const title = useRef<HTMLHeadingElement>(null);
-  const put = (next: Sitting, save = true) => {
-    now.current = next;
-    setS(next);
-    if (save) keepSitting(roadmap, next);
-  };
-  const go = (to: number) => {
-    setSure(false);
-    setAt(to);
-    put({ ...now.current, reached: Math.max(now.current.reached, to) });
-    // The next question begins at the top, also for who listens to the page.
-    requestAnimationFrame(() => {
-      window.scrollTo(0, 0);
-      title.current?.focus({ preventScroll: true });
-    });
-  };
-  const end = () => put({ ...now.current, ended: new Date().toISOString() });
-  useEffect(() => {
-    // By the clock of the computer, because a window in the background counts slowly.
-    let last = Date.now();
-    const timer = setInterval(() => {
-      const passed = (Date.now() - last) / 1000;
-      last = Date.now();
-      const { spent, limit } = now.current;
-      // The computer slept.
-      const next = { ...now.current, spent: spent + (passed > 60 ? 0 : passed) };
-      const over = limit !== null && next.spent >= limit;
-      put(
-        over ? { ...next, spent: limit, ended: new Date().toISOString() } : next,
-        over || Math.floor(next.spent / SAVE_EACH) > Math.floor(spent / SAVE_EACH),
-      );
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-      if (!now.current.ended) keepSitting(roadmap, now.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one clock for the whole exam
-  }, [roadmap]);
-  const q = asked[at];
-  const total = s.questions.length;
-  const chosen = s.answers[at] ?? [];
-  const closed = isClosed(s, at, asked);
-  const several = (q?.right.length ?? 0) > 1;
-  const url = papers.find((p) => p.id === q?.paper)?.url;
-  const empty = s.questions.filter((_, i) => !s.answers[i]?.length).length;
-  return (
-    <div className="mr-sit">
-      <div className="mr-sitbar">
-        <h1 ref={title} tabIndex={-1}>
-          {t("exam.number", { number: at + 1, total })}
-        </h1>
-        {s.limit !== null && (
-          <span role="timer" data-late={s.limit - s.spent < 300 || undefined}>
-            {t("exam.left", { time: clock(s.limit - s.spent) })}
-          </span>
-        )}
-      </div>
-      {q ? (
-        <fieldset disabled={closed}>
-          <legend {...language}>{q.text}</legend>
-          <Images of={q} />
-          {several && <p>{t("exam.several")}</p>}
-          <div className="mr-examoptions" {...language}>
-            {q.options.map((option, i) => (
-              <label key={option}>
-                <input
-                  type={several ? "checkbox" : "radio"}
-                  name={`${id}${at}`}
-                  checked={chosen.includes(i)}
-                  onChange={() =>
-                    put(
-                      choosing(
-                        now.current,
-                        at,
-                        several
-                          ? chosen.includes(i)
-                            ? chosen.filter((x) => x !== i)
-                            : [...chosen, i]
-                          : [i],
-                      ),
-                    )
-                  }
-                />
-                <span>{option}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      ) : (
-        <p>{t("exam.gone")}</p>
-      )}
-      {closed && <p className="mr-note">{t("exam.closed")}</p>}
-      {q?.picture && !q.images && (
-        <Notice tone="info">
-          {t("exam.picture")}{" "}
-          {url && (
-            <a href={url} target="_blank" rel="noreferrer">
-              {t("exam.paper")}
-            </a>
-          )}
-        </Notice>
-      )}
-      <div className="mr-examrow">
-        <Button disabled={at === 0} onClick={() => go(at - 1)}>
-          <span aria-hidden="true">{"\u2190"} </span>
-          {t("exam.before")}
-        </Button>
-        {at + 1 < total && (
-          <Button kind="primary" onClick={() => go(at + 1)}>
-            {t("exam.next")}
-            <span aria-hidden="true"> {"\u2192"}</span>
-          </Button>
-        )}
-        <label className="mr-examcheck">
-          <input
-            type="checkbox"
-            checked={s.marked.includes(at)}
-            onChange={() => put(marking(now.current, at))}
-          />
-          {t("exam.mark")}
-        </label>
-        <Button kind={at + 1 === total ? "primary" : "quiet"} onClick={() => setSure(true)}>
-          {t("exam.handIn")}
-        </Button>
-      </div>
-      {sure && (
-        <div className="mr-sure" role="group" aria-label={t("exam.handIn")}>
-          <p>{t("exam.sure", { count: empty })}</p>
-          <Button kind="primary" onClick={end}>
-            {t("exam.sureYes")}
-          </Button>
-          <Button autoFocus onClick={() => setSure(false)}>
-            {t("exam.sureNo")}
-          </Button>
-        </div>
-      )}
-      <details className="mr-examall">
-        <summary>{t("exam.all")}</summary>
-        <ol>
-          {s.questions.map((x, i) => {
-            const state = s.answers[i]?.length ? "exam.stateDone" : "exam.stateOpen";
-            const mark = s.marked.includes(i);
-            return (
-              <li key={nameOfQuestion(x)}>
-                <button
-                  type="button"
-                  aria-current={i === at ? "step" : undefined}
-                  data-done={state === "exam.stateDone" || undefined}
-                  data-mark={mark || undefined}
-                  aria-label={`${i + 1}, ${t(state)}${mark ? `, ${t("exam.stateMark")}` : ""}`}
-                  onClick={() => go(i)}
-                >
-                  {i + 1}
-                </button>
-              </li>
-            );
-          })}
-        </ol>
-      </details>
-    </div>
-  );
-};
-
-const Result = ({
-  sitting: s,
-  asked,
-  papers,
-  project,
-  content,
-  roadmap,
-  language,
-}: {
-  sitting: Sitting;
-  asked: (Question | undefined)[];
-  papers: OwnPaper[];
-  project: Project | undefined;
-  content: Content | undefined;
-  roadmap: Id;
-  language: ReturnType<typeof languageOf>;
-}) => {
-  const { t, locale } = useT();
-  const lessons = useMemo(() => (project ? lessonsFor(project) : new Map<string, Id>()), [project]);
-  const result = resultOf(s, asked, (i) => {
-    const q = asked[i];
-    return q && papers.find((p) => p.id === q.paper)?.areas[q.at];
-  });
-  const minutes = Math.max(1, Math.round(s.spent / 60)).toLocaleString(locale);
-  return (
-    <>
-      <h1 className="mr-display">
-        {t("exam.score", { right: result.right, total: result.total })}
-      </h1>
-      <p>
-        <strong>{s.name}</strong>{" "}
-        {s.limit !== null && s.spent >= s.limit ? t("exam.takenLate") : t("exam.took", { minutes })}
-      </p>
-      {result.areas.length > 1 && (
-        <section className="mr-card-plain">
-          <h2>{t("exam.areas")}</h2>
-          <ul className="mr-sureness mr-examareas">
-            {result.areas.map((x) => (
-              <li key={x.area}>
-                <span>
-                  <span {...language}>{x.area}</span> {x.right}/{x.total}
-                </span>
-                <span className="mr-share" aria-hidden="true">
-                  <i style={{ inlineSize: `${(100 * x.right) / x.total}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="mr-card-plain">
-        <div className="mr-headed">
-          <h2>{t(result.missed.length ? "exam.wrong" : "exam.allRight")}</h2>
-          <Info label={t("info.open")}>{t("exam.official")}</Info>
-        </div>
-        <ol className="mr-examwrong">
-          {result.missed.map((i) => {
-            const q = asked[i]!;
-            const words = (places: readonly number[]) => places.map((x) => q.options[x]).join("; ");
-            const lesson = lessons.get(nameOfQuestion(q));
-            const step = lesson && content?.steps[lesson];
-            return (
-              <li key={nameOfQuestion(q)} value={i + 1}>
-                <p {...language}>{q.text}</p>
-                <Images of={q} />
-                <p>
-                  {s.answers[i]?.length
-                    ? t("exam.yours", { answer: words(s.answers[i]) })
-                    : t("exam.noAnswer")}
-                </p>
-                <p>
-                  <strong>{t("exam.right", { answer: words(q.right) })}</strong>
-                </p>
-                {step && (
-                  <a href={`#/road/${roadmap}/${step.id}`}>
-                    {t("exam.lesson", { title: step.title })}
-                  </a>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      </section>
-    </>
-  );
-};
-
 /** Old exams of a roadmap, sat again: a whole paper, or a mix of several. */
 export const ExamPage = ({
   roadmap,
@@ -601,7 +312,10 @@ export const ExamPage = ({
   project: Project | undefined;
   content: Content | undefined;
 }) => {
-  const { t } = useT();
+  const { t, locale } = useT();
+  const sortings = useSortings();
+  const made = useProjectOf(content, project);
+  const changeable = made && plannedSteps(made).length > 0 ? made : undefined;
   const { loaded, papers, sittings } = useExams(roadmap, project);
   const fetching = usePictures(roadmap, project);
   const find = useMemo(
@@ -614,8 +328,9 @@ export const ExamPage = ({
     [sitting?.questions, find],
   );
   const language = languageOf(content?.roadmap.language ?? project?.request.language ?? "en");
+  const planned = useMemo(() => (project ? lessonsFor(project) : new Map<string, Id>()), [project]);
   if (!loaded) return null;
-  const shared = { roadmap, asked, papers, language };
+  const shared = { asked, say: t, language };
   return (
     <main className="mr-page mr-exampage">
       <a className="mr-back" href={id ? examHref(roadmap) : `#/road/${roadmap}`}>
@@ -628,13 +343,37 @@ export const ExamPage = ({
           sittings={sittings}
           find={find}
           fetching={fetching}
+          changeable={changeable}
         />
       ) : !sitting ? (
         <p>{t("exam.gone")}</p>
       ) : sitting.ended ? (
-        <Result sitting={sitting} project={project} content={content} {...shared} />
+        <ExamResult
+          sitting={sitting}
+          locale={locale}
+          areaOf={(q) => papers.find((p) => p.id === q.paper)?.areas[q.at]}
+          lessonOf={(q) => {
+            // Sorted one by one is nearer than what was planned for the whole subject.
+            const home = sortings[roadmap]?.homes[codeOf({ ...q, options: [...q.options] })];
+            const lesson = home ? home.lessons[0] : planned.get(nameOfQuestion(q));
+            const step = lesson && content?.steps[lesson];
+            return (
+              step && (
+                <a href={`#/road/${roadmap}/${step.id}`}>
+                  {t("exam.lesson", { title: step.title })}
+                </a>
+              )
+            );
+          }}
+          {...shared}
+        />
       ) : (
-        <Sit sitting={sitting} {...shared} />
+        <ExamSitting
+          sitting={sitting}
+          urlOf={(paper) => papers.find((p) => p.id === paper)?.url}
+          onKeep={(s) => keepSitting(roadmap, s)}
+          {...shared}
+        />
       )}
     </main>
   );

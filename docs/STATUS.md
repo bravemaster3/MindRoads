@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-30. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
+Updated: 2026-12-31. **Phase 3 has begun: reviews, help styles and checks without help. Phase 2 still has open points, and Phase 0 one open check.**
 
 ## Done
 
@@ -15,6 +15,7 @@ Updated: 2026-12-30. **Phase 3 has begun: reviews, help styles and checks withou
 - Phase 5, second part ([record](decisions/0024-learning-together.md)): signing in with Google or GitHub, own copies, suggested improvements with what changed, accept, choose and decline, questions and replies under each lesson, learning along with others, messages on the site and by mail, a page for moderators with reasons and objections, search across languages, and a Share button in the app. Old exams are named among the sources.
 - Phase 5, first part ([record](decisions/0023-the-hub.md)): the hub in `apps/hub`. Share a roadmap from its file after seeing what becomes public, versions with a note, take down, search, reading with maps, drawings and tests without an account, reports, rules, privacy, download and deletion of an account. English and French. Docker image, Compose file for Coolify, encrypted nightly backup and restore ([guide](guides/deploy-coolify.md)).
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
+- Old exams and the questions under each lesson are on the site too, private until their person shares them. Readers can give feedback as a comment, which the keeper edits and lets a model carry out ([record](decisions/0030-exams-and-comments-online.md)).
 
 ## Left in Phase 0
 
@@ -28,6 +29,7 @@ Updated: 2026-12-30. **Phase 3 has begun: reviews, help styles and checks withou
 - Explaining an idea in own words, in any language: the model says which points are there, which are missing and what is wrong, with the words of the learner as proof ([record](decisions/0019-explaining-back.md)).
 - What can be done with a whole roadmap (change all steps, add steps, plan it again) stands in one row, and one opens below it at a time.
 - Mock exams: old exams with their official answers can be sat in the app, whole or as a mix, with a clock. The result names the weakest subjects and the lesson for each missed question. The learner can add papers to any roadmap ([record](decisions/0021-mock-exams.md)).
+- The free model, or the learner's own assistant, can put the questions of old exams under the lessons that teach them. They stand at the end of a lesson, with the official answer after each one ([record](decisions/0029-exam-questions-under-lessons.md)). Tried with Gemma 4 12B on 64 real questions, and with Claude Code.
 - Lessons have numbers on the map, in the lesson and in the buttons to the next one. The number is the place in the plan, so it can change when the plan does.
 - The pictures of an exam (such as an ECG) are cut out of its PDF and stand beside their question. A long list of links can be pasted, and exams can be sat before any lesson is written.
 - A list of corrections, one line for each lesson, sends those lessons back to be written again. They keep to it in every later version ([record](decisions/0022-corrections.md)).
@@ -43,6 +45,7 @@ The rest of Phase 5:
 
 - Signing in with Google and GitHub, and sending through Resend, were not tried with real accounts. The rest of these parts has tests.
 - The hub has its own look: a drawn map, covers with stations, pages of text with stops, light or dark by choice. The parts are in `apps/hub/src/web/layout.tsx` and `hub.css`. Pages of text were not read by a lawyer.
+- On the hub a reader can choose a language and click a word of a lesson, which is looked up in Wiktionary and Wikipedia ([record](decisions/0018-click-a-word.md)). Sentences and whole lessons are not translated there.
 - On a server, search across languages is off unless `SEARCH_ACROSS_LANGUAGES` is set, because it takes 500 MB of memory.
 - The app can be connected to an account, and keeps the roadmaps of its person online, private until they choose otherwise ([record](decisions/0026-account-in-the-app.md)). The key store was tried on Windows only. The app and the hub were each tested with the other side played, not yet together on the public address. Progress does not follow between devices.
 - Categories and filters, and roadmaps from the hub inside the app.
@@ -72,6 +75,8 @@ The rest of Phase 2:
 - Opened files live in the web view of the app. Progress and roadmaps made in the app are in the database. What the web view kept about progress before is copied once and left there.
 - A question comes back with its parts in other places. The same idea with other numbers or words needs the model, and is not built.
 - Comparing and combining have no screens yet (Phase 6).
+- A mix of several exams on the site, and opening the shared exams of somebody else in the app.
+- Installers are built by CI but not signed or released, and the app does not update itself. The version is still 0.0.0.
 
 ## Known problems
 

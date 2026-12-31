@@ -738,16 +738,6 @@ button.mr-go {
 .mr-page > .mr-button {
   justify-self: start;
 }
-.mr-sure {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mr-space-3);
-}
-.mr-sure p {
-  width: 100%;
-  margin: 0;
-}
 .mr-outcomes {
   padding: clamp(14px, 2.2vw, 22px);
   border-radius: var(--mr-radius-large);
@@ -1294,26 +1284,7 @@ form.mr-account {
   display: block;
   color: var(--mr-ink-soft);
 }
-.mr-share {
-  display: block;
-  overflow: hidden;
-  max-width: 420px;
-  height: 10px;
-  margin-block-start: var(--mr-space-2);
-  border-radius: 5px;
-  background: var(--mr-sunken);
-}
-.mr-share i {
-  display: block;
-  height: 100%;
-  background: var(--mr-accent);
-}
-
 /* What a clicked word means, beside the word. */
-::highlight(mr-word) {
-  background: var(--mr-sun);
-  color: var(--mr-on-sun);
-}
 .mr-lookup {
   display: flex;
   flex-wrap: wrap;
@@ -1331,118 +1302,7 @@ form.mr-account {
   color: var(--mr-ink);
   font: inherit;
 }
-.mr-wordbox {
-  position: absolute;
-  top: var(--top);
-  left: var(--left);
-  z-index: 20;
-  display: grid;
-  gap: var(--mr-space-2);
-  box-sizing: border-box;
-  width: min(22rem, calc(100vw - 24px));
-  max-height: 24rem;
-  padding: var(--mr-space-4);
-  overflow-y: auto;
-  border: 1px solid var(--mr-ink-soft);
-  border-radius: 14px;
-  background: var(--mr-surface);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
-  color: var(--mr-ink);
-}
-.mr-wordbox[data-above] {
-  transform: translateY(-100%);
-}
-.mr-pickbar {
-  position: fixed;
-  z-index: 20;
-  inset-inline: 0;
-  bottom: calc(var(--mr-space-4) + env(safe-area-inset-bottom));
-  display: grid;
-  justify-content: center;
-  pointer-events: none;
-}
-.mr-pickbar button {
-  box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
-  pointer-events: auto;
-}
-/* Within reach of a thumb, and always in the same place. The width stands in WordBox.tsx too. */
-@media (max-width: 600px) {
-  /* So that the last lines of a page can move up from under it. */
-  body:has(.mr-wordbox) {
-    padding-bottom: 55vh;
-  }
-  .mr-wordbox,
-  .mr-wordbox[data-above] {
-    position: fixed;
-    inset: auto 0 0;
-    width: 100%;
-    max-height: 55vh;
-    padding-bottom: calc(var(--mr-space-4) + env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
-    border-radius: 18px 18px 0 0;
-    transform: none;
-  }
-}
-.mr-wordbox :is(p, h2, ul) {
-  margin: 0;
-}
-.mr-wordbox header {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: var(--mr-space-3);
-}
-.mr-wordbox h2 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.mr-wordbox [role="status"] {
-  display: grid;
-  gap: var(--mr-space-2);
-}
-.mr-wordbox ul {
-  padding-inline-start: var(--mr-space-4);
-}
-.mr-meaning {
-  font-size: 1.15rem;
-  font-weight: 600;
-}
-.mr-wordbox small {
-  color: var(--mr-ink-soft);
-}
-.mr-wordbox footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mr-space-2);
-}
-.mr-in {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mr-space-2);
-}
-.mr-wordbox select {
-  min-height: 44px;
-  max-width: 100%;
-  padding-inline: var(--mr-space-2);
-  border: 1px solid var(--mr-ink-soft);
-  border-radius: 10px;
-  background: var(--mr-surface);
-  color: var(--mr-ink);
-  font: inherit;
-}
-
 /* A heading or a label with its "i" behind it. */
-.mr-headed {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px var(--mr-space-2);
-}
-.mr-headed > :is(h1, h2, h3, p) {
-  margin: 0 !important;
-}
 .mr-boxed {
   position: relative;
   display: grid;
@@ -1470,119 +1330,10 @@ form.mr-account {
   color: var(--mr-accent);
 }
 
-.mr-examrow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--mr-space-2) var(--mr-space-3);
-}
-.mr-examrow .mr-field {
-  min-width: 150px;
-}
-.mr-examrow select + .mr-button,
-.mr-examrow .mr-button {
-  min-height: 48px;
-}
-.mr-exams {
-  display: grid;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.mr-exams li {
-  display: grid;
-  align-items: center;
-  padding-block: 6px;
-  border-block-start: 1px solid var(--mr-sunken);
-  gap: 0 var(--mr-space-3);
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
-.mr-exams li > :is(strong, a),
-.mr-exams small {
-  grid-column: 1;
-  overflow-wrap: anywhere;
-}
-.mr-exams li > a {
-  display: flex;
-  min-height: 32px;
-  align-items: center;
-  color: var(--mr-accent);
-  font-weight: 650;
-}
-.mr-exams small {
-  color: var(--mr-ink-soft);
-}
-.mr-exams li > :is(strong, a) {
-  grid-row: 1;
-}
-.mr-exams li > .mr-button {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-.mr-exams li > .mr-link {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-}
-.mr-exams .mr-link {
-  min-height: 44px;
-}
 a.mr-button {
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-}
-.mr-sit {
-  display: grid;
-  max-width: 760px;
-  gap: var(--mr-space-3);
-}
-.mr-sitbar {
-  position: sticky;
-  z-index: 5;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  padding-block: var(--mr-space-2);
-  background: var(--mr-paper);
-  gap: var(--mr-space-1) var(--mr-space-4);
-  inset-block-start: 0;
-}
-.mr-sitbar h1 {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 750;
-}
-.mr-sitbar h1:focus {
-  outline: none;
-}
-.mr-sitbar [role="timer"] {
-  font-variant-numeric: tabular-nums;
-  font-weight: 650;
-}
-.mr-sitbar [data-late] {
-  color: var(--mr-error);
-}
-.mr-sit fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: clamp(12px, 2vw, 20px);
-  border: 0;
-  border-radius: var(--mr-radius-large);
-  background: var(--mr-surface);
-}
-.mr-sit legend {
-  /* So that it stands inside the card. */
-  float: inline-start;
-  width: 100%;
-  padding: 0;
-  margin-block-end: var(--mr-space-3);
-  line-height: 1.5;
-  white-space: pre-line;
-}
-.mr-sit legend ~ * {
-  clear: both;
 }
 .mr-correction,
 .mr-correction small {
@@ -1591,154 +1342,13 @@ a.mr-button {
 .mr-correction small {
   color: var(--mr-ink-soft);
 }
-.mr-examimages {
-  display: grid;
-  justify-items: start;
-  margin-block: var(--mr-space-2);
-  gap: var(--mr-space-2);
-}
-.mr-examimages img {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  border: 1px solid var(--mr-rule);
-  border-radius: var(--mr-radius);
-}
-/* The picture stands beside its question, and is as large as there is room. */
-@media (min-width: 1000px) {
-  .mr-sit:has(.mr-examimages) {
-    max-width: none;
-  }
-  .mr-sit fieldset:has(.mr-examimages) {
-    display: grid;
-    align-items: start;
-    column-gap: var(--mr-space-4);
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-  }
-  .mr-sit fieldset:has(.mr-examimages) > * {
-    grid-column: 1;
-  }
-  .mr-sit fieldset > .mr-examimages {
-    margin-block: 0;
-    grid-column: 2;
-    grid-row: 1 / span 3;
-  }
-  .mr-sit .mr-examimages img {
-    width: 100%;
-  }
-}
-.mr-examoptions {
-  display: grid;
-  gap: 6px;
-}
-.mr-examoptions label {
-  display: flex;
-  min-height: 44px;
-  box-sizing: border-box;
-  align-items: center;
-  padding: 6px var(--mr-space-3);
-  border: 2px solid var(--mr-rule);
-  border-radius: var(--mr-radius);
-  cursor: pointer;
-  gap: var(--mr-space-3);
-}
-.mr-examoptions label:hover {
-  background: var(--mr-sunken);
-}
-.mr-examoptions label:has(:checked) {
-  border-color: var(--mr-accent);
-}
-.mr-examoptions label:has(:focus-visible) {
-  outline: 3px solid var(--mr-accent);
-  outline-offset: 2px;
-}
-:is(.mr-examoptions, .mr-examcheck) input {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  margin: 0;
-  accent-color: var(--mr-accent);
-}
-.mr-examcheck {
-  display: inline-flex;
-  min-height: 48px;
-  align-items: center;
-  cursor: pointer;
-  gap: var(--mr-space-2);
-}
-.mr-examall summary {
-  min-height: 44px;
-  align-content: center;
-  cursor: pointer;
-  font-weight: 650;
-}
-.mr-examall ol {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  gap: 6px;
-  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
-  list-style: none;
-}
-.mr-examall button {
-  position: relative;
-  width: 100%;
-  min-height: 44px;
-  border: 2px solid var(--mr-rule);
-  border-radius: 10px;
-  background: transparent;
+/* Also on the coloured page after a test. */
+.mr-lessonexam {
   color: var(--mr-ink);
-  cursor: pointer;
-  font: inherit;
 }
-.mr-examall [data-done] {
-  border-color: var(--mr-accent);
-  background: var(--mr-accent);
-  color: var(--mr-on-accent);
-}
-.mr-examall [data-mark]::after {
-  position: absolute;
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--mr-on-sun);
-  border-radius: 50%;
-  background: var(--mr-sun);
-  content: "";
-  inset-block-start: 3px;
-  inset-inline-end: 3px;
-}
-.mr-examall [aria-current] {
-  outline: 3px solid var(--mr-ink);
-  outline-offset: 1px;
-}
-.mr-examareas {
-  width: 100%;
-}
-.mr-examwrong {
-  display: grid;
-  margin: 0;
-  padding-inline-start: 2.2em;
-  list-style: decimal;
-  gap: var(--mr-space-3);
-}
-.mr-examwrong p {
-  max-width: 70ch;
-  white-space: pre-line;
-}
-.mr-examwrong li > p + p {
-  margin-block-start: var(--mr-space-1);
-}
-.mr-examwrong a {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  color: var(--mr-accent);
-}
-
-/* The "i" stays beside the last word, also when the words need two lines. */
-.mr-headed {
-  flex-wrap: nowrap;
+.mr-done .mr-lessonexam {
+  width: min(100%, 460px);
+  box-sizing: border-box;
 }
 .mr-headed:has(> .mr-switch) {
   flex-wrap: wrap;
@@ -1847,4 +1457,24 @@ a.mr-button {
   margin-block-end: var(--mr-space-1);
   text-decoration: none;
   overflow-wrap: anywhere;
+}
+
+/* What readers would change in a lesson. */
+.mr-wishes ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: var(--mr-space-3);
+  list-style: none;
+}
+.mr-wishes blockquote {
+  max-width: 70ch;
+  margin: 0;
+  padding-inline-start: var(--mr-space-3);
+  border-inline-start: 4px solid var(--mr-sun);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.mr-wishes .mr-field {
+  width: 100%;
 }

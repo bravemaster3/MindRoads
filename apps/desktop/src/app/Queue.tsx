@@ -16,7 +16,8 @@ import { Button, Notice } from "@mindroads/ui";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useT } from "../i18n.tsx";
 import { useAsides, useProjectNames, waitingPieces } from "./asides.ts";
-import { CODE_LANGUAGES, languageIn } from "./languages.ts";
+import { languageIn } from "@mindroads/i18n";
+import { CODE_LANGUAGES } from "./languages.ts";
 import type { Entry } from "./library.ts";
 import {
   edit,
@@ -29,10 +30,12 @@ import {
   leaveWord,
   resume,
   run,
+  stopSorting,
   useMaker,
 } from "./maker.ts";
 import { nameOf } from "./models.ts";
 import { showQueue, useQueueOpen } from "./SeeQueue.tsx";
+import { useSortings } from "./sortings.ts";
 import { Working } from "./Working.tsx";
 
 /** The same kind of work on the same roadmap, one after the other, is one line. */
@@ -54,6 +57,7 @@ const useRows = () => {
   const { t, locale } = useT();
   const maker = useMaker();
   const asides = useAsides();
+  const sortings = useSortings();
   const named = useProjectNames();
   const { projects, contents, running, job, aside, ahead } = maker;
   return useMemo(() => {
@@ -200,6 +204,18 @@ const useRows = () => {
       group.push(task);
     }
     close();
+    for (const { roadmap, open, with: who } of Object.values(sortings))
+      if (open && who === "model" && projects.some((p) => p.id === roadmap))
+        // Last in line, but in front while it is the one that runs.
+        rows[running === roadmap && aside?.kind === "sort" ? "unshift" : "push"]({
+          key: `sort ${roadmap}`,
+          roadmap,
+          title: t("queue.sort"),
+          steps: [],
+          lessons: 0,
+          act: { label: t("sort.stop"), run: () => void stopSorting(roadmap) },
+          movable: false,
+        });
     const questions = projects.flatMap((p) => questionsOf(p));
     return {
       rows,
@@ -209,7 +225,7 @@ const useRows = () => {
       // Between two jobs nothing runs for a moment, and the first one is next.
       busy: running !== null && (job !== null || aside !== null),
     };
-  }, [projects, contents, running, job, aside, ahead, asides, named, t, locale]);
+  }, [projects, contents, running, job, aside, ahead, asides, sortings, named, t, locale]);
 };
 
 const Asks = ({
@@ -327,7 +343,7 @@ const Sheet = ({ entries }: { entries: Entry[] }) => {
                     job ? (
                       <Working job={job} />
                     ) : (
-                      aside?.kind === "texts" && (
+                      (aside?.kind === "texts" || aside?.kind === "sort") && (
                         <p>
                           {t("queue.part", {
                             percent: Math.round((100 * aside.done) / aside.total),

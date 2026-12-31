@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useT } from "../i18n.tsx";
 import { turnOn, useAssistant } from "./assistant.ts";
 import { AskBox, useAsk } from "./Ask.tsx";
-import { LANGUAGES, languageIn } from "./languages.ts";
+import { LANGUAGES, languageIn } from "@mindroads/i18n";
 import { create, useMaker } from "./maker.ts";
 import { choiceOf, fitsOf, look, nameOf, useModels } from "./models.ts";
 import { Suggestion } from "./ModelsPage.tsx";
@@ -113,7 +113,12 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
       <h1 className="mr-display">{t("new.title")}</h1>
       {!own && (models.installed.length === 0 || models.getting) && (
         <>
-          <p>{t("new.noModel")}</p>
+          <p>
+            {t("new.noModel")}{" "}
+            <button type="button" className="mr-link" onClick={() => setWho("assistant")}>
+              {t("new.noModel.own")}
+            </button>
+          </p>
           <Suggestion />
         </>
       )}

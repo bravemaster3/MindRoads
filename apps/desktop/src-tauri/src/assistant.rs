@@ -261,12 +261,16 @@ pub async fn assistant_connect(name: String) -> Result<bool, String> {
 }
 
 /// The link of Claude Code that writes a text in a new window. It is never sent from here.
-fn link_with(text: &str) -> Result<String, String> {
+fn link_with(text: &str, folder: &Path) -> Result<String, String> {
     if text.is_empty() || text.chars().count() > 500 || text.chars().any(char::is_control) {
         return Err("not a text for the assistant".into());
     }
     let mut link = tauri::Url::parse("claude-cli://open").map_err(|e| e.to_string())?;
-    link.query_pairs_mut().append_pair("q", text);
+    // Claude Code asks whether a folder is trusted, and remembers the answer for every folder but
+    // the home folder, where it would open by itself.
+    link.query_pairs_mut()
+        .append_pair("q", text)
+        .append_pair("cwd", &folder.to_string_lossy());
     // A form writes a space as "+", a link has to say "%20". A real plus is "%2B" already.
     Ok(link.as_str().replace('+', "%20"))
 }
@@ -303,8 +307,14 @@ fn knows_links() -> bool {
 
 /// Only when the learner presses the button for it. False when no link of that kind is known.
 #[tauri::command]
-pub async fn assistant_open(text: String) -> Result<bool, String> {
-    let link = link_with(&text)?;
+pub async fn assistant_open(
+    text: String,
+    assistant: tauri::State<'_, Assistant>,
+) -> Result<bool, String> {
+    // Empty and only for this, so that nothing of the learner lies in it.
+    let folder = assistant.folder.join("assistant");
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let link = link_with(&text, &folder)?;
     if !knows_links() {
         return Ok(false);
     }
@@ -406,11 +416,12 @@ mod tests {
     #[test]
     fn writes_the_request_in_a_link() {
         assert_eq!(
-            link_with("Vérifie a+b & c.").unwrap(),
-            "claude-cli://open?q=V%C3%A9rifie%20a%2Bb%20%26%20c."
+            link_with("Vérifie a+b & c.", Path::new("/my app/assistant")).unwrap(),
+            "claude-cli://open?q=V%C3%A9rifie%20a%2Bb%20%26%20c.&cwd=%2Fmy%20app%2Fassistant"
         );
-        assert!(link_with("").is_err() && link_with("a\nb").is_err());
-        assert!(link_with(&"a".repeat(501)).is_err());
+        let here = Path::new("/x");
+        assert!(link_with("", here).is_err() && link_with("a\nb", here).is_err());
+        assert!(link_with(&"a".repeat(501), here).is_err());
     }
 
     #[tokio::test]

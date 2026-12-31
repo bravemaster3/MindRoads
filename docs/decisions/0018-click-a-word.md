@@ -21,3 +21,10 @@ Somebody who studied a field in one language and now learns in another knows the
 - Words: the dictionaries need no model. Sending the prepared words along with a shared lesson needs an optional part in the format, and the owner decides about that with the hub.
 - Sentences: the hub has no model, and a paid translation service is no option. The translator inside browsers is not on phones either: Chrome has it on computers only and Safari not at all (checked 2026-12-28 at developer.chrome.com and caniuse.com). So the app of the author can translate the lesson once, and the hub shows the matching part of that translation. This also needs the format.
 - For any other language the "Translate" of the phone itself stays within reach, because its menu is never blocked.
+
+**On the hub, added 2026-12-31.** A reader chooses a language above a lesson, and a click on a word shows it. It is off until then.
+
+- The browser asks Wiktionary and Wikipedia itself. The hub never learns which words somebody does not know, and its server makes no requests for readers. The page of privacy says so, and the security policy of the pages allows these two sites and no others.
+- `apps/hub` may import `packages/retrieval` for this, and takes only the dictionary from it.
+- Finding the word and showing the answer is shared by the app and the hub, in `packages/renderers/src/word-box.tsx`.
+- Sentences and prepared words still need the format, as above.

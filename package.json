@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @mindroads/desktop dev",
-    "app": "pnpm --filter @mindroads/desktop tauri dev",
+    "app": "node scripts/free-app.mjs && pnpm --filter @mindroads/desktop tauri dev",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . --cache --cache-location .cache/eslint",
     "format": "prettier --write . --cache --cache-location .cache/prettier",

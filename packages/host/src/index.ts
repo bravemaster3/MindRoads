@@ -31,6 +31,15 @@ export interface HubPerson {
   /** Messages that were not read yet. */
   news: number;
 }
+/** What a reader on the hub would change in a lesson of this person. */
+export interface HubWish {
+  id: string;
+  roadmap: string;
+  step: string;
+  author: string | null;
+  body: string;
+  date: string;
+}
 /** The key to the account stays in the key store of the system. This side never sees it. */
 export interface HubLink {
   /** Without an account: hands a file over and opens the page there, in the browser. */
@@ -42,6 +51,11 @@ export interface HubLink {
   me(hub: string): Promise<HubPerson | null>;
   /** Puts a private copy online. Gives back the path of its page. */
   keep(hub: string, file: Uint8Array): Promise<string>;
+  /** Puts the old exams of a kept roadmap beside it. */
+  exams(hub: string, file: Uint8Array): Promise<void>;
+  wishes(hub: string): Promise<HubWish[]>;
+  /** The reader hears what became of it. */
+  closeWish(hub: string, id: string, how: "done" | "declined"): Promise<void>;
   open(hub: string, path: string): Promise<void>;
   leave(hub: string): Promise<void>;
 }

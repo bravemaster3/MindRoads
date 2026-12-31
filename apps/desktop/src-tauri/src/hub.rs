@@ -10,6 +10,11 @@ use tauri::{
 };
 
 const LARGEST_ANSWER: usize = 10_000;
+/// The comments of readers, 500 at most.
+const LARGEST_LIST: usize = 5_000_000;
+const PATIENCE: Duration = Duration::from_secs(60);
+/// Old exams with their pictures, over a slow connection.
+const LONG_PATIENCE: Duration = Duration::from_secs(900);
 
 /// A hub on this computer is for trying things out. Everywhere else only https will do.
 fn is_here(url: &Url) -> bool {
@@ -39,6 +44,17 @@ async fn ask(
     key: Option<&str>,
     file: Option<Vec<u8>>,
 ) -> Result<(StatusCode, Vec<u8>), String> {
+    ask_long(hub, path, key, file, LARGEST_ANSWER, PATIENCE).await
+}
+
+async fn ask_long(
+    hub: &Url,
+    path: &str,
+    key: Option<&str>,
+    file: Option<Vec<u8>>,
+    largest: usize,
+    patience: Duration,
+) -> Result<(StatusCode, Vec<u8>), String> {
     let own;
     let sender = if is_here(hub) {
         own = Client::builder()
@@ -63,12 +79,12 @@ async fn ask(
         request = request.bearer_auth(key);
     }
     let response = request
-        .timeout(Duration::from_secs(60))
+        .timeout(patience)
         .send()
         .await
         .map_err(|e| innermost(&e))?;
     let status = response.status();
-    Ok((status, body(response, LARGEST_ANSWER).await?))
+    Ok((status, body(response, largest).await?))
 }
 
 fn read<T: DeserializeOwned>((status, bytes): (StatusCode, Vec<u8>)) -> Result<T, String> {
@@ -191,9 +207,51 @@ struct Kept {
 pub async fn hub_keep(request: Request<'_>) -> Result<String, String> {
     let (hub, file) = parts(&request)?;
     let hub = address(&hub)?;
-    let key = secrets::get(&name_of(&hub)).await?.ok_or("signed out")?;
+    let key = key_for(&hub).await?;
     let kept: Kept = read(ask(&hub, "/api/v1/app/keep", Some(&key), Some(file)).await?)?;
     Ok(kept.path)
+}
+
+async fn key_for(hub: &Url) -> Result<String, String> {
+    secrets::get(&name_of(hub))
+        .await?
+        .ok_or_else(|| "signed out".into())
+}
+
+/// Puts the old exams of a kept roadmap beside it.
+#[tauri::command]
+pub async fn hub_exams(request: Request<'_>) -> Result<(), String> {
+    let (hub, file) = parts(&request)?;
+    let hub = address(&hub)?;
+    let key = key_for(&hub).await?;
+    let path = "/api/v1/app/exams";
+    let answer = ask_long(
+        &hub,
+        path,
+        Some(&key),
+        Some(file),
+        LARGEST_ANSWER,
+        LONG_PATIENCE,
+    );
+    read::<serde_json::Value>(answer.await?).map(|_| ())
+}
+
+/// What readers would change in the lessons of this person.
+#[tauri::command]
+pub async fn hub_wishes(hub: String) -> Result<serde_json::Value, String> {
+    let hub = address(&hub)?;
+    let key = key_for(&hub).await?;
+    let path = "/api/v1/app/wishes";
+    read(ask_long(&hub, path, Some(&key), None, LARGEST_LIST, PATIENCE).await?)
+}
+
+#[tauri::command]
+pub async fn hub_close_wish(hub: String, id: String, how: String) -> Result<(), String> {
+    let hub = address(&hub)?;
+    let key = key_for(&hub).await?;
+    let said = format!("{id} {how}").into_bytes();
+    let answer = ask(&hub, "/api/v1/app/wishes", Some(&key), Some(said)).await?;
+    read::<serde_json::Value>(answer).map(|_| ())
 }
 
 #[tauri::command]

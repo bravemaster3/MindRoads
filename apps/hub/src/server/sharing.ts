@@ -405,6 +405,9 @@ export const forgetName = async (db: Database, user: string) => {
   // What only they saw goes with them, and their apps are signed out.
   for (const table of ["kept", "app_links", "app_keys"])
     await db.query(`delete from ${table} where profile_id = ${mine}`, [user]);
+  // The exams are not under the licence of the roadmap, so the shared ones go too.
+  await db.query(`delete from exam_sets where owner_id = ${mine}`, [user]);
+  await db.query(`delete from wishes where ${mine} in (author_id, keeper_id)`, [user]);
   await db.query(
     `update profiles set name = null, mail_direct = false, mail_weekly = false, mail_news = false
      where user_id = $1`,

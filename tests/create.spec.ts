@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { writeRoadmapFile } from "../packages/format/src/index.ts";
+import { readExams, writeRoadmapFile } from "../packages/format/src/index.ts";
 import { pdfOf } from "../packages/retrieval/src/pdf.sample.ts";
 import { examples } from "../apps/desktop/src/examples/index.ts";
 import {
@@ -33,6 +33,18 @@ const core = async (
     /** Copies that went online, and pages that were opened there. */
     kept?: number;
     opened?: string[];
+    /** Old exams that went online, as the bytes of the file. */
+    exams?: number[][];
+    /** What readers wrote, and what became of it. */
+    wishes?: {
+      id: string;
+      roadmap: string;
+      step: string;
+      author: string;
+      body: string;
+      date: string;
+    }[];
+    closed?: string[];
     /** What was written in the window of the assistant. */
     written?: string[];
     /** What the app answered to the assistant. */
@@ -80,6 +92,10 @@ const core = async (
         everyLesson: asked.includes("cartoons") ? ["use cartoons", "start with a joke"] : [],
       };
     if (keys.includes("same")) return { topicIsAbout: "a", textIsAbout: "a", same: "yes" };
+    if (keys.includes("question1"))
+      return Object.fromEntries(
+        keys.map((key, i) => [key, { needs: "how dough rises", lesson: i < 3 ? 1 : 0 }]),
+      );
     if (keys.some((x) => /^q\d+$/.test(x)))
       return Object.fromEntries(
         keys.map((key) => [key, { tests: `how a ${key} divider works`, area: "Circuits" }]),
@@ -262,6 +278,15 @@ const core = async (
       case "hub_keep":
         settings.kept = (settings.kept ?? 0) + 1;
         return "/kept/abc";
+      case "hub_exams":
+        settings.exams = [...(settings.exams ?? []), Object.values(args).map(Number)];
+        return null;
+      case "hub_wishes":
+        return settings.wishes ?? [];
+      case "hub_close_wish":
+        settings.closed = [...(settings.closed ?? []), `${args["id"]} ${args["how"]}`];
+        settings.wishes = (settings.wishes ?? []).filter((w) => w.id !== args["id"]);
+        return null;
       case "hub_open":
         settings.opened = [...(settings.opened ?? []), args["hub"]! + args["path"]!];
         return null;
@@ -968,6 +993,17 @@ test("a computer without a model gets one that fits", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
 });
 
+test("somebody with an own assistant needs no model at all", async ({ page }) => {
+  const { settings } = await core(page, { models: [] });
+  await ask(page);
+  await page.getByRole("button", { name: "Use my own assistant, without a model" }).click();
+  await expect(page.getByText("Suggested for this computer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Give it to my assistant" }).click();
+  await expect(page.getByText("Plan my Mindroads roadmap.")).toBeVisible();
+  const call = assistantOf(page, settings);
+  expect(await call("list_requests", {})).toContain("request");
+});
+
 test("a busy graphics card changes the suggestion", async ({ page }) => {
   await core(page, { models: [], card: 16 });
   await page.goto("/?lang=en#/models");
@@ -1519,6 +1555,192 @@ test("old exams are added to a roadmap, sat with a clock, and marked with the of
   await expect(page.locator(".mr-examwrong > li")).toHaveCount(3);
   await expect(page.locator(".mr-examwrong")).toContainText("It drops");
   await check(page, "exam-result");
+});
+
+test("the assistant puts exam questions under a lesson, and the official answer follows", async ({
+  page,
+}) => {
+  const { settings } = await core(page);
+  const { roadmap } = await examples.bread();
+  await page.goto(`/?lang=en#/road/${roadmap.id}/exam`);
+  const paper = [1, 2, 3, 4]
+    .map(
+      (n) =>
+        `${n} The dough number ${n} rests for an hour in the kitchen.\nWhat happens to it?\nIt shrinks\n✔ It rises\nIt stays the same`,
+    )
+    .join("\n");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Baker exam.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(paper),
+  });
+  await page.getByRole("button", { name: "Add these" }).click();
+  await check(page, "sort-ask");
+  await page.getByRole("button", { name: "Use my own assistant" }).click();
+  await expect(page.getByRole("button", { name: "Stop for now" })).toBeVisible();
+
+  const call = assistantOf(page, settings);
+  const request = roadmap.id;
+  expect(await call("list_requests", {})).toContain('"questionsToSort":4');
+  expect(await call("get_sorting_guide", { request })).toContain("1. ");
+  const { questions } = JSON.parse(await call("read_questions", { request })) as {
+    questions: { question: string }[];
+  };
+  const homes = questions.map(({ question }, i) => ({
+    question,
+    lessons: i < 2 ? [1] : [],
+    ...(i === 0 ? { doubt: "It depends on the yeast." } : {}),
+  }));
+  const saved = await call("save_homes", { request, sortedBy: "Claude Test", homes });
+  expect(saved).toContain("All done");
+  await expect(page.getByText("All 4 questions have been sorted.")).toBeVisible();
+  await page.getByText("Official answers to ask an expert about (1)").click();
+  await expect(page.getByText("It depends on the yeast.")).toBeVisible();
+  await check(page, "sort-done");
+
+  const lesson = `/?lang=en#/road/${roadmap.id}/`;
+  await page.goto(lesson + roadmap.stages[0]!.stepIds[1]!);
+  await expect(page.locator(".mr-onward")).toBeVisible();
+  await expect(page.getByText("Questions from real exams")).toHaveCount(0);
+  await page.goto(lesson + roadmap.stages[0]!.stepIds[0]!);
+  // Also after the app was closed.
+  await page.reload();
+  await expect(page.getByText("2 questions about this lesson.")).toBeVisible();
+  await check(page, "lesson-exam-card");
+  await page.getByRole("button", { name: "Try them" }).click();
+  await expect(page.getByRole("heading", { name: "Question 1 of 2" })).toBeVisible();
+  await expect(page.getByText("Official answer: It rises")).toHaveCount(0);
+  await page.getByRole("radio", { name: "It rises" }).check();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText("Official answer: It rises")).toBeVisible();
+  await expect(page.getByText("Claude Test has a doubt")).toBeVisible();
+  await check(page, "lesson-exam");
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByRole("radio", { name: "It shrinks" }).check();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText("Not right.")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the lesson" }).last().click();
+  await expect(page.getByText("You had 1 right.")).toBeVisible();
+  // These answers are no mock exam.
+  await page.goto(`/?lang=en#/road/${roadmap.id}/exam`);
+  await expect(page.getByText("Whole papers")).toBeVisible();
+  await expect(page.getByText("Your results")).toHaveCount(0);
+});
+
+test("old exams follow their roadmap online, without what the learner answered", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const { settings } = await core(page, { signedIn: true });
+  const { roadmap } = await examples.bread();
+  await page.goto(`/?lang=en#/road/${roadmap.id}/exam`);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Baker exam.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(
+      [1, 2, 3]
+        .map(
+          (n) =>
+            `${n} The dough number ${n} rests for an hour in the kitchen.\nWhat happens to it?\nIt shrinks\n✔ It rises\nIt stays the same`,
+        )
+        .join("\n"),
+    ),
+  });
+  await page.getByRole("button", { name: "Add these" }).click();
+  await page.getByRole("button", { name: "Put them under my lessons" }).click();
+  await expect(page.getByText("All 3 questions have been sorted.")).toBeVisible();
+  expect(settings.exams ?? []).toHaveLength(0);
+  await page.goto("/?lang=en#/account");
+  await page.getByRole("button", { name: "Yes, keep them online" }).click();
+  await expect.poll(() => settings.exams?.length ?? 0, { timeout: 40_000 }).toBe(1);
+  const { exams } = await readExams(new Uint8Array(settings.exams![0]!));
+  expect(exams.roadmap).toBe(roadmap.id);
+  expect(exams.papers[0]?.questions.map((q) => q.right)).toEqual([[1], [1], [1]]);
+  expect(exams.papers[0]?.questions[0]?.lessons).toEqual([roadmap.stages[0]!.stepIds[0]!]);
+  // The same again is not sent again.
+  await page.reload();
+  await page.waitForTimeout(12_000);
+  expect(settings.exams).toHaveLength(1);
+});
+
+test("the keeper edits a comment of a reader, and the model changes the lesson after it", async ({
+  page,
+}) => {
+  const { roadmap } = await examples.bread();
+  const step = roadmap.stages[0]!.stepIds[0]!;
+  const said = (id: string, author: string, body: string) => ({
+    id,
+    roadmap: roadmap.id,
+    step,
+    author,
+    body,
+    date: "2026-12-30T10:00:00.000Z",
+  });
+  const { settings, store } = await core(page, {
+    signedIn: true,
+    wishes: [said("w1", "Gus", "How warm should it be?"), said("w2", "Lee", "I like it blue.")],
+  });
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  await expect(page.getByText("2 comments wait for you.")).toBeVisible();
+  await page.getByRole("link", { name: "Read them" }).click();
+  await check(page, "wishes");
+  await page.getByRole("button", { name: "Leave the lesson as it is, comment of Lee" }).click();
+  await expect(page.getByText("I like it blue.", { exact: true })).toHaveCount(0);
+  expect(settings.closed).toEqual(["w2 declined"]);
+  await page.getByLabel("What to change in this lesson").fill("Say how warm, in degrees.");
+  await page.getByRole("button", { name: "Change the lesson" }).click();
+  await expect(page.getByText("Say how warm, in degrees.")).toBeVisible();
+  await expect
+    .poll(() => store.get(`project ${roadmap.id}`) ?? "")
+    .toContain("Say how warm, in degrees.");
+  await check(page, "wishes-started");
+  await page.getByRole("link", { name: "Open the lesson" }).click();
+  await page.getByRole("button", { name: "Use the new version" }).click();
+  await page.goto(`/?lang=en#/road/${roadmap.id}/comments`);
+  await page.getByRole("button", { name: "It is done, tell the readers" }).click();
+  await expect(page.getByText("No comment is waiting.")).toBeVisible();
+  expect(settings.closed).toEqual(["w2 declined", "w1 done"]);
+});
+
+test("the free model puts exam questions under the lessons, and goes on after a stop", async ({
+  page,
+}) => {
+  const { settings, letGo, store } = await core(page);
+  const { roadmap } = await examples.bread();
+  await page.goto(`/?lang=en#/road/${roadmap.id}/exam`);
+  const paper = Array.from(
+    { length: 12 },
+    (_, i) =>
+      `${i + 1} The dough number ${i + 1} rests for an hour in the kitchen.\nWhat happens to it?\nIt shrinks\n✔ It rises\nIt stays the same`,
+  ).join("\n");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "Baker exam.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(paper),
+  });
+  await page.getByRole("button", { name: "Add these" }).click();
+  settings.hold = /question1/;
+  await page.getByRole("button", { name: "Put them under my lessons" }).click();
+  await expect(page.getByText("The model is sorting now.")).toBeVisible();
+  await check(page, "sort-model");
+  await page
+    .getByRole("button", { name: /^1 thing/ })
+    .or(page.locator(".mr-queue-open"))
+    .first()
+    .click();
+  await expect(page.getByRole("dialog").getByText("Put exam questions under")).toBeVisible();
+  await check(page, "sort-queue");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Stop for now" }).click();
+  delete settings.hold;
+  letGo();
+  await expect(page.getByRole("button", { name: /^(Go on|Put them)/ })).toBeVisible();
+  await page.getByRole("button", { name: /^(Go on|Put them)/ }).click();
+  await expect(page.getByText("All 12 questions have been sorted.")).toBeVisible();
+  expect([...store.keys()].some((key) => key.startsWith("sorting "))).toBe(true);
+  await page.goto(`/?lang=en#/road/${roadmap.id}/${roadmap.stages[0]!.stepIds[0]!}`);
+  // Two batches, with three in the first lesson each.
+  await expect(page.getByText("6 questions about this lesson.")).toBeVisible();
 });
 
 test("a list of links adds many papers, and a question shows its picture", async ({ page }) => {

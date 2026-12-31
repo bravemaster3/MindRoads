@@ -22,6 +22,9 @@ import { useProgress } from "./progress.ts";
 import { AlonePage, ReviewPage } from "./ReviewPage.tsx";
 import { RoadmapPage } from "./RoadmapPage.tsx";
 import { StepPage } from "./StepPage.tsx";
+import { useExamsOnline } from "./online-exams.ts";
+import { useWishRounds } from "./wishes.ts";
+import { WishesPage } from "./WishesPage.tsx";
 
 const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark: boolean }) => {
   const { projects } = useMaker();
@@ -48,6 +51,15 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   const [, checked] = /^#\/road\/(\w+)\/check$/.exec(hash) ?? [];
   const mended = checked ? projects.find((p) => p.id === checked) : undefined;
   if (inDesktopApp && mended) return <FixesPage key={mended.id} project={mended} dark={dark} />;
+  const [, commented] = /^#\/road\/(\w+)\/comments$/.exec(hash) ?? [];
+  if (inDesktopApp && commented)
+    return (
+      <WishesPage
+        key={commented}
+        project={projects.find((p) => p.id === commented)}
+        content={entries.find((e) => e.content.roadmap.id === commented)?.content}
+      />
+    );
   if (hash === "#/review") return <ReviewPage entries={entries} dark={dark} />;
   const step = content && stepId ? content.steps[stepId] : undefined;
   if (content && step)
@@ -92,6 +104,8 @@ const Shell = ({ hash }: { hash: string }) => {
   );
   const { person } = useAccount();
   useKeptOnline(entries, maker.running);
+  useExamsOnline(entries);
+  useWishRounds();
   return (
     <>
       <header className="mr-top">

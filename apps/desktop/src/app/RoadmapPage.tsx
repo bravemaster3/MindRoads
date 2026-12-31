@@ -18,6 +18,7 @@ import { RoadmapTools } from "./RoadmapTools.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { numbersOf } from "./next.ts";
 import { StepSheet } from "./StepSheet.tsx";
+import { WishesCard } from "./WishesPage.tsx";
 
 export const RoadmapPage = ({
   content: original,
@@ -99,6 +100,7 @@ export const RoadmapPage = ({
       )}
       {project && <Shorten project={project} />}
       {changeable && <RoadmapTools project={changeable} />}
+      <WishesCard roadmap={original.roadmap.id} />
       <SkillMap
         stages={stages}
         links={roadmap.links}

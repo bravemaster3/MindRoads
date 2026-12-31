@@ -3,13 +3,14 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { createRequestHandler, RouterContextProvider, type ServerBuild } from "react-router";
-import { RoadmapFileError, readRoadmapFile } from "@mindroads/format";
+import { EXAM_LIMITS, RoadmapFileError, readRoadmapFile } from "@mindroads/format";
 import { dropApp, finishLink, personOfApp, startLink } from "./apps.ts";
 import { proxies, visitorOf } from "./address.ts";
 import type { Accounts } from "./auth.ts";
 import type { Settings } from "./config.ts";
 import { hub, type Hub } from "./context.ts";
 import { keepDraft } from "./drafts.ts";
+import { keepExams } from "./exams.ts";
 import { keep } from "./kept.ts";
 import { perHour } from "./limits.ts";
 import type { Meaning } from "./meaning.ts";
@@ -18,6 +19,7 @@ import type { Post } from "./mail.ts";
 import { stopMail, unread } from "./notices.ts";
 import { read } from "./sharing.ts";
 import type { Store } from "./store.ts";
+import { closeWish, openWishes } from "./wishes.ts";
 
 /** Above what a roadmap file may weigh, for the rest of the form around it. */
 const LARGEST = 1_200_000;
@@ -131,6 +133,49 @@ export const createApp = ({
       if (error instanceof RoadmapFileError) return c.json({ error: "invalid" }, 400);
       throw error;
     }
+  });
+  // Large, and unpacked in memory. So one at a time, and few for each address.
+  const mayExams = perHour(30);
+  let reading: Promise<unknown> = Promise.resolve();
+  app.post(
+    "/api/v1/app/exams",
+    async (c, next) => {
+      // Before the body is read, so that a stranger cannot send much.
+      if (!(await personOfApp(db, c.req.header("authorization"))))
+        return c.json({ error: "signed_out" }, 401);
+      if (!mayExams(visitorOf(direct(c), c.req.header("x-forwarded-for"), isProxy)))
+        return c.json({ error: "too_many" }, 429);
+      return next();
+    },
+    bodyLimit({ maxSize: EXAM_LIMITS.packed }),
+    async (c) => {
+      const person = await personOfApp(db, c.req.header("authorization"));
+      if (!person) return c.json({ error: "signed_out" }, 401);
+      const file = new Uint8Array(await c.req.arrayBuffer());
+      const turn = reading.then(() => keepExams(db, person.profile, file));
+      reading = turn.catch(() => undefined);
+      try {
+        const done = await turn;
+        if (done === "none") return c.json({ error: "no_roadmap" }, 404);
+        return done === "kept" ? c.json({ done: true }) : c.json({ error: "too_many" }, 409);
+      } catch (error) {
+        // The database has a code of five letters. Everything else is about the file.
+        if (error instanceof Error && "severity" in error) throw error;
+        return c.json({ error: "invalid" }, 400);
+      }
+    },
+  );
+  app.get("/api/v1/app/wishes", async (c) => {
+    const person = await personOfApp(db, c.req.header("authorization"));
+    if (!person) return c.json({ error: "signed_out" }, 401);
+    return c.json(await openWishes(db, person.profile));
+  });
+  app.post("/api/v1/app/wishes", bodyLimit({ maxSize: 1000 }), async (c) => {
+    const person = await personOfApp(db, c.req.header("authorization"));
+    if (!person) return c.json({ error: "signed_out" }, 401);
+    const [id = "", state] = (await c.req.text()).split(" ");
+    if (state !== "done" && state !== "declined") return c.json({ error: "invalid" }, 400);
+    return c.json({ done: await closeWish(db, person.profile, id, state) });
   });
   app.post("/api/v1/app/leave", async (c) => {
     const person = await personOfApp(db, c.req.header("authorization"));

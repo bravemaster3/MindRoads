@@ -13,7 +13,9 @@ import {
   type MetaFunction,
 } from "react-router";
 import { hub } from "../../server/context.ts";
+import type { Database } from "../../server/db.ts";
 import { dropDraft, readDraft } from "../../server/drafts.ts";
+import { countOf, examsOf, shareExams } from "../../server/exams.ts";
 import { readKept } from "../../server/kept.ts";
 import { ShareError, share, type ShareProblem } from "../../server/sharing.ts";
 import { named, signedIn, textOf } from "../server.ts";
@@ -27,8 +29,15 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   const content = id && (await readDraft(db, id));
   const key = search.get("kept");
   const kept = key && (await readKept(db, key, profile.id));
+  const roadmap = kept && kept.mine ? kept.content.roadmap.id : null;
+  const mine = (shared: boolean) =>
+    roadmap ? examsOf(db, { owner: profile.id, roadmap, shared }) : null;
+  const [exams, out] = await Promise.all([mine(false), mine(true)]);
   return {
     name: profile.name,
+    exams: countOf(exams),
+    /** Everybody sees them already. */
+    examsOut: out !== null,
     draft:
       id && content
         ? { field: "draft", id, content }
@@ -66,7 +75,17 @@ export const action = async (asked: ActionFunctionArgs) => {
   if (!content) return fail("invalid");
   try {
     const profile = await named(asked, person.profile, form);
-    const { id } = await share({ db, store }, profile, content, message);
+    const { id } = content.roadmap;
+    // Only a private copy has exams. A file or a draft leaves the shared ones as they are.
+    const given = kept?.mine ? { wanted: form.has("exams") } : null;
+    const changes = given && (given.wanted || (await hasShared(db, profile.id, id)));
+    try {
+      await share({ db, store }, profile, content, message);
+    } catch (error) {
+      // The lessons are the same as before. The exams may still be new.
+      if (!(error instanceof ShareError && error.problem === "nothing_new" && changes)) throw error;
+    }
+    if (changes) await shareExams(db, profile.id, id, given.wanted);
     if (draft) await dropDraft(db, draft);
     return redirect(`/road/${id}`);
   } catch (error) {
@@ -74,11 +93,13 @@ export const action = async (asked: ActionFunctionArgs) => {
     throw error;
   }
 };
+const hasShared = async (db: Database, owner: string, roadmap: string) =>
+  (await examsOf(db, { owner, roadmap, shared: true })) !== null;
 export const meta: MetaFunction = ({ matches }) => about(localeIn(matches).t("hub.share"));
 
 export default function Share() {
   const { t } = useT();
-  const { name, draft, late } = useLoaderData<typeof loader>();
+  const { name, draft, late, exams, examsOut } = useLoaderData<typeof loader>();
   const problem = useActionData<typeof action>()?.problem;
   const busy = useNavigation().state !== "idle";
   const [seen, setSeen] = useState<Content | "bad" | null>(null);
@@ -145,6 +166,20 @@ export default function Share() {
           required
           defaultValue={t("hub.firstVersion")}
         />
+        {exams > 0 && (
+          <div>
+            <label className="hub-check">
+              <input
+                type="checkbox"
+                name="exams"
+                defaultChecked={examsOut}
+                aria-describedby="exams-note"
+              />{" "}
+              <span>{t("hub.exams.share", { count: exams })}</span>
+            </label>
+            <small id="exams-note">{t("hub.exams.shareNote")}</small>
+          </div>
+        )}
         <label className="hub-check">
           <input type="checkbox" name="agree" required /> <span>{t("hub.agree")}</span>
         </label>

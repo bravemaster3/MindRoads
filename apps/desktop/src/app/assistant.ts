@@ -14,9 +14,12 @@ import { patient } from "@mindroads/retrieval";
 import type { Desk } from "@mindroads/mcp-tools/checking";
 import { useSyncExternalStore } from "react";
 import { assistantLink, documents, inDesktopApp, pageFetcher } from "../host.ts";
-import { edit, projectNow, projectsNow } from "./maker.ts";
+import { edit, projectNow, projectsNow, stopSorting } from "./maker.ts";
+import { questionsNow } from "./papers.ts";
+import { beginSorting, saveHomes, sortingsNow } from "./sortings.ts";
 
-// This file must never import what the learner did, such as progress.ts. The assistant sees lessons.
+// This file must never import what the learner did, such as progress.ts or exams.ts. The assistant
+// sees lessons, and the old exams when it is asked to sort them.
 
 /**
  * The learner's own Claude Code or Codex reads lessons and proposes repairs, or makes a roadmap
@@ -68,7 +71,6 @@ const keep = async (check: Check) => {
   saving = saved.catch(() => undefined);
   await saved;
 };
-
 const heard = (tool: string, detail: string) =>
   change({
     heard: [{ at: Date.now(), tool, detail: detail.slice(0, 300) }, ...state.heard].slice(
@@ -99,6 +101,18 @@ const desk: Desk = {
   looked: async (roadmap, step, by, note) => {
     const [check, project] = [state.checks[roadmap], projectNow(roadmap)];
     if (check && project) await keep(markLooked(check, project, step, by, note));
+  },
+  sortings: () =>
+    Object.values(sortingsNow()).flatMap((sorting) => {
+      const wanted = sorting.open && sorting.with === "assistant";
+      const project = wanted ? projectNow(sorting.roadmap) : undefined;
+      return project ? [{ sorting, project, questions: questionsNow(project) }] : [];
+    }),
+  sort: async (roadmap, by, homes) => {
+    const project = projectNow(roadmap);
+    return project
+      ? saveHomes(project, by, homes)
+      : { problems: homes.map(() => "This roadmap is gone."), left: 0 };
   },
 };
 const answer = async (id: number, line: string) => {
@@ -135,10 +149,16 @@ const load = async () => {
 };
 if (inDesktopApp) void load().catch(() => undefined);
 
-export const askToCheck = async (project: Project, lessons: Id[]) => {
+export const askToCheck = async (project: Project, lessons: Id[], wanted?: Record<Id, string>) => {
   // A roadmap that came from elsewhere becomes one that can be changed.
   await edit(project.id, (p) => ({ ...p }));
-  await keep(newCheck(project.id, lessons, state.checks[project.id]));
+  await keep(newCheck(project.id, lessons, state.checks[project.id], undefined, wanted));
+  if (!state.on) await turnOn(true);
+};
+export const askToSort = async (project: Project) => {
+  await stopSorting(project.id);
+  await edit(project.id, (p) => ({ ...p }));
+  await beginSorting(project.id, "assistant");
   if (!state.on) await turnOn(true);
 };
 export const stopCheck = async (roadmap: Id) => {

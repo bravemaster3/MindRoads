@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./quote": "./src/quote.ts",
-    "./passages": "./src/passages.ts"
+    "./passages": "./src/passages.ts",
+    "./dictionary": "./src/dictionary.ts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

@@ -13,6 +13,7 @@ import {
   type MetaFunction,
 } from "react-router";
 import { hub } from "../../server/context.ts";
+import { countOf, examsOf } from "../../server/exams.ts";
 import { authorsOf, copy, suggestionsOf } from "../../server/improve.ts";
 import { ShareError, read, withdraw } from "../../server/sharing.ts";
 import { goAlong, isAlong, questionCounts } from "../../server/talk.ts";
@@ -38,11 +39,12 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   if (!found) throw gone();
   const { card, versions, content, shown, keeperId, origin, companions } = found;
   const parts = asked.context.get(hub);
-  const [authors, suggestions, questions, along] = await Promise.all([
+  const [authors, suggestions, questions, along, exams] = await Promise.all([
     authorsOf(parts, card.id),
     suggestionsOf(parts, card.id),
     questionCounts(parts.db, card.id),
     person ? isAlong(parts.db, person.profile.id, card.id) : false,
+    examsOf(parts.db, { owner: keeperId, roadmap: card.id, shared: true }),
   ]);
   const { stages, links, outcomes, assumedKnowledge, title, summary, language } = content.roadmap;
   return {
@@ -55,6 +57,7 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     suggestions,
     questions,
     along,
+    exams: countOf(exams),
     sources: Object.values(content.sources).map(({ id, title, url, publisher }) => ({
       id,
       title,
@@ -104,7 +107,7 @@ export default function Road() {
   const { t, locale } = useT();
   const { card, versions, shown, mine, road, steps, origin, companions, ...more } =
     useLoaderData<typeof loader>();
-  const { authors, suggestions, questions, along, me, sources } = more;
+  const { authors, suggestions, questions, along, me, sources, exams } = more;
   const problem = useActionData<typeof action>()?.problem;
   const done = useDone(card.id);
   const order = useMemo(() => road.stages.flatMap((s) => s.stepIds), [road]);
@@ -174,6 +177,15 @@ export default function Road() {
         <small>{t("hub.alongNote")}</small>
       </section>
       <RoadMap road={road} steps={steps} done={done} questions={questions} to={to} />
+      {exams > 0 && (
+        <section className="hub-panel">
+          <h2>{t("hub.exams")}</h2>
+          <p>{t("hub.exams.have", { count: exams })}</p>
+          <Link className="mr-button" data-kind="primary" to={`/road/${card.id}/exams`}>
+            {t("hub.exams.open")}
+          </Link>
+        </section>
+      )}
       <div className="hub-panels">
         <div>
           {road.outcomes.length > 0 && (

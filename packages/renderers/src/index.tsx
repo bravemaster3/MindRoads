@@ -14,6 +14,8 @@ export * from "./skill-map.tsx";
 export * from "./step-view.tsx";
 export * from "./labels.ts";
 export * from "./pick.ts";
+export * from "./word-box.tsx";
+export * from "./exam.tsx";
 export { InlineText, RichText } from "./inline.tsx";
 
 export interface VisualProps {

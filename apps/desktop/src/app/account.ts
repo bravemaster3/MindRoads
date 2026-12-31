@@ -50,6 +50,9 @@ export const useAccount = () =>
     () => state,
   );
 
+export const hubNow = () => state.hub;
+export const noteProblem = (error: unknown) => change({ problem: reason(error) });
+
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export const lookWho = async () => {
@@ -89,9 +92,13 @@ export const stopSignIn = () => {
   round += 1;
   change({ code: null });
 };
+const forgetSent = () => {
+  localStorage.removeItem(SENT);
+  localStorage.removeItem("mindroads.hub.exams");
+};
 const forget = () => {
   localStorage.removeItem(ONLINE);
-  localStorage.removeItem(SENT);
+  forgetSent();
   change({ online: null });
 };
 export const signOut = async () => {
@@ -106,7 +113,7 @@ export const signOut = async () => {
 };
 export const chooseOnline = (online: boolean) => {
   localStorage.setItem(ONLINE, online ? "yes" : "no");
-  if (!online) localStorage.removeItem(SENT);
+  if (!online) forgetSent();
   change({ online, problem: null });
 };
 
@@ -140,6 +147,8 @@ const sent = (): Record<string, string> => {
     return {};
   }
 };
+/** What is online already, by roadmap. */
+export const sentNow = sent;
 /** Puts a private copy online, and gives back the path of its page. */
 export const keepOnline = async (content: Content): Promise<string> => {
   const hash = await hashOf(content.roadmap);

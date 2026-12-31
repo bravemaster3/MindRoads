@@ -11,6 +11,7 @@
     "@mindroads/i18n": "workspace:*",
     "@mindroads/learning": "workspace:*",
     "@mindroads/renderers": "workspace:*",
+    "@mindroads/retrieval": "workspace:*",
     "@mindroads/ui": "workspace:*",
     "@react-router/node": "^8.5.5",
     "better-auth": "^1.7.32",

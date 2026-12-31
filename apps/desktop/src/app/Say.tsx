@@ -2,11 +2,13 @@ import { Button, Notice } from "@mindroads/ui";
 import { useState } from "react";
 import { assistantLink } from "../host.ts";
 import { useT } from "../i18n.tsx";
+import { useAssistant } from "./assistant.ts";
 import { Copy } from "./AssistantPage.tsx";
 
 /** What to ask the assistant. A window can open with it written, and only the learner sends it. */
 export const Say = ({ text }: { text: string }) => {
   const { t } = useT();
+  const { heard } = useAssistant();
   const [told, setTold] = useState<"opened" | "unknown" | "failed">();
   const open = () =>
     assistantLink.open(text).then(
@@ -15,6 +17,7 @@ export const Say = ({ text }: { text: string }) => {
     );
   return (
     <>
+      {heard.length > 0 && <p>{t("say.again")}</p>}
       <div className="mr-sure">
         <Button kind="primary" onClick={() => void open()}>
           {t("say.open")}
