@@ -6,9 +6,10 @@ import { z } from "zod";
 import { partOf, problem, say, type Log } from "./answer.ts";
 import { addBuilding, buildInList, type BuildDesk } from "./building.ts";
 import { CHECKING_GUIDE } from "./guide.ts";
+import { addSorting, sortInList, type SortDesk } from "./sorting.ts";
 
 /** What the app lets the assistant of the learner see and do. Nothing else can be reached. */
-export interface Desk extends BuildDesk {
+export interface Desk extends BuildDesk, SortDesk {
   /** Only roadmaps that the learner asked to have checked. */
   requests(): { check: Check; project: Project }[];
   propose(
@@ -32,7 +33,7 @@ export const createLearnerServer = (desk: Desk, log: Log = () => {}): McpServer 
     { name: "mindroads", version: "1" },
     {
       instructions:
-        "Tools to check lessons and to make roadmaps in Mindroads. Call list_requests first, then get_checking_guide or get_building_guide.",
+        'Tools to check lessons, to make roadmaps and to put exam questions under lessons in Mindroads. Call list_requests first, then get_checking_guide, get_building_guide or get_sorting_guide. When everything is done, say in the language of the user that this window can stay open, and that they can write "next" after they asked for something else in Mindroads. When they write "next" or the like, call list_requests again.',
     },
   );
   const find = (request: string, number: number) => {
@@ -62,7 +63,7 @@ export const createLearnerServer = (desk: Desk, log: Log = () => {}): McpServer 
     "list_requests",
     {
       description:
-        "What the user asked for: roadmaps to build, and roadmaps with lessons to check.",
+        "What the user asked for: roadmaps to build, roadmaps with lessons to check, and exam questions to put under lessons.",
       inputSchema: {},
       annotations: looks,
     },
@@ -70,6 +71,7 @@ export const createLearnerServer = (desk: Desk, log: Log = () => {}): McpServer 
       log("list_requests", "");
       return say([
         ...desk.builds().map(buildInList),
+        ...desk.sortings().map(sortInList),
         ...desk.requests().map(({ check, project }) => {
           const left = new Set(lessonsLeft(check));
           return {
@@ -185,6 +187,7 @@ export const createLearnerServer = (desk: Desk, log: Log = () => {}): McpServer 
     },
   );
   addBuilding(server, desk, log);
+  addSorting(server, desk, log);
   return server;
 };
 
@@ -213,6 +216,7 @@ const lessonFor = (p: Project, check: Check, step: Step, number: number) => ({
       ? [{ sourceId: x, title: page.source.title, url: page.source.url, canBeRead: !!page.text }]
       : [];
   }),
+  ...(check.wanted?.[step.id] ? { changeWantedByTheUser: check.wanted[step.id] } : {}),
   correctionsByTheUser: (p.corrections?.[step.id] ?? []).map((c) => c.text),
   waitingProposals: check.fixes
     .filter((f) => f.step === step.id && f.state === "open")

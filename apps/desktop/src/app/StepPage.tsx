@@ -19,6 +19,7 @@ import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress
 import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useCompare, useSnippets } from "./Reading.tsx";
 import { useClickIn, useReading, useWords } from "./asides.ts";
+import { LessonExam, LessonExamCard } from "./LessonExam.tsx";
 import { LookedAt } from "./LookedAt.tsx";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 import { WordBox } from "./WordBox.tsx";
@@ -83,11 +84,13 @@ const Finished = ({
   step,
   project,
   result,
+  onExam,
 }: {
   content: Content;
   step: Step;
   project: Project | undefined;
   result: TestResult | null;
+  onExam: () => void;
 }) => {
   const { t } = useT();
   const { next, waits } = nextOf(content, step, project);
@@ -135,6 +138,12 @@ const Finished = ({
           </p>
         )}
       </div>
+      <LessonExamCard
+        roadmap={content.roadmap.id}
+        step={step.id}
+        project={project}
+        onOpen={onExam}
+      />
       {next && (
         <a className="mr-go" href={stepHref(content, next.id)}>
           {t(waits ? "step.meanwhile" : "step.next", { title: named(next) })}
@@ -181,7 +190,7 @@ export const StepPage = ({
   const after = nextOf(original, step, made).next?.id;
   useFollow(original, made, step.id, after);
   const own = original.roadmap.language;
-  const [phase, setPhase] = useState<"learn" | "test" | "finished">("learn");
+  const [phase, setPhase] = useState<"learn" | "test" | "exam" | "finished">("learn");
   const [result, setResult] = useState<TestResult | null>(null);
   const questions = step.blocks.filter(isQuestion).length;
   const [drawn, setDrawn] = useState<Record<string, string | null>>({});
@@ -243,7 +252,7 @@ export const StepPage = ({
     setResult(score);
     setPhase("finished");
   };
-  const go = (to: "learn" | "test") => {
+  const go = (to: "learn" | "test" | "exam") => {
     setTest(to === "test" ? lesson : null);
     setPhase(to);
     window.scrollTo(0, 0);
@@ -251,7 +260,13 @@ export const StepPage = ({
   if (phase === "finished")
     return (
       <Speaking words={words}>
-        <Finished content={content} step={lesson} project={project} result={result} />
+        <Finished
+          content={content}
+          step={lesson}
+          project={project}
+          result={result}
+          onExam={() => go("exam")}
+        />
       </Speaking>
     );
   return (
@@ -297,6 +312,15 @@ export const StepPage = ({
               onBack={() => go("learn")}
             />
           </Speaking>
+        ) : phase === "exam" ? (
+          // The questions stay in the language of the exam.
+          <LessonExam
+            roadmap={id}
+            step={step}
+            project={made}
+            language={languageOf(own)}
+            onBack={() => go("learn")}
+          />
         ) : (
           <>
             <ReadIn
@@ -339,6 +363,14 @@ export const StepPage = ({
                   </Button>
                 )}
               </StepView>
+              {!draft && (
+                <LessonExamCard
+                  roadmap={id}
+                  step={step.id}
+                  project={made}
+                  onOpen={() => go("exam")}
+                />
+              )}
               {!draft && <Onward content={content} step={lesson} project={project} />}
             </Speaking>
             {click.to && (

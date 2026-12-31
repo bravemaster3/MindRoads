@@ -2,6 +2,7 @@ export * from "./improve.ts";
 export * from "./materials.ts";
 export { questionsIn, timesAsked } from "./exam.ts";
 export * from "./paper.ts";
+export * from "./sorting.ts";
 export * from "./project.ts";
 export * from "./run.ts";
 export * from "./step-draft.ts";

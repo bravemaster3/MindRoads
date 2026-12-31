@@ -10,3 +10,4 @@ export * from "./roadmap.ts";
 export * from "./compare.ts";
 export * from "./merge.ts";
 export * from "./file.ts";
+export * from "./exams.ts";

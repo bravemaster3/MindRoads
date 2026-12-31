@@ -21,6 +21,8 @@ export const Sitting = z.object({
   /** The last question that was opened. */
   reached: z.number(),
   ended: z.iso.datetime().nullable(),
+  /** Questions at the end of a lesson, answered one by one. The list of exams leaves them out. */
+  lesson: Id.optional(),
 });
 export type Sitting = z.infer<typeof Sitting>;
 export const Sittings = z.object({ version: z.literal(1), roadmap: Id, list: z.array(Sitting) });
@@ -143,3 +145,17 @@ export const resultOf = (
       .sort((a, b) => a.right / a.total - b.right / b.total || b.total - a.total),
   };
 };
+
+/**
+ * The question is about an article or a table that stands somewhere else in the exam, so it cannot
+ * be answered from its own words. This looks at the words only, and can be wrong.
+ */
+export const asksAboutText = (text: string): boolean =>
+  ABOUT_TEXT.some((words) => words.test(text));
+const ABOUT_TEXT = [
+  /författar(na|en|nas|ens)\b|\b(artikeln|studiens|(denna|den här|i) (forsknings)?studien?)\b/i,
+  /\b(the|this) (article|authors?|stud(y|ies)|trial|paper)\b/i,
+  /\b(les auteurs|l['’]article|cette étude|l['’]étude)\b/i,
+  /\b(die autor(en|innen)|der artikel|(diese|dieser|der) studie)\b/i,
+  /\b(figur|tabell|table|tableau|figure|tabelle|abbildung) ?\d/i,
+];

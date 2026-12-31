@@ -288,7 +288,7 @@ export const lookAt = (next: Focus) => {
 /** For a program that works through everything that is asked for, one piece at a time. */
 export interface Piece {
   roadmap: Id;
-  kind: "texts" | "terms" | "code" | "word" | "tell";
+  kind: "texts" | "terms" | "code" | "word" | "tell" | "sort";
   /** Texts that are there already, of all that belong to this part. */
   done: number;
   total: number;

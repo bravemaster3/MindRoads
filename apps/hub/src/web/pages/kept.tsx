@@ -10,6 +10,7 @@ import {
   type MetaFunction,
 } from "react-router";
 import { hub } from "../../server/context.ts";
+import { countOf, examsOf } from "../../server/exams.ts";
 import { dropKept, openLink, readKept } from "../../server/kept.ts";
 import { Facts, coverOf } from "../cards.tsx";
 import { RoadMap, outlineOf } from "../map.tsx";
@@ -25,6 +26,11 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   const found = await readKept(parts.db, key, person?.profile.id ?? null);
   if (!found) throw data(null, { status: 404 }) as unknown as Error;
   const { content, mine, open } = found;
+  const exams = await examsOf(parts.db, {
+    owner: found.owner,
+    roadmap: content.roadmap.id,
+    shared: false,
+  });
   const { stages, links, outcomes, title, summary, language, id, level } = content.roadmap;
   return {
     key,
@@ -42,6 +48,7 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     },
     road: { stages, links, outcomes, language },
     steps: outlineOf(content.steps),
+    exams: countOf(exams),
   };
 };
 export const action = async (asked: ActionFunctionArgs) => {
@@ -65,7 +72,7 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 
 export default function Kept() {
   const { t, locale } = useT();
-  const { key, mine, open, link, card, road, steps } = useLoaderData<typeof loader>();
+  const { key, mine, open, link, card, road, steps, exams } = useLoaderData<typeof loader>();
   const done = useDone(card.id);
   const order = road.stages.flatMap((s) => s.stepIds);
   const next = order.find((id) => !done.includes(id));
@@ -122,6 +129,15 @@ export default function Kept() {
         <p className="hub-note">{t("hub.who.guest")}</p>
       )}
       <RoadMap road={road} steps={steps} done={done} to={to} />
+      {exams > 0 && (
+        <section className="hub-panel">
+          <h2>{t("hub.exams")}</h2>
+          <p>{t("hub.exams.have", { count: exams })}</p>
+          <Link className="mr-button" data-kind="primary" to={`/kept/${key}/exams`}>
+            {t("hub.exams.open")}
+          </Link>
+        </section>
+      )}
       {road.outcomes.length > 0 && (
         <section className="hub-panel">
           <h2>{t("road.outcomes")}</h2>

@@ -10,9 +10,11 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/hub/package.json apps/hub/
 COPY packages/format/package.json packages/format/
+COPY packages/host/package.json packages/host/
 COPY packages/i18n/package.json packages/i18n/
 COPY packages/learning/package.json packages/learning/
 COPY packages/renderers/package.json packages/renderers/
+COPY packages/retrieval/package.json packages/retrieval/
 COPY packages/ui/package.json packages/ui/
 # Only what the hub needs. The packages come from a cache when nothing about them changed.
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \

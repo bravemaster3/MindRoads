@@ -14,10 +14,12 @@ export const loader = ({ context }: LoaderFunctionArgs) => {
 export const meta: MetaFunction = ({ matches }) => about(localeIn(matches).t("hub.privacy"));
 const FACTS = [
   "reading",
+  "words",
   "account",
   "mail",
   "kept",
   "shared",
+  "wishes",
   "cookies",
   "address",
   "reports",

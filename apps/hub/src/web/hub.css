@@ -1097,3 +1097,37 @@ textarea {
     margin: -8px -20px var(--mr-space-3);
   }
 }
+.hub-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-end: var(--mr-space-4);
+  gap: var(--mr-space-2) var(--mr-space-3);
+}
+.hub-words select {
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: var(--mr-space-2);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: 10px;
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  font: inherit;
+}
+.hub-words small {
+  flex-basis: 100%;
+  max-width: 80ch;
+  color: var(--mr-ink-soft);
+}
+
+/* Old exams: a row of name and number, and links that look like buttons. */
+.hub-exams.mr-exams li {
+  padding-block: var(--mr-space-2);
+}
+.hub-exams.mr-exams li::before {
+  content: none;
+}
+.hub-test > a.mr-button {
+  margin-block-start: var(--mr-space-3);
+  text-decoration: none;
+}

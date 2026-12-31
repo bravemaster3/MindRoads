@@ -29,6 +29,8 @@ const fetcher: PageFetcher = {
 let p: Project;
 const desk: Desk = {
   requests: () => [],
+  sortings: () => [],
+  sort: () => Promise.resolve({ problems: [], left: 0 }),
   propose: () => Promise.resolve(null),
   looked: () => Promise.resolve(),
   builds: () => (isWithAssistant(p) ? [p] : []),

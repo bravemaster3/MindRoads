@@ -41,6 +41,7 @@ import {
   type WordWish,
 } from "./asides.ts";
 import { learnSpeed, usable } from "./models.ts";
+import { beginSorting, endSorting, nextToSort, removeSorting, sortingsLoaded } from "./sortings.ts";
 
 /**
  * Makes roadmaps, one job at a time, and saves after each one. It lives outside React, so it goes
@@ -56,7 +57,11 @@ interface MakerState {
   /** The file of the model that works now, once it is ready. */
   model: string | null;
   /** A translation or a snippet that is being made, for the roadmap in "running". */
-  aside: { kind: "texts" | "terms" | "code" | "word" | "tell"; done: number; total: number } | null;
+  aside: {
+    kind: "texts" | "terms" | "code" | "word" | "tell" | "sort";
+    done: number;
+    total: number;
+  } | null;
   /** The roadmap that the learner put before the others. */
   ahead: Id | null;
   /** What stopped the work, in the words of the computer. */
@@ -120,13 +125,16 @@ const find = (id: Id) => state.projects.find((p) => p.id === id);
  * them a project of its own. Until then nothing is saved.
  */
 const offered = new Map<Id, Project>();
-export const useChangeable = (content: Content, project: Project | undefined) =>
+/** One of the two is there while a roadmap is being made, and then its content is not. */
+export const useProjectOf = (content: Content | undefined, project: Project | undefined) =>
   useMemo(() => {
-    if (project || !inDesktopApp) return project;
+    if (project || !inDesktopApp || !content) return project;
     const made = projectOf(content);
     offered.set(made.id, made);
     return made;
   }, [content, project]);
+export const useChangeable = (content: Content, project: Project | undefined) =>
+  useProjectOf(content, project);
 let saving: Promise<unknown> = Promise.resolve();
 const keep = async (project: Project) => {
   // At once, so that the next change starts from this one.
@@ -152,6 +160,7 @@ const load = async () => {
     // Ids begin with the time.
     .sort((a, b) => (a.id < b.id ? 1 : -1));
   await loadAsides().catch(() => undefined);
+  await sortingsLoaded;
   const contents: Record<Id, Content> = {};
   for (const p of projects) {
     // One damaged project must not hide the others.
@@ -222,7 +231,10 @@ const work = async () => {
   };
   try {
     for (;;) {
-      const piece = nextPiece(state.projects, state.contents);
+      const line = nextInLine(state.projects, { running: id, ahead: state.ahead });
+      // Nobody waits for the exam questions, so every lesson goes before them.
+      const piece =
+        nextPiece(state.projects, state.contents) ?? (line ? null : nextToSort(state.projects));
       if (piece) {
         const { roadmap, kind, done, total } = piece;
         id = roadmap;
@@ -239,7 +251,7 @@ const work = async () => {
         if (mine !== turn) return;
         continue;
       }
-      const project = nextInLine(state.projects, { running: id, ahead: state.ahead });
+      const project = line;
       const job = project && nextJob(project);
       if (!project || !job) break;
       if (project.id !== id) started = 0;
@@ -375,6 +387,19 @@ export const leaveCode = async (wish: CodeWish) => {
   if (first && state.aside?.kind === "code") await interrupt();
   void work();
 };
+/** The model of this computer finds the lesson of each exam question, when it has nothing else. */
+export const sortHere = async (project: Project) => {
+  // A roadmap that came from elsewhere becomes one that can be changed.
+  await edit(project.id, (p) => ({ ...p }));
+  await beginSorting(project.id, "model");
+  resume();
+};
+export const stopSorting = async (roadmap: Id) => {
+  const busy = state.running === roadmap && state.aside?.kind === "sort";
+  if (busy) await interrupt();
+  await endSorting(roadmap);
+  if (busy) void work();
+};
 /** After the work stopped by itself. A roadmap that the learner paused stays paused. */
 export const resume = () => {
   change({ problem: null });
@@ -434,6 +459,7 @@ export const removeProject = async (id: Id) => {
   await removeAsides(id).catch(() => undefined);
   await removeExams(id).catch(() => undefined);
   await documents.remove("check", id).catch(() => undefined);
+  await removeSorting(id).catch(() => undefined);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });
   void work();

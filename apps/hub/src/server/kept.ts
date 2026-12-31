@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readRoadmapFile, type Content } from "@mindroads/format";
 import type { Database } from "./db.ts";
+import { dropExams } from "./exams.ts";
 import type { Card } from "./sharing.ts";
 
 /**
@@ -65,6 +66,8 @@ export const keptOf = async (db: Database, profile: string): Promise<KeptCard[]>
 
 export interface Kept {
   content: Content;
+  /** Never shown: it only finds what belongs to this roadmap. */
+  owner: string;
   file: Uint8Array;
   /** The one who asks keeps it. */
   mine: boolean;
@@ -86,6 +89,7 @@ export const readKept = async (
   const file = new Uint8Array(row.file);
   return {
     content: (await readRoadmapFile(file)).content,
+    owner: row.owner,
     file,
     mine: row.owner === viewer,
     open: row.open,
@@ -106,5 +110,9 @@ export const openLink = async (
   return rows[0]?.key ?? null;
 };
 export const dropKept = async (db: Database, profile: string, key: string) => {
-  await db.query("delete from kept where key = $1 and profile_id = $2", [key, profile]);
+  const { rows } = await db.query<{ roadmap: string }>(
+    "delete from kept where key = $1 and profile_id = $2 returning roadmap_id as roadmap",
+    [key, profile],
+  );
+  if (rows[0]) await dropExams(db, profile, rows[0].roadmap);
 };

@@ -4,6 +4,7 @@ import type {
   DocumentStore,
   HubLink,
   HubPerson,
+  HubWish,
   JobClock,
   ModelLibrary,
   ModelProcess,
@@ -90,6 +91,9 @@ export const hubLink: HubLink = {
   connected: (hub) => invoke<boolean>("hub_connected", { hub }),
   me: (hub) => invoke<HubPerson | null>("hub_me", { hub }),
   keep: (hub, file) => invoke<string>("hub_keep", file, { headers: { hub: new URL(hub).origin } }),
+  exams: (hub, file) => invoke("hub_exams", file, { headers: { hub: new URL(hub).origin } }),
+  wishes: (hub) => invoke<HubWish[]>("hub_wishes", { hub }),
+  closeWish: (hub, id, how) => invoke("hub_close_wish", { hub, id, how }),
   open: (hub, path) => invoke("hub_open", { hub, path }),
   leave: (hub) => invoke("hub_leave", { hub }),
 };

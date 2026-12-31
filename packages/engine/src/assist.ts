@@ -36,6 +36,8 @@ export interface Check {
   open: boolean;
   fixes: Fix[];
   looked: Record<Id, Looked>;
+  /** By lesson: what the learner wants changed there, such as the comment of a reader. */
+  wanted?: Record<Id, string>;
 }
 
 export const newCheck = (
@@ -43,12 +45,14 @@ export const newCheck = (
   lessons: Id[],
   before?: Check,
   asked = new Date().toISOString(),
+  wanted?: Record<Id, string>,
 ): Check => ({
   version: 1,
   roadmap,
   lessons,
   asked,
   open: true,
+  ...(wanted ? { wanted } : {}),
   // What was found and not decided stays. A lesson that is read again starts with no answer.
   fixes: (before?.fixes ?? []).filter((f) => f.state === "open"),
   looked: Object.fromEntries(

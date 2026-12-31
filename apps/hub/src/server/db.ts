@@ -208,6 +208,54 @@ const MIGRATIONS: { name: string; sql: string }[] = [
       );
       create index app_keys_of on app_keys (profile_id);`,
   },
+  {
+    name: "0005-exams-and-wishes",
+    sql: `
+      -- Old exams beside a roadmap: the private ones, and a copy for everybody where shared is true.
+      create table exam_sets (
+        owner_id text not null references profiles(id) on delete cascade,
+        roadmap_id text not null,
+        shared boolean not null,
+        papers jsonb not null,
+        sorted_by text not null,
+        lessons jsonb not null,
+        updated_at timestamptz not null default now(),
+        primary key (owner_id, roadmap_id, shared)
+      );
+      create table exam_parts (
+        owner_id text not null,
+        roadmap_id text not null,
+        shared boolean not null,
+        part text not null,
+        questions text not null,
+        primary key (owner_id, roadmap_id, shared, part),
+        foreign key (owner_id, roadmap_id, shared) references exam_sets on delete cascade
+      );
+      create table exam_pictures (
+        owner_id text not null,
+        roadmap_id text not null,
+        shared boolean not null,
+        name text not null,
+        bytes bytea not null,
+        primary key (owner_id, roadmap_id, shared, name),
+        foreign key (owner_id, roadmap_id, shared) references exam_sets on delete cascade
+      );
+      -- What readers would change. Only the reader and the keeper see it.
+      create table wishes (
+        id text primary key,
+        keeper_id text not null references profiles(id) on delete cascade,
+        roadmap_id text not null,
+        step_id text not null,
+        author_id text not null references profiles(id) on delete cascade,
+        body text not null,
+        path text not null,
+        state text not null default 'open',
+        created_at timestamptz not null default now(),
+        closed_at timestamptz
+      );
+      create index wishes_of on wishes (keeper_id, roadmap_id, step_id);
+      create index wishes_by on wishes (author_id, created_at);`,
+  },
 ];
 
 /** Two servers that start together wait for each other. */

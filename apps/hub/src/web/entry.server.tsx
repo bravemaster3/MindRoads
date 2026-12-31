@@ -13,7 +13,8 @@ const policy = (nonce: string) =>
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    "connect-src 'self' data: blob:",
+    // The dictionaries, for a word that a reader clicks. See words-box.tsx.
+    "connect-src 'self' data: blob: https://*.wiktionary.org https://*.wikipedia.org",
     "worker-src 'self' blob:",
     "frame-src https://www.youtube-nocookie.com",
     "object-src 'none'",

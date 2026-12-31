@@ -24,6 +24,7 @@
     "dompurify": "^3.5.2",
     "shiki": "^4.8.2",
     "@mindroads/format": "workspace:*",
+    "@mindroads/learning": "workspace:*",
     "@mindroads/ui": "workspace:*"
   }
 }

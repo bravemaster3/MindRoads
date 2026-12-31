@@ -2,8 +2,14 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { writeRoadmapFile, type Content } from "../../packages/format/src/index.ts";
-import { edit } from "../../packages/format/src/testing.ts";
+import {
+  newId,
+  pictureName,
+  writeExams,
+  writeRoadmapFile,
+  type Content,
+} from "../../packages/format/src/index.ts";
+import { edit, makeContent, makeStep, textBlock } from "../../packages/format/src/testing.ts";
 import { examples } from "../../apps/desktop/src/examples/index.ts";
 
 const shots = process.env["SHOTS"];
@@ -188,6 +194,59 @@ test("reading, a test and progress, without an account", async ({ page, browser 
   expect(problems).toEqual([]);
 });
 
+test("a clicked word is looked up by the browser, and only after a language was chosen", async ({
+  page,
+}) => {
+  const problems = listen(page);
+  const content = await makeContent([
+    [makeStep("How an arm bends", [textBlock("Muscles pull on the bones of the arm.")])],
+  ]);
+  await signIn(page, "clara@example.org");
+  await page.goto("/share");
+  await choose(page, content);
+  await page.getByLabel("Your name on the hub").fill("Clara");
+  await page.getByLabel("I may share this content").check();
+  await page.getByRole("button", { name: "Share with everybody" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(content.roadmap.title);
+  const asked: string[] = [];
+  await page.route(/wik(ipedia|tionary)\.org/, (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url.hostname);
+    const title = url.searchParams.get("titles")!.split("|").at(-1)!;
+    const text = `==English==\n# A thing.\n{{t+|fr|mot trouvé}}`;
+    return route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: {
+        query: { pages: [{ title, revisions: [{ slots: { main: { content: text } } }] }] },
+      },
+    });
+  });
+  await page.goto(`/road/${content.roadmap.id}/${content.roadmap.stages[0]!.stepIds[0]!}`);
+  const words = page.locator("article.mr-step p").filter({ hasText: /\w{4}/ }).first();
+  const at = { position: { x: 12, y: 12 } };
+  await words.click(at);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(asked).toEqual([]);
+  await page.getByLabel("Click a word to see it in").selectOption("fr");
+  await look(page, "words");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await words.click(at);
+  const box = page.getByRole("dialog");
+  await expect(box.getByText("mot trouvé")).toBeVisible();
+  await expect(box.getByRole("link")).toHaveAttribute("href", /wiktionary\.org/);
+  await look(page, "word-box");
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+  await words.selectText();
+  await words.dispatchEvent("click");
+  await expect(box).toBeVisible();
+  await page.keyboard.press("Escape");
+  // The choice stays in this browser.
+  await page.reload();
+  await expect(page.getByLabel("Click a word to see it in")).toHaveValue("fr");
+  expect(problems).toEqual([]);
+});
+
 test("a question, a reply, an improvement, and a report", async ({ page, browser }) => {
   test.setTimeout(120_000);
   const problems = listen(page);
@@ -210,7 +269,8 @@ test("a question, a reply, an improvement, and a report", async ({ page, browser
   await page.getByRole("button", { name: "Learn along" }).click();
   await expect(page.getByText("1 person learns this.")).toBeVisible();
   await page.goto(lesson);
-  await page.getByLabel("Your name on the hub").fill("Lee");
+  const talk = page.getByRole("region", { name: "Questions about this lesson" });
+  await talk.getByLabel("Your name on the hub").fill("Lee");
   await page.getByLabel("What is unclear").fill("Why is this <b>so</b>?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(page.getByText("Why is this <b>so</b>?")).toBeVisible();
@@ -396,6 +456,203 @@ test("the app is connected, keeps a roadmap for its person, and opens it by a li
   await page.getByRole("button", { name: "Disconnect" }).click();
   await expect(page.getByRole("button", { name: "Disconnect" })).toHaveCount(0);
   expect((await app.get("/api/v1/app/me", { headers })).status()).toBe(401);
+  expect(errors).toEqual([]);
+});
+
+/** An app that is connected for whoever is signed in on the page. */
+const connected = async (page: Page) => {
+  const started = await page.request.post("/api/v1/app/start", { data: "A computer" });
+  const { secret, url } = (await started.json()) as Record<string, string>;
+  await page.goto(url!);
+  await page.getByRole("button", { name: "Yes, connect it" }).click();
+  await expect(page.getByRole("heading", { name: "Connected" })).toBeVisible();
+  const done = await page.request.post("/api/v1/app/finish", { data: secret! });
+  const { key } = (await done.json()) as { key: string };
+  return { authorization: `Bearer ${key}` };
+};
+
+test("old exams stand beside a kept roadmap and under its lessons, and are shared only on request", async ({
+  page,
+  browser,
+}) => {
+  const errors = listen(page);
+  const content = await makeContent([[makeStep("Rising"), makeStep("Baking")]]);
+  const [first, second] = content.roadmap.stages[0]!.stepIds as [string, string];
+  await signIn(page, "eva@example.org");
+  const headers = await connected(page);
+  const app = page.request;
+  // A real picture, drawn here.
+  const drawn = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [480, 240];
+    const pen = canvas.getContext("2d")!;
+    pen.fillStyle = "#ffd27a";
+    pen.fillRect(0, 0, 480, 240);
+    return canvas.toDataURL("image/jpeg").split(",")[1]!;
+  });
+  const jpeg = new Uint8Array(Buffer.from(drawn, "base64"));
+  const picture = await pictureName(jpeg);
+  const question = (at: number, text: string, lesson: string, more = {}) => ({
+    at,
+    text,
+    options: ["It shrinks", "It rises", "It stays the same"],
+    right: [1],
+    opens: at,
+    picture: false,
+    area: at < 2 ? "Dough" : "Oven",
+    lessons: [lesson],
+    ...more,
+  });
+  const paper = newId();
+  const exams = writeExams(
+    {
+      format: "mindroad-exams",
+      formatVersion: 1,
+      roadmap: content.roadmap.id,
+      sortedBy: "Gemma",
+      papers: [
+        {
+          id: paper,
+          title: "The baker exam of spring",
+          url: "https://example.org/spring.pdf",
+          questions: [
+            question(0, "What does warm dough do? Look at the picture.", first, {
+              picture: true,
+              images: [picture],
+            }),
+            question(1, "What did the authors of this study see in table 2?", first, {
+              doubt: "It depends on the yeast.",
+            }),
+            question(2, "What does bread do in the oven?", second),
+          ],
+        },
+      ],
+    },
+    new Map([[picture, jpeg]]),
+  );
+  const send = () => app.post("/api/v1/app/exams", { data: Buffer.from(exams), headers });
+  expect((await app.post("/api/v1/app/exams", { data: Buffer.from(exams) })).status()).toBe(401);
+  expect((await send()).status()).toBe(404);
+  const file = Buffer.from(await writeRoadmapFile(content));
+  const kept = await app.post("/api/v1/app/keep", { data: file, headers });
+  const { path } = (await kept.json()) as { path: string };
+  expect((await send()).status()).toBe(200);
+  expect((await app.post("/api/v1/app/exams", { data: Buffer.from("no"), headers })).status()).toBe(
+    400,
+  );
+
+  await page.goto(path);
+  await expect(page.getByText("3 questions from real exams")).toBeVisible();
+  await page.goto(`${path}/${first}`);
+  await expect(page.getByText("2 questions about this lesson.")).toBeVisible();
+  await look(page, "exam-lesson");
+  await page.getByRole("link", { name: "Try them" }).click();
+  await expect(page.getByRole("heading", { name: "Question 1 of 2" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Picture 1 of 1" })).toBeVisible();
+  await page.getByRole("radio", { name: "It rises" }).check();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText("Official answer: It rises")).toBeVisible();
+  await look(page, "exam-practice");
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByText("seems to be about an article")).toBeVisible();
+  await page.getByRole("radio", { name: "It shrinks" }).check();
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await expect(page.getByText("Gemma has a doubt")).toBeVisible();
+  await page.getByRole("button", { name: "Back to the lesson" }).last().click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Rising");
+
+  // A whole exam, which goes on after the page was closed.
+  await page.goto(`${path}/exams`);
+  await look(page, "exam-list");
+  await page.getByRole("link", { name: "The baker exam of spring" }).click();
+  await page.getByRole("button", { name: "With a clock" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("radio", { name: "It rises" }).check();
+  await look(page, "exam-sit");
+  await page.reload();
+  await page.getByRole("button", { name: "Go on" }).click();
+  await expect(page.getByRole("radio", { name: "It rises" })).toBeChecked();
+  await page.getByRole("button", { name: "Hand in", exact: true }).click();
+  await page.getByRole("button", { name: "Hand in now" }).click();
+  await expect(page.getByRole("heading", { name: "1 of 3 right" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Lesson: Baking" })).toBeVisible();
+  await look(page, "exam-result");
+
+  // Nobody else reaches the private ones, whatever address they try.
+  const stranger = (await browser.newContext()).request;
+  for (const to of [
+    `${path}/exams`,
+    `${path}/exams/paper/${paper}`,
+    `${path}/exams/lesson/${first}`,
+    `${path}/exams/picture/${picture}`,
+  ])
+    expect((await stranger.get(to)).status(), to).toBe(404);
+
+  // Shared without them, and then with them.
+  const share = async (withExams: boolean) => {
+    await page.goto(`/share?kept=${path.split("/").at(-1)}`);
+    const box = page.getByLabel("Share the old exams too (3 questions)");
+    await expect(box).not.toBeChecked();
+    if (withExams) await box.check();
+    else await look(page, "exam-share");
+    const name = page.getByLabel("Your name on the hub");
+    if (await name.count()) await name.fill("Eva");
+    await page.getByLabel("I may share this content").check();
+    await page.getByRole("button", { name: "Share with everybody" }).click();
+    await expect(page).toHaveURL(/\/road\//);
+  };
+  await share(false);
+  const road = new URL(page.url()).pathname;
+  expect((await stranger.get(`${road}/exams`)).status()).toBe(404);
+  await share(true);
+  await expect(page.getByText("3 questions from real exams")).toBeVisible();
+  expect((await stranger.get(`${road}/exams/paper/${paper}`)).status()).toBe(200);
+  const seen = await stranger.get(`${road}/exams/picture/${picture}`);
+  expect(seen.headers()["content-type"]).toBe("image/jpeg");
+  expect(errors).toEqual([]);
+});
+
+test("a reader comments on a lesson, and hears what the keeper did", async ({ page, browser }) => {
+  const errors = listen(page);
+  const content = await makeContent([[makeStep("Proving")]]);
+  const step = content.roadmap.stages[0]!.stepIds[0]!;
+  await signIn(page, "fay@example.org");
+  const headers = await connected(page);
+  const file = Buffer.from(await writeRoadmapFile(content));
+  const kept = await page.request.post("/api/v1/app/keep", { data: file, headers });
+  await page.goto(((await kept.json()) as { path: string }).path);
+  await page.getByRole("button", { name: "Let people with the link read it" }).click();
+  const link = await page.getByLabel("The link").inputValue();
+
+  const reader = await (await browser.newContext()).newPage();
+  await reader.goto(`${link}/${step}`);
+  await expect(reader.getByRole("link", { name: "Sign in to comment" })).toBeVisible();
+  await signIn(reader, "gus@example.org");
+  await reader.goto(`${link}/${step}`);
+  await reader.getByLabel("Your name on the hub").fill("Gus");
+  await reader.getByLabel("Your comment on this lesson").fill("How long at 30 degrees?");
+  await look(reader, "wish-write");
+  await reader.getByRole("button", { name: "Send the comment" }).click();
+  await expect(reader.getByText("You get a message when it is dealt with.")).toBeVisible();
+
+  // The app of the keeper gets it, and says that it is done.
+  await page.goto(`${link}/${step}`);
+  await expect(page.getByText("How long at 30 degrees?")).toBeVisible();
+  await look(page, "wish-keeper");
+  const list = (await (await page.request.get("/api/v1/app/wishes", { headers })).json()) as {
+    id: string;
+    body: string;
+  }[];
+  expect(list.map((w) => w.body)).toEqual(["How long at 30 degrees?"]);
+  const strange = (await browser.newContext()).request;
+  expect((await strange.get("/api/v1/app/wishes")).status()).toBe(401);
+  const said = await page.request.post("/api/v1/app/wishes", {
+    data: `${list[0]!.id} done`,
+    headers,
+  });
+  expect(await said.json()).toEqual({ done: true });
+  await reader.goto("/messages");
+  await expect(reader.getByText("changed the lesson after your comment")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -18,6 +18,8 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     learning,
     kept,
     apps,
+    exams,
+    wishes,
   ] = await Promise.all([
     all(`select email, name, image, "createdAt" from "user" where id = $1`, user),
     all(`select "providerId", "accountId", "createdAt" from account where "userId" = $1`, user),
@@ -56,6 +58,16 @@ export const loader = async (asked: LoaderFunctionArgs) => {
        from app_keys where profile_id = $1 order by created_at`,
       profile.id,
     ),
+    all(
+      `select roadmap_id as roadmap, shared, papers, updated_at as "updatedAt"
+       from exam_sets where owner_id = $1 order by updated_at`,
+      profile.id,
+    ),
+    all(
+      `select roadmap_id as roadmap, step_id as step, body, state, created_at as "createdAt"
+       from wishes where author_id = $1 order by created_at`,
+      profile.id,
+    ),
   ]);
   return Response.json(
     {
@@ -70,6 +82,8 @@ export const loader = async (asked: LoaderFunctionArgs) => {
       learning,
       kept,
       apps,
+      exams,
+      wishes,
     },
     {
       headers: {

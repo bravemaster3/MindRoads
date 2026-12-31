@@ -3,8 +3,9 @@ import { directionOf } from "@mindroads/i18n";
 import { helpFor } from "@mindroads/learning";
 import { StepTest, StepView, isQuestion, type HelpRule } from "@mindroads/renderers";
 import { Button } from "@mindroads/ui";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useDark } from "./dark.ts";
+import { WordHelp } from "./words-box.tsx";
 import { useT } from "./words.ts";
 
 const coach: HelpRule = (now) => helpFor("coach", now);
@@ -18,6 +19,7 @@ export const LessonText = ({
   testing,
   onTest,
   onFinish: finish,
+  children,
 }: {
   step: Step;
   sources: Record<string, Source>;
@@ -26,6 +28,8 @@ export const LessonText = ({
   testing: boolean;
   onTest: (on: boolean) => void;
   onFinish: () => void;
+  /** After the test, before the end. */
+  children?: ReactNode;
 }) => {
   const { t, locale } = useT();
   const isDark = useDark();
@@ -60,22 +64,26 @@ export const LessonText = ({
           onBack={() => onTest(false)}
         />
       ) : (
-        <StepView step={step} sources={sources} look={look}>
-          {questions.length > 0 && (
-            <section className="hub-test">
-              <h2>{t("test.title")}</h2>
-              <p>{t("test.intro", { count: questions.length })}</p>
-              <Button kind="primary" onClick={() => onTest(true)}>
-                {t("test.start")}
+        <>
+          <WordHelp key={step.id} from={language} />
+          <StepView step={step} sources={sources} look={look}>
+            {questions.length > 0 && (
+              <section className="hub-test">
+                <h2>{t("test.title")}</h2>
+                <p>{t("test.intro", { count: questions.length })}</p>
+                <Button kind="primary" onClick={() => onTest(true)}>
+                  {t("test.start")}
+                </Button>
+              </section>
+            )}
+            {children}
+            <p>
+              <Button kind={questions.length > 0 ? "quiet" : "primary"} onClick={finish}>
+                {t(questions.length > 0 ? "test.without" : "step.finish")}
               </Button>
-            </section>
-          )}
-          <p>
-            <Button kind={questions.length > 0 ? "quiet" : "primary"} onClick={finish}>
-              {t(questions.length > 0 ? "test.without" : "step.finish")}
-            </Button>
-          </p>
-        </StepView>
+            </p>
+          </StepView>
+        </>
       )}
     </>
   );

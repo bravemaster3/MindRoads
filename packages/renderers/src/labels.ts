@@ -56,5 +56,8 @@ export type RenderKey =
   | "claim.open"
   | `claim.${Claim["status"]}`
   | `practice.${Exercise["kind"]}`
+  | "info.open"
+  | `exam.${"number" | "left" | "several" | "picture" | "article" | "image" | "paper" | "closed" | "mark" | "before" | "next" | "all" | "stateDone" | "stateOpen" | "stateMark" | "handIn" | "sure" | "sureYes" | "sureNo" | "score" | "took" | "takenLate" | "areas" | "wrong" | "allRight" | "yours" | "noAnswer" | "right" | "official" | "gone"}`
+  | `lessonExam.${"check" | "yes" | "no" | "official" | "next" | "from"}`
   | "step.minutes";
 export type Say = (key: RenderKey, values?: Record<string, string | number>) => string;
