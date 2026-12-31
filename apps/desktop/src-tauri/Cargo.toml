@@ -1,6 +1,6 @@
 [package]
 name = "mindroads"
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 
@@ -28,6 +28,7 @@ tokio = { version = "1", features = ["macros", "net", "process", "sync", "time"]
 ts-rs = "12"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system", "disk", "gpu"] }
 sha2 = { version = "0.11.3", default-features = false }
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 apple-native-keyring-store = { version = "1", features = ["keychain"] }

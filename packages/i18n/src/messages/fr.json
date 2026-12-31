@@ -1182,5 +1182,21 @@
   "wish.checks": "Votre assistant lit le commentaire avec la leçon. Ce qu'il propose attend sur la page des propositions.",
   "wish.see": "Voir les propositions",
   "hub.privacy.title.wishes": "Commentaires sur les leçons",
-  "hub.privacy.wishes": "Un commentaire sur une leçon va à la personne qui s'occupe du parcours, avec votre nom. Elle le lit ici et dans son application, où un modèle sur son ordinateur, ou un assistant comme Claude qu'elle utilise, peut s'en servir. Vous pouvez le retirer sous la leçon."
+  "hub.privacy.wishes": "Un commentaire sur une leçon va à la personne qui s'occupe du parcours, avec votre nom. Elle le lit ici et dans son application, où un modèle sur son ordinateur, ou un assistant comme Claude qu'elle utilise, peut s'en servir. Vous pouvez le retirer sous la leçon.",
+  "update.title": "Version et mises à jour",
+  "update.here": "Ceci est la version {version}.",
+  "update.source": "Cette copie est lancée depuis le code source, elle n’est donc pas mise à jour ici.",
+  "update.new": "La version {version} est disponible",
+  "update.looking": "Recherche d’une nouvelle version.",
+  "update.latest": "Vous avez la version la plus récente.",
+  "update.getting": "La nouvelle version est en cours de téléchargement. Vous pouvez continuer.",
+  "update.ready": "Elle est téléchargée et vérifiée. L’application se ferme un instant puis se rouvre. Vos parcours et votre progression restent.",
+  "update.busy": "Ce qui est en cours de création ou de téléchargement s’arrête. Une leçon reprend ensuite toute seule. Le téléchargement d’un modèle reprend quand vous appuyez de nouveau sur son bouton.",
+  "update.install": "Mettre à jour et rouvrir",
+  "update.installing": "L’application se ferme et se rouvre.",
+  "update.open": "Nouvelle version",
+  "update.look": "Chercher une nouvelle version",
+  "update.auto": "Chercher les nouvelles versions automatiquement",
+  "update.autoNote": "L’application interroge alors GitHub au démarrage et toutes les six heures. GitHub voit l’adresse de votre connexion, et rien sur vous ni sur vos parcours.",
+  "update.problem": "La mise à jour n’a pas fonctionné : {reason}"
 }

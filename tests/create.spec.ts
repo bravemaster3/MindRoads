@@ -45,6 +45,10 @@ const core = async (
       date: string;
     }[];
     closed?: string[];
+    /** A version that is newer, and whether it was put in place. */
+    newer?: { version: string; notes: string };
+    renewed?: number;
+    broken?: boolean;
     /** What was written in the window of the assistant. */
     written?: string[];
     /** What the app answered to the assistant. */
@@ -278,6 +282,17 @@ const core = async (
       case "hub_keep":
         settings.kept = (settings.kept ?? 0) + 1;
         return "/kept/abc";
+      case "update_version":
+        return { version: "0.1.0", installed: settings.newer !== undefined };
+      case "update_look":
+        return settings.newer ?? null;
+      case "update_get":
+        if (settings.hold?.test("update")) await hold();
+        if (settings.broken) throw new Error("the signature is wrong");
+        return null;
+      case "update_install":
+        settings.renewed = (settings.renewed ?? 0) + 1;
+        return null;
       case "hub_exams":
         settings.exams = [...(settings.exams ?? []), Object.values(args).map(Number)];
         return null;
@@ -1002,6 +1017,47 @@ test("somebody with an own assistant needs no model at all", async ({ page }) =>
   await expect(page.getByText("Plan my Mindroads roadmap.")).toBeVisible();
   const call = assistantOf(page, settings);
   expect(await call("list_requests", {})).toContain("request");
+});
+
+test("a new version comes by itself, and is used only after a yes", async ({ page }) => {
+  const fake = await core(page, {
+    newer: { version: "0.2.0", notes: "Lessons open faster." },
+    hold: /update/,
+  });
+  await page.goto("/?lang=en#/updates");
+  await expect(page.getByText("This is version 0.1.0.")).toBeVisible();
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(page.getByRole("link", { name: "New version" })).toHaveCount(0);
+  await check(page, "update-getting");
+  fake.letGo();
+  await page.goto("/?lang=en#/");
+  await expect(page.getByRole("link", { name: "New version" })).toBeVisible();
+  await check(page, "update-home");
+  await page.getByRole("link", { name: "New version" }).click();
+  await expect(page.getByText("Lessons open faster.")).toBeVisible();
+  await check(page, "update-ready");
+  expect(fake.settings.renewed).toBeUndefined();
+  await page.getByRole("button", { name: "Update and open again" }).click();
+  await expect.poll(() => fake.settings.renewed).toBe(1);
+});
+
+test("a new version that is not ours is refused, and looking can be turned off", async ({
+  page,
+}) => {
+  const { settings } = await core(page, {
+    newer: { version: "0.2.0", notes: "" },
+    broken: true,
+  });
+  await page.goto("/?lang=en#/updates");
+  await expect(page.getByText("The update did not work: the signature is wrong")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update and open again" })).toHaveCount(0);
+  await page.getByLabel("Look for new versions by itself").uncheck();
+  delete settings.broken;
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Look for a new version" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Version 0.2.0 is there" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Look for a new version" }).click();
+  await expect(page.getByRole("button", { name: "Update and open again" })).toBeVisible();
 });
 
 test("a busy graphics card changes the suggestion", async ({ page }) => {

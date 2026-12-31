@@ -1182,5 +1182,21 @@
   "wish.checks": "Your assistant reads the comment together with the lesson. What it proposes waits on the page of the proposals.",
   "wish.see": "See the proposals",
   "hub.privacy.title.wishes": "Comments on lessons",
-  "hub.privacy.wishes": "A comment on a lesson goes to the person who looks after the course, with your name. They read it here and in their app, where a model on their computer, or an assistant such as Claude that they use, may work with it. You can take it back under the lesson."
+  "hub.privacy.wishes": "A comment on a lesson goes to the person who looks after the course, with your name. They read it here and in their app, where a model on their computer, or an assistant such as Claude that they use, may work with it. You can take it back under the lesson.",
+  "update.title": "Version and updates",
+  "update.here": "This is version {version}.",
+  "update.source": "This copy runs from the source, so it is not updated here.",
+  "update.new": "Version {version} is there",
+  "update.looking": "Looking for a new version.",
+  "update.latest": "You have the newest version.",
+  "update.getting": "The new version is being downloaded. You can go on.",
+  "update.ready": "It is downloaded and checked. The app closes for a moment and opens again. Your roadmaps and your progress stay.",
+  "update.busy": "What is being made or downloaded now stops. A lesson goes on by itself afterwards. A model download goes on when you press its button again.",
+  "update.install": "Update and open again",
+  "update.installing": "The app closes and opens again.",
+  "update.open": "New version",
+  "update.look": "Look for a new version",
+  "update.auto": "Look for new versions by itself",
+  "update.autoNote": "The app then asks GitHub when it starts and every six hours. GitHub sees the address of your connection, and nothing about you or your roadmaps.",
+  "update.problem": "The update did not work: {reason}"
 }

@@ -10,6 +10,31 @@ export interface FetchedPage {
   fetchedAt: string;
 }
 
+export interface AppVersion {
+  version: string;
+  /** False for a copy that a developer runs from the source. */
+  installed: boolean;
+}
+export interface NewVersion {
+  version: string;
+  /** Plain text from the release. */
+  notes: string;
+}
+export interface UpdateProgress {
+  done: number;
+  /** 0 when it is not known. */
+  total: number;
+}
+export interface Updater {
+  version(): Promise<AppVersion>;
+  /** Null when this is the newest one. */
+  look(): Promise<NewVersion | null>;
+  /** Downloads what was found. Throws when our own key did not sign it. */
+  get(onProgress: (progress: UpdateProgress) => void): Promise<void>;
+  /** Closes the app and opens the new version. */
+  install(): Promise<void>;
+}
+
 /** The way in for the learner's own assistant. Off until they turn it on. */
 export interface AssistantLink {
   /** Gives back the program that the assistant has to start. A second call replaces the first. */

@@ -16,6 +16,7 @@ Updated: 2026-12-31. **Phase 3 has begun: reviews, help styles and checks withou
 - Phase 5, first part ([record](decisions/0023-the-hub.md)): the hub in `apps/hub`. Share a roadmap from its file after seeing what becomes public, versions with a note, take down, search, reading with maps, drawings and tests without an account, reports, rules, privacy, download and deletion of an account. English and French. Docker image, Compose file for Coolify, encrypted nightly backup and restore ([guide](guides/deploy-coolify.md)).
 - Decision records: [Coolify](decisions/0001-deploy-hub-with-coolify.md), [Tauri and models](decisions/0002-tauri-and-local-models.md), [quotes](decisions/0003-quote-matching.md), [assistant](decisions/0004-assistant-connection.md), [format](decisions/0005-format-files-and-merge.md), [visual direction](decisions/0006-visual-direction.md).
 - Old exams and the questions under each lesson are on the site too, private until their person shares them. Readers can give feedback as a comment, which the keeper edits and lets a model carry out ([record](decisions/0030-exams-and-comments-online.md)).
+- The app finds and downloads new versions, checks our signature, and uses them after a press ([record](decisions/0031-updates-of-the-app.md), [how to release](guides/release-the-app.md)).
 
 ## Left in Phase 0
 
@@ -76,7 +77,7 @@ The rest of Phase 2:
 - A question comes back with its parts in other places. The same idea with other numbers or words needs the model, and is not built.
 - Comparing and combining have no screens yet (Phase 6).
 - A mix of several exams on the site, and opening the shared exams of somebody else in the app.
-- Installers are built by CI but not signed or released, and the app does not update itself. The version is still 0.0.0.
+- No version was released yet, and the installers have no certificate from Microsoft or Apple. Updates were tried on Windows only.
 
 ## Known problems
 

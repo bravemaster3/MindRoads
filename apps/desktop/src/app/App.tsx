@@ -25,6 +25,8 @@ import { StepPage } from "./StepPage.tsx";
 import { useExamsOnline } from "./online-exams.ts";
 import { useWishRounds } from "./wishes.ts";
 import { WishesPage } from "./WishesPage.tsx";
+import { useUpdateRounds, useUpdates } from "./updates.ts";
+import { UpdatesPage } from "./UpdatesPage.tsx";
 
 const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark: boolean }) => {
   const { projects } = useMaker();
@@ -71,6 +73,7 @@ const Screen = ({ entries, hash, dark }: { entries: Entry[]; hash: string; dark:
   if (inDesktopApp && hash === "#/models") return <ModelsPage />;
   if (inDesktopApp && hash === "#/assistant") return <AssistantPage />;
   if (inDesktopApp && hash === "#/account") return <AccountPage />;
+  if (inDesktopApp && hash === "#/updates") return <UpdatesPage />;
   return <Home entries={entries} />;
 };
 
@@ -106,6 +109,8 @@ const Shell = ({ hash }: { hash: string }) => {
   useKeptOnline(entries, maker.running);
   useExamsOnline(entries);
   useWishRounds();
+  useUpdateRounds();
+  const renewed = useUpdates().stage === "ready";
   return (
     <>
       <header className="mr-top">
@@ -131,6 +136,11 @@ const Shell = ({ hash }: { hash: string }) => {
           {APP_NAME}
         </a>
         {inDesktopApp && entries && <Queue entries={entries} />}
+        {renewed && (
+          <a href="#/updates" className="mr-queue-open mr-renewed">
+            {t("update.open")}
+          </a>
+        )}
         {inDesktopApp && (
           <a href="#/models" className="mr-plain">
             {t("models.title")}

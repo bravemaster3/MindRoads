@@ -1478,3 +1478,16 @@ a.mr-button {
 .mr-wishes .mr-field {
   width: 100%;
 }
+
+a.mr-renewed {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  border-color: var(--mr-accent);
+  text-decoration: none;
+}
+.mr-update-notes {
+  max-width: var(--mr-measure);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
