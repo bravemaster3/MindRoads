@@ -24,6 +24,7 @@ export const Wishes = ({
   keeps,
   named,
   problem,
+  whole = false,
 }: {
   wishes: readonly Wish[];
   me: boolean;
@@ -31,6 +32,8 @@ export const Wishes = ({
   keeps: boolean;
   named: boolean;
   problem: string | null;
+  /** On the page of a roadmap, and not under a lesson. */
+  whole?: boolean;
 }) => {
   const { t, locale } = useT();
   const { pathname } = useLocation();
@@ -38,7 +41,7 @@ export const Wishes = ({
   if (keeps && wishes.length === 0) return null;
   return (
     <section className="hub-talk" id="wishes" aria-labelledby="wishes-title">
-      <h2 id="wishes-title">{t(keeps ? "hub.wish.own" : "hub.wish")}</h2>
+      <h2 id="wishes-title">{t(keeps ? "hub.wish.own" : whole ? "hub.wish.whole" : "hub.wish")}</h2>
       <p>{t(keeps ? "hub.wish.ownNote" : "hub.wish.what")}</p>
       {problem && (
         <p role="alert" className="hub-note">
@@ -54,7 +57,7 @@ export const Wishes = ({
                 <input name="name" minLength={2} maxLength={60} required />
               </label>
             )}
-            <label htmlFor="wish">{t("hub.wish.label")}</label>
+            <label htmlFor="wish">{t(whole ? "hub.wish.labelWhole" : "hub.wish.label")}</label>
             <textarea id="wish" name="body" rows={3} maxLength={2000} required />
             <button className="mr-button" data-kind="primary" name="do" value="wish">
               {t("hub.wish.send")}
@@ -63,7 +66,7 @@ export const Wishes = ({
         ) : (
           <p>
             <Link to={`/sign-in?${new URLSearchParams({ next: `${pathname}#wishes` })}`}>
-              {t("hub.wish.signIn")}
+              {t(whole ? "hub.wish.signInWhole" : "hub.wish.signIn")}
             </Link>
           </p>
         ))}
@@ -85,7 +88,7 @@ export const Wishes = ({
                           {t("wish.done")}
                         </button>
                         <button name="do" value="wishDeclined">
-                          {t("wish.leave")}
+                          {t(whole ? "wish.leaveWhole" : "wish.leave")}
                         </button>
                       </Form>
                     )

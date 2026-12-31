@@ -9,13 +9,17 @@ import type {
   ModelLibrary,
   ModelProcess,
   PageFetcher,
+  Updater,
 } from "@mindroads/host";
+import type { AppVersion } from "./generated/AppVersion.ts";
 import type { Asked } from "./generated/Asked.ts";
 import type { Computer } from "./generated/Computer.ts";
 import type { InstallProgress } from "./generated/InstallProgress.ts";
 import type { JobTick } from "./generated/JobTick.ts";
 import type { ModelReady } from "./generated/ModelReady.ts";
+import type { NewVersion } from "./generated/NewVersion.ts";
 import type { PageAnswer } from "./generated/PageAnswer.ts";
+import type { UpdateProgress } from "./generated/UpdateProgress.ts";
 
 /** The only file that talks to Tauri. */
 export const inDesktopApp = isTauri();
@@ -104,4 +108,11 @@ export const pageFetcher: PageFetcher = {
     fetchedAt: new Date().toISOString(),
   }),
   fetchFile: async (url) => new Uint8Array(await invoke<ArrayBuffer>("fetch_file", { url })),
+};
+
+export const updater: Updater = {
+  version: () => invoke<AppVersion>("update_version"),
+  look: () => invoke<NewVersion | null>("update_look"),
+  get: (onProgress) => invoke("update_get", { onProgress: channel<UpdateProgress>(onProgress) }),
+  install: () => invoke("update_install"),
 };

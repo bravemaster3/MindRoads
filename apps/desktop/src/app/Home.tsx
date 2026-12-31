@@ -221,6 +221,13 @@ export const Home = ({ entries }: { entries: Entry[] }) => {
             <Card key={c.roadmap.id} content={c} />
           ))}
       </ul>
+      {inDesktopApp && (
+        <p className="mr-note">
+          <a className="mr-link" href="#/updates">
+            {t("update.title")}
+          </a>
+        </p>
+      )}
     </main>
   );
 };

@@ -4,6 +4,7 @@ import {
   Link,
   data,
   redirect,
+  useActionData,
   useLoaderData,
   type ActionFunctionArgs,
   type LoaderFunctionArgs,
@@ -12,10 +13,14 @@ import {
 import { hub } from "../../server/context.ts";
 import { countOf, examsOf } from "../../server/exams.ts";
 import { dropKept, openLink, readKept } from "../../server/kept.ts";
+import { ShareError } from "../../server/sharing.ts";
+import { WHOLE, wishesAt } from "../../server/wishes.ts";
 import { Facts, coverOf } from "../cards.tsx";
+import { Wishes } from "../lesson-more.tsx";
 import { RoadMap, outlineOf } from "../map.tsx";
 import { useDone } from "../progress.ts";
 import { personOf, signedIn, textOf } from "../server.ts";
+import { actOnWish } from "../wish-action.ts";
 import { about, useT } from "../words.ts";
 
 /** A roadmap that somebody keeps online: for themselves, or for whoever has the link. */
@@ -26,11 +31,12 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   const found = await readKept(parts.db, key, person?.profile.id ?? null);
   if (!found) throw data(null, { status: 404 }) as unknown as Error;
   const { content, mine, open } = found;
-  const exams = await examsOf(parts.db, {
-    owner: found.owner,
-    roadmap: content.roadmap.id,
-    shared: false,
-  });
+  const { owner } = found;
+  const viewer = person?.profile.id ?? null;
+  const [exams, wishes] = await Promise.all([
+    examsOf(parts.db, { owner, roadmap: content.roadmap.id, shared: false }),
+    wishesAt(parts.db, owner, content.roadmap.id, WHOLE, viewer),
+  ]);
   const { stages, links, outcomes, title, summary, language, id, level } = content.roadmap;
   return {
     key,
@@ -49,13 +55,32 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     road: { stages, links, outcomes, language },
     steps: outlineOf(content.steps),
     exams: countOf(exams),
+    wishes,
+    me: person && { name: person.profile.name },
   };
 };
 export const action = async (asked: ActionFunctionArgs) => {
   const { profile } = await signedIn(asked);
   const { db } = asked.context.get(hub);
   const key = asked.params["key"]!;
-  const act = textOf(await asked.request.formData(), "do");
+  const form = await asked.request.formData();
+  const act = textOf(form, "do");
+  if (act.startsWith("wish")) {
+    const found = await readKept(db, key, profile.id);
+    if (!found) throw data(null, { status: 404 }) as unknown as Error;
+    try {
+      await actOnWish(asked, form, profile, {
+        keeper: found.owner,
+        roadmap: found.content.roadmap.id,
+        step: WHOLE,
+        path: `/kept/${key}`,
+      });
+      return { problem: null };
+    } catch (error) {
+      if (error instanceof ShareError) return data({ problem: error.problem }, { status: 400 });
+      throw error;
+    }
+  }
   if (act === "remove") {
     await dropKept(db, profile.id, key);
     return redirect("/mine");
@@ -72,7 +97,9 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData }) => [
 
 export default function Kept() {
   const { t, locale } = useT();
-  const { key, mine, open, link, card, road, steps, exams } = useLoaderData<typeof loader>();
+  const { key, mine, open, link, card, road, steps, exams, wishes, me } =
+    useLoaderData<typeof loader>();
+  const problem = useActionData<typeof action>()?.problem;
   const done = useDone(card.id);
   const order = road.stages.flatMap((s) => s.stepIds);
   const next = order.find((id) => !done.includes(id));
@@ -148,6 +175,14 @@ export default function Kept() {
           </ul>
         </section>
       )}
+      <Wishes
+        whole
+        wishes={wishes}
+        me={me !== null}
+        keeps={mine}
+        named={Boolean(me?.name)}
+        problem={problem ? t(`hub.problem.${problem}`) : null}
+      />
       {mine && (
         <details>
           <summary>{t("hub.keptRemove")}</summary>

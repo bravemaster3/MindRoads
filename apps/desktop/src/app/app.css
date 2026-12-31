@@ -1478,3 +1478,38 @@ a.mr-button {
 .mr-wishes .mr-field {
   width: 100%;
 }
+
+a.mr-renewed {
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  border-color: var(--mr-accent);
+  text-decoration: none;
+}
+.mr-update-notes {
+  max-width: var(--mr-measure);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.mr-wish-lessons {
+  display: grid;
+  width: 100%;
+  max-height: 320px;
+  box-sizing: border-box;
+  padding: var(--mr-space-2) var(--mr-space-3);
+  border: 1px solid var(--mr-ink-soft);
+  border-radius: var(--mr-radius);
+  margin: 0;
+  overflow-y: auto;
+}
+.mr-wish-lessons label {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-wish-lessons input {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}

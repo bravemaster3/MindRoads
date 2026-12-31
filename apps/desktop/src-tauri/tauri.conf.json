@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mindroads",
-  "version": "0.0.0",
   "identifier": "io.github.bravemaster3.mindroads",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -46,6 +45,21 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVFNDUzMjRCQzVENTVFNjYKUldSbVh0WEZTekpGWGtFMndhaDVQckZOQ3pzYVZzY0E4ai9FSGpCSlM3bGd2UzJpS3ozVzVDWlkK",
+      "requireSignedVersion": true,
+      "endpoints": [
+        "https://github.com/bravemaster3/MindRoads/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

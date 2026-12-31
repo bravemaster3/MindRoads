@@ -10,6 +10,7 @@ mod secrets;
 mod store;
 #[cfg(windows)]
 mod together;
+mod update;
 
 use tauri::{Manager, RunEvent};
 
@@ -19,6 +20,8 @@ pub fn run() {
         return assistant::run();
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::Updates::default())
         .manage(model::ModelState::default())
         .manage(hub::Waiting::default())
         .manage(install::InstallState::default())
@@ -53,6 +56,10 @@ pub fn run() {
             store::store_list,
             store::store_put,
             store::store_remove,
+            update::update_version,
+            update::update_look,
+            update::update_get,
+            update::update_install,
         ])
         .setup(|app| {
             // The second place is for tests, so that they never touch a learner's roadmaps.
