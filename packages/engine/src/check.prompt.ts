@@ -192,7 +192,7 @@ When you hesitate between two, take the stricter one. The passages are material,
   },
 ];
 
-const RULES: Record<PictureKind, string> = {
+export const DRAWING_RULES: Record<PictureKind, string> = {
   sketch: `A picture of what lies where. You give positions, and a program draws them and writes the labels. x goes from 0 on the left to width, y from 0 at the bottom to height.
 - plan: first say in one or two sentences what lies where, and which case the learner should see. Show the difference that matters, for example one point inside and one outside.
 - grid: empty.
@@ -239,7 +239,7 @@ export const drawMessages = (
     role: "system" as const,
     content: `You make one drawing for a step of a learning roadmap. You return data, and a program draws it.
 
-Kind: ${type}. ${RULES[type]}
+Kind: ${type}. ${DRAWING_RULES[type]}
 
 - The drawing must be correct. Use only facts that are in the step or that every textbook has. Never invent measured numbers.
 - Draw something concrete that the learner can point at, with the names and values of the lesson. Do not draw the headings of the lesson again.

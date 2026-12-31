@@ -2,6 +2,7 @@ import { linksIn, type Request } from "@mindroads/engine";
 import { Button, Info, Notice } from "@mindroads/ui";
 import { useEffect, useState, type FormEvent } from "react";
 import { useT } from "../i18n.tsx";
+import { turnOn, useAssistant } from "./assistant.ts";
 import { AskBox, useAsk } from "./Ask.tsx";
 import { LANGUAGES, languageIn } from "./languages.ts";
 import { create, useMaker } from "./maker.ts";
@@ -58,6 +59,9 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
   const { t, locale } = useT();
   const models = useModels();
   const working = useMaker().running !== null;
+  const { on } = useAssistant();
+  const [who, setWho] = useState<"model" | "assistant">("model");
+  const own = who === "assistant";
   const [chosen, setChosen] = useState("");
   const name = models.installed.includes(chosen) ? chosen : (choiceOf(models) ?? "");
   const fit = fitsOf(models).find((f) => f.model.file === name);
@@ -94,7 +98,9 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
         language,
         ...(about.trim() ? { purpose: about.trim() } : {}),
       };
-      location.hash = `#/road/${await create(request, name, given)}`;
+      const id = await create(request, name, given, own);
+      if (own && !on) await turnOn(true);
+      location.hash = `#/road/${id}`;
     } catch (error) {
       setProblem(error instanceof Error ? error.message : String(error));
     }
@@ -105,7 +111,7 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
         {t("road.back")}
       </a>
       <h1 className="mr-display">{t("new.title")}</h1>
-      {(models.installed.length === 0 || models.getting) && (
+      {!own && (models.installed.length === 0 || models.getting) && (
         <>
           <p>{t("new.noModel")}</p>
           <Suggestion />
@@ -154,6 +160,18 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
             note: t(`new.depth.${value}.note`),
           }))}
         />
+        <Choices
+          name="who"
+          title={t("new.who")}
+          value={who}
+          onChange={setWho}
+          options={(["model", "assistant"] as const).map((value) => ({
+            value,
+            label: t(`new.who.${value}`),
+            note: t(`new.who.${value}.note`),
+          }))}
+        />
+        {own && <Notice tone="info">{t("new.who.sees")}</Notice>}
         <div className="mr-pair">
           <label className="mr-field">
             {t("new.language")}
@@ -165,7 +183,7 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
               ))}
             </select>
           </label>
-          {models.installed.length > 1 && (
+          {!own && models.installed.length > 1 && (
             <label className="mr-field">
               {t("new.model")}
               <select value={name} onChange={(e) => setChosen(e.target.value)}>
@@ -178,28 +196,30 @@ export const NewPage = ({ topic: asked }: { topic: string }) => {
             </label>
           )}
         </div>
-        {fit && models.installed.length > 1 && (
+        {!own && fit && models.installed.length > 1 && (
           <p className="mr-note">{t(`models.use.${fit.model.quality}` as "models.use.1")}</p>
         )}
-        {fit && (!fit.freeNow || !fit.place) && (
+        {!own && fit && (!fit.freeNow || !fit.place) && (
           <Notice tone="warning">{t("new.full", { name: fit.model.name })}</Notice>
         )}
-        {fit?.place && (
+        {!own && fit?.place && (
           <p className="mr-note">
             {t("new.time", { minutes: Math.max(1, Math.round(fit.seconds / 60)) })}{" "}
             <a href="#/models">{t("new.models")}</a>
           </p>
         )}
-        <p className="mr-note mr-headed">
-          {t("new.short")} <Info label={t("info.open")}>{t("new.privacy")}</Info>
-        </p>
+        {!own && (
+          <p className="mr-note mr-headed">
+            {t("new.short")} <Info label={t("info.open")}>{t("new.privacy")}</Info>
+          </p>
+        )}
         <Button
           type="submit"
           kind="primary"
           className="mr-button mr-wide"
-          disabled={!name || !topic.trim() || purpose.sending}
+          disabled={(!own && !name) || !topic.trim() || purpose.sending}
         >
-          {t("new.plan")}
+          {t(own ? "new.give" : "new.plan")}
         </Button>
       </form>
     </main>

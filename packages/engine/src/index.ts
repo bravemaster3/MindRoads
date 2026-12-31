@@ -12,3 +12,5 @@ export * from "./compare.ts";
 export * from "./correct.ts";
 export * from "./terms.ts";
 export * from "./line.ts";
+export * from "./assist.ts";
+export * from "./author.ts";

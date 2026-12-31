@@ -13,6 +13,7 @@ import { useReading, useWords } from "./asides.ts";
 import { doneCount, nextStep, useProgress } from "./progress.ts";
 import { aloneChecks } from "./review.ts";
 import { ShareRoadmap } from "./ShareRoadmap.tsx";
+import { RoadTitle } from "./RoadTitle.tsx";
 import { RoadmapTools } from "./RoadmapTools.tsx";
 import { RemoveRoadmap, Shorten } from "./ProjectPage.tsx";
 import { numbersOf } from "./next.ts";
@@ -74,9 +75,7 @@ export const RoadmapPage = ({
         className="mr-roadhead"
         style={{ "--cover": coverColour(roadmap.id) } as CSSProperties}
       >
-        <h1 className="mr-display" {...spoken}>
-          {roadmap.title}
-        </h1>
+        <RoadTitle title={roadmap.title} project={changeable} spoken={spoken} />
         <p {...spoken}>{roadmap.summary}</p>
         {next ? (
           <a className="mr-go" href={stepHref(content, next.step.id)}>

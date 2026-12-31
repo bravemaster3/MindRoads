@@ -33,6 +33,10 @@ const core = async (
     /** Copies that went online, and pages that were opened there. */
     kept?: number;
     opened?: string[];
+    /** What was written in the window of the assistant. */
+    written?: string[];
+    /** What the app answered to the assistant. */
+    answers?: string[];
     breaks?: number;
     hold?: RegExp;
     models?: string[];
@@ -239,6 +243,16 @@ const core = async (
               body: `<html><head><title>Divider</title></head><body><article><p>${text} ${"More about the voltage divider and its resistors. ".repeat(30)}</p></article></body></html>`,
             };
       }
+      case "assistant_listen":
+        return "C:\\Program Files\\Mindroads\\mindroads.exe";
+      case "assistant_connect":
+        return args["name"] === "claude";
+      case "assistant_open":
+        settings.written = [...(settings.written ?? []), args["text"]!];
+        return settings.written.length > 1;
+      case "assistant_answer":
+        settings.answers = [...(settings.answers ?? []), args["text"]!];
+        return null;
       case "hub_connect":
         return "ABCD-2345";
       case "hub_connected":
@@ -307,9 +321,20 @@ const core = async (
       unregisterCallback: (id: number) => callbacks.delete(id),
       invoke: async (
         command: string,
-        args: { onEvent?: { id: number }; onProgress?: { id: number } },
+        args: {
+          onEvent?: { id: number };
+          onProgress?: { id: number };
+          onAsked?: { id: number };
+        },
       ) => {
-        const { onEvent, onProgress, ...rest } = args;
+        const { onEvent, onProgress, onAsked, ...rest } = args;
+        if (onAsked) {
+          let index = 0;
+          w["askAssistant"] = (line: string) => {
+            callbacks.get(onAsked.id)!({ index, message: { id: index, line } });
+            index += 1;
+          };
+        }
         if (onProgress)
           callbacks.get(onProgress.id)!({
             index: 0,
@@ -436,6 +461,142 @@ test("signing in, keeping roadmaps online only after a yes, and signing out", as
   await expect(page.getByText("What an account is for")).toBeVisible();
 });
 
+/** Plays the learner's assistant: a call goes in through the core, and the answer comes back. */
+const assistantOf =
+  (page: Page, settings: { answers?: string[] }) => async (name: string, given: object) => {
+    const before = settings.answers?.length ?? 0;
+    const params = { name, arguments: given };
+    const line = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params });
+    await page.evaluate(
+      (x) => (window as unknown as { askAssistant: (x: string) => void }).askAssistant(x),
+      line,
+    );
+    await expect.poll(() => settings.answers?.length ?? 0).toBe(before + 1);
+    const { result } = JSON.parse(settings.answers!.at(-1)!) as {
+      result: { content: { text: string }[] };
+    };
+    return result.content[0]!.text;
+  };
+
+test("an assistant proposes a repair, and only a yes changes the lesson", async ({ page }) => {
+  const { settings } = await core(page);
+  const { roadmap, steps } = await examples.bread();
+  await page.goto("/?lang=en#/models");
+  await page.getByRole("link", { name: "Use my own assistant" }).click();
+  await check(page, "assistant-off");
+  await page.getByLabel("Let my assistant connect").check();
+  await page.getByRole("button", { name: "Connect Codex" }).click();
+  await expect(page.getByText("Codex was not found")).toBeVisible();
+  await page.getByRole("button", { name: "Connect Claude Code" }).click();
+  await expect(page.getByText("Claude Code knows Mindroads now")).toBeVisible();
+  await page.getByText("Connect it by hand").click();
+  await expect(page.getByText("claude mcp add --scope user mindroads")).toBeVisible();
+  await check(page, "assistant-on");
+
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  await page.getByRole("button", { name: "Check with your assistant" }).click();
+  await page.getByLabel("Which lessons?").fill("1");
+  await check(page, "check-ask");
+  await page.getByRole("button", { name: "Ask for a check" }).click();
+  await expect(page.getByText("1 lesson of 1 still to check.")).toBeVisible();
+  await check(page, "check-say");
+  // The first time, this computer does not know the links of Claude Code yet.
+  await page.getByRole("button", { name: "Open Claude Code" }).click();
+  await expect(page.getByText("cannot open Claude Code from here yet")).toBeVisible();
+  await page.getByRole("button", { name: "Open Claude Code" }).click();
+  await expect(page.getByText("Look for the window")).toBeVisible();
+  expect(settings.written?.[1]).toBe("Check my Mindroads lessons. Use the Mindroads tools.");
+
+  const call = assistantOf(page, settings);
+  const at = { request: roadmap.id, lesson: 1 };
+  expect(await call("list_requests", {})).toContain(roadmap.title);
+  const { blocks } = JSON.parse(await call("read_lesson", at)) as {
+    blocks: { id: string; type: string; body: string }[];
+  };
+  const block = blocks.find((b) => b.type === "text")!;
+  const reason = "The sentence was not complete.";
+  const next = { ...block, body: `${block.body}\n\nThis sentence came from the assistant.` };
+  expect(await call("propose_fix", { ...at, block: next, reason, weight: "wrong" })).toContain(
+    "Saved",
+  );
+  await call("finish_lesson", { ...at, checkedBy: "Claude Test", note: "One thing." });
+
+  const lesson = `/?lang=en#/road/${roadmap.id}/${roadmap.stages[0]!.stepIds[0]!}`;
+  await page.goto(lesson);
+  await expect(page.getByText("calls itself Claude Test")).toBeVisible();
+  await expect(page.getByText("This sentence came from the assistant.")).toHaveCount(0);
+  // What it found is still there after the app was closed.
+  await page.reload();
+  await page.getByRole("link", { name: "See 1 proposal" }).click();
+  await expect(page.getByText(reason)).toBeVisible();
+  await check(page, "check-found");
+  await page.getByRole("button", { name: "Take it over" }).click();
+  await expect(page.getByText("Nothing to decide here.")).toBeVisible();
+  await page.goto(lesson);
+  await expect(page.getByText("This sentence came from the assistant.")).toBeVisible();
+  await expect(page.getByText("calls itself Claude Test")).toBeVisible();
+  expect(Object.keys(steps).length).toBeGreaterThan(1);
+});
+
+test("the learner can give a roadmap another name", async ({ page }) => {
+  await core(page);
+  const { roadmap } = await examples.bread();
+  await page.goto(`/?lang=en#/road/${roadmap.id}`);
+  await page.getByRole("button", { name: "Rename the roadmap" }).click();
+  const name = page.getByLabel("Name of this roadmap");
+  await expect(name).toHaveValue(roadmap.title);
+  await name.press("Escape");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(roadmap.title);
+  await check(page, "road-named");
+  await page.getByRole("button", { name: "Rename the roadmap" }).click();
+  await name.fill("My bread");
+  await check(page, "road-rename");
+  await name.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My bread");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("My bread");
+  await page.goto("/?lang=en#/");
+  await expect(page.getByRole("link", { name: "My bread" }).first()).toBeVisible();
+});
+
+test("an assistant plans a roadmap, the learner accepts it, and it writes the lesson", async ({
+  page,
+}) => {
+  const { settings } = await core(page);
+  const call = assistantOf(page, settings);
+  await page.goto("/?lang=en#/new/Voltage dividers");
+  await page.getByRole("radio", { name: /My own Claude Code or Codex/ }).check();
+  await check(page, "new-assistant");
+  await page.getByRole("button", { name: "Give it to my assistant" }).click();
+  await expect(page.getByText("Plan my Mindroads roadmap.")).toBeVisible();
+  await check(page, "build-plan");
+  const [{ request }] = JSON.parse(await call("list_requests", {})) as [{ request: string }];
+  const { queries: _, ...about } = scope;
+  const lessons = plan(1).steps.map((x, i) => ({ ...x, needs: i ? [1] : [] }));
+  const stages = [{ title: "First light", goal: "Light a lamp", steps: lessons }];
+  await call("save_plan", { request, plan: { ...about, stages }, writtenBy: "Claude Test" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(scope.title);
+  await expect(page.getByText("Your assistant made this plan.")).toBeVisible();
+  await check(page, "build-approve");
+  await page.getByRole("button", { name: "Write these 2 steps" }).click();
+  await expect(page.getByText("Write the lessons of my Mindroads roadmap.")).toBeVisible();
+  const { pictures: __, ...content } = step;
+  content.explanation = content.explanation.map((x) => ({ ...x, facts: [] }));
+  content.readMore = [];
+  const picture = { card: 0, type: "formula", ...drawing, caption: "Watch the ratio of the two." };
+  const sent = { request, lesson: 1, sourceIds: [], content, drawings: [picture], sure: true };
+  expect(await call("save_lesson", sent)).toContain('"saved":true');
+  await expect(page.getByText("1 of 2")).toBeVisible();
+  await check(page, "build-write");
+  await page.getByRole("link", { name: /^Start/ }).click();
+  await expect(page.getByText("Two resistors share the voltage.").first()).toBeVisible();
+  // The one that is left can be written here instead.
+  await page.goBack();
+  await page.getByRole("button", { name: "Go on with the model on this computer" }).click();
+  await page.getByRole("button", { name: "Yes, go on here" }).click();
+  await expect(page.getByText("Plan my Mindroads roadmap.")).toHaveCount(0);
+});
+
 test("another hub can be chosen, and is remembered", async ({ page }) => {
   await core(page);
   await page.goto("/?lang=en#/account");
@@ -464,7 +625,7 @@ test("from a typed topic to a step, closing the app halfway", async ({ page }) =
   await page.getByRole("button", { name: /^2\. Step number 2/ }).click();
   await check(page, "plan-sheet");
   await page.getByLabel("Name of the step").fill("Choose resistors");
-  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("button", { name: "Rename", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Choose resistors" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^3\. Step number 3/ }).click();

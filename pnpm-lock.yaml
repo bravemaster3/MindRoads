@@ -287,6 +287,9 @@ importers:
       '@mindroads/learning':
         specifier: workspace:*
         version: link:../../packages/learning
+      '@mindroads/mcp-tools':
+        specifier: workspace:*
+        version: link:../../packages/mcp-tools
       '@mindroads/providers':
         specifier: workspace:*
         version: link:../../packages/providers

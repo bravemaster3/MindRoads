@@ -91,7 +91,10 @@ test("a learner works through a step with the keyboard, and comes back later", a
   await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("One more station filled");
   // Back in the finished lesson, the way on is at its end.
   await page.getByRole("link", { name: /^Previous: / }).press("Enter");
-  await expect(page.locator(".mr-onward .mr-go")).toHaveText(/^Next: /);
+  const onward = page.locator(".mr-onward");
+  await expect(onward.locator(".mr-go")).toHaveAccessibleName(/^Next: /);
+  // One line, whatever the length of the titles.
+  expect((await onward.boundingBox())!.height).toBeLessThan(60);
   await check(page, "lesson-again");
   await page.goto("/?lang=en#/");
   await expect(page.getByText("1 of 11 steps finished")).toBeVisible();

@@ -1,7 +1,13 @@
 import type { Content, Id, Step } from "@mindroads/format";
-import { canGoOn, draftReady, plannedSteps, type Project } from "@mindroads/engine";
+import {
+  canGoOn,
+  draftReady,
+  isWithAssistant,
+  plannedSteps,
+  type Project,
+} from "@mindroads/engine";
 import { StepTest, StepView, isQuestion, type TestResult } from "@mindroads/renderers";
-import { Button, coverColour } from "@mindroads/ui";
+import { Button, Way, coverColour } from "@mindroads/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Speaking, useT } from "../i18n.tsx";
 import { RoadArt } from "./Cover.tsx";
@@ -13,6 +19,7 @@ import { answered, finishStep, openStep, stopsOf, useProgress } from "./progress
 import { aloneChecks } from "./review.ts";
 import { ReadIn, languageOf, useFollow, useCompare, useSnippets } from "./Reading.tsx";
 import { useClickIn, useReading, useWords } from "./asides.ts";
+import { LookedAt } from "./LookedAt.tsx";
 import { StepTools, VersionBar } from "./StepTools.tsx";
 import { WordBox } from "./WordBox.tsx";
 
@@ -50,13 +57,21 @@ const Onward = ({
   return (
     <nav className="mr-onward" aria-label={t("step.onward")}>
       {before && (
-        <a className="mr-plain" href={stepHref(content, before.id)}>
-          {t("step.before", { title: named(before) })}
+        <a
+          className="mr-plain"
+          href={stepHref(content, before.id)}
+          aria-label={t("step.before", { title: named(before) })}
+        >
+          <Way to="before" title={named(before)} word={t("step.beforeWord")} />
         </a>
       )}
       {next && (
-        <a className={isDone ? "mr-go" : "mr-plain"} href={stepHref(content, next.id)}>
-          {t("step.next", { title: named(next) })}
+        <a
+          className={isDone ? "mr-go" : "mr-plain"}
+          href={stepHref(content, next.id)}
+          aria-label={t("step.next", { title: named(next) })}
+        >
+          <Way to="next" title={named(next)} word={t("step.nextWord")} />
         </a>
       )}
     </nav>
@@ -112,7 +127,9 @@ const Finished = ({
         {waits && project && (
           <p>
             {t(
-              canGoOn(project) && !project.failed[waits.id] ? "make.nextWaits" : "make.nextStopped",
+              (canGoOn(project) || isWithAssistant(project)) && !project.failed[waits.id]
+                ? "make.nextWaits"
+                : "make.nextStopped",
               { title: waits.title },
             )}
           </p>
@@ -289,6 +306,7 @@ export const StepPage = ({
               whole={translated !== null}
               problemHere
             />
+            {made && <LookedAt project={made} step={step} />}
             {made && (
               <VersionBar project={made} step={step} showNew={showNew} onShow={setShowNew} />
             )}

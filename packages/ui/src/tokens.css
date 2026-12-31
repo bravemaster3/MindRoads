@@ -114,6 +114,31 @@ h3 {
   outline-offset: 2px;
 }
 
+.mr-way {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+.mr-way[data-to="next"] {
+  flex-direction: row-reverse;
+}
+.mr-way-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mr-way-word {
+  display: none;
+}
+@media (max-width: 640px) {
+  .mr-way-title {
+    display: none;
+  }
+  .mr-way-word {
+    display: inline;
+  }
+}
 .mr-button {
   min-height: var(--mr-control);
   padding: var(--mr-space-2) 20px;

@@ -1,4 +1,5 @@
 //! Thin desktop core (SPEC 4.4). It knows about files, processes and time, never about roadmaps.
+mod assistant;
 mod computer;
 mod fetch;
 mod hub;
@@ -13,6 +14,10 @@ mod together;
 use tauri::{Manager, RunEvent};
 
 pub fn run() {
+    // Started by an assistant: no window, only the way to the app that is open.
+    if std::env::args().nth(1).as_deref() == Some(assistant::WORD) {
+        return assistant::run();
+    }
     tauri::Builder::default()
         .manage(model::ModelState::default())
         .manage(hub::Waiting::default())
@@ -30,6 +35,11 @@ pub fn run() {
             fetch::fetch_page,
             fetch::fetch_file,
             fetch::open_link,
+            assistant::assistant_listen,
+            assistant::assistant_connect,
+            assistant::assistant_open,
+            assistant::assistant_answer,
+            assistant::assistant_stop,
             hub::send_to_hub,
             hub::hub_connect,
             hub::hub_connected,
@@ -48,6 +58,7 @@ pub fn run() {
                 None => app.path().app_local_data_dir()?,
             };
             app.manage(store::Store::open(&folder)?);
+            app.manage(assistant::Assistant::new(&folder));
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -55,6 +66,7 @@ pub fn run() {
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 app.state::<model::ModelState>().kill_now();
+                app.state::<assistant::Assistant>().stop();
             }
         });
 }

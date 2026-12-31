@@ -108,21 +108,27 @@ const kindsFor = (subject: Subject, about?: string) =>
 const fence = (p: Passage, n: number) =>
   `<passage number="${n}" title=${JSON.stringify(p.title)}>\n${p.text.replace(/<(\/?)passage/gi, "($1passage")}\n</passage>`;
 
+/** How to write a lesson of this subject. */
+export const writerGuide = (
+  input: Pick<StepWriterInput, "health" | "subject" | "about" | "care">,
+): string[] => [
+  STEP_WRITER_GUIDE,
+  ...(input.health ? [HEALTH] : input.subject ? [BY_SUBJECT[input.subject]] : []),
+  ...(input.subject === "programming"
+    ? ["Give 1 or 2 pictures. The first is for card 0."]
+    : [PICTURES]),
+  kindsFor(input.subject ?? "knowledge", input.about),
+  ...(input.care
+    ? ["A learner could get hurt here. warning says how to stay safe in this step."]
+    : ["warning is empty, unless the learner could get hurt in this step."]),
+];
+
 export const stepWriterMessages = (input: StepWriterInput) => [
   {
     role: "system" as const,
-    content: [
-      STEP_WRITER_GUIDE,
-      ...(input.health ? [HEALTH] : input.subject ? [BY_SUBJECT[input.subject]] : []),
-      ...(input.subject === "programming"
-        ? ["Give 1 or 2 pictures. The first is for card 0."]
-        : [PICTURES]),
-      kindsFor(input.subject ?? "knowledge", input.about),
-      ...(input.care
-        ? ["A learner could get hurt here. warning says how to stay safe in this step."]
-        : ["warning is empty, unless the learner could get hurt in this step."]),
-      "Return only JSON that matches the supplied schema.",
-    ].join("\n\n"),
+    content: [...writerGuide(input), "Return only JSON that matches the supplied schema."].join(
+      "\n\n",
+    ),
   },
   {
     role: "user" as const,

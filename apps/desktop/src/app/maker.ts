@@ -1,6 +1,7 @@
 import {
   contentOf,
   isReady,
+  newForAssistant,
   newProject,
   nextInLine,
   nextJob,
@@ -409,12 +410,19 @@ export const create = async (
   request: Request,
   modelName: string,
   given: Material[] = [],
+  /** Their own assistant plans and writes it. */
+  byAssistant = false,
 ): Promise<Id> => {
-  const project = newProject(newId(), request, modelName, undefined, given);
+  const project = byAssistant
+    ? newForAssistant(newId(), request, modelName, given)
+    : newProject(newId(), request, modelName, undefined, given);
   await keep(project);
   void work();
   return project.id;
 };
+/** As it is at this moment, for what is not on a page. */
+export const projectNow = find;
+export const projectsNow = () => state.projects;
 export const edit = async (id: Id, act: (p: Project) => Project) => {
   const project = find(id) ?? offered.get(id);
   if (project) await keep(act(project));
@@ -425,6 +433,7 @@ export const removeProject = async (id: Id) => {
   await documents.remove(KIND, id);
   await removeAsides(id).catch(() => undefined);
   await removeExams(id).catch(() => undefined);
+  await documents.remove("check", id).catch(() => undefined);
   const { [id]: _, ...contents } = state.contents;
   change({ projects: state.projects.filter((p) => p.id !== id), contents });
   void work();

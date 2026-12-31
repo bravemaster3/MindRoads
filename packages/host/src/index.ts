@@ -10,6 +10,21 @@ export interface FetchedPage {
   fetchedAt: string;
 }
 
+/** The way in for the learner's own assistant. Off until they turn it on. */
+export interface AssistantLink {
+  /** Gives back the program that the assistant has to start. A second call replaces the first. */
+  listen(onAsked: (asked: { id: number; line: string }) => void): Promise<string>;
+  /** Adds the app to the settings of that assistant. False when it is not on this computer. */
+  connect(name: "claude" | "codex"): Promise<boolean>;
+  /**
+   * Opens a window of Claude Code with this text written in it, by its own link. Nothing is sent
+   * until the learner presses Enter there. False when this computer does not know such links yet.
+   */
+  open(text: string): Promise<boolean>;
+  answer(id: number, text: string): Promise<void>;
+  stop(): Promise<void>;
+}
+
 export interface HubPerson {
   name: string | null;
   email: string;

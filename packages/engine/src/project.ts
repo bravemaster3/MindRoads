@@ -125,6 +125,16 @@ export interface Project {
   id: Id;
   created: string;
   model: string;
+  /**
+   * The learner's own assistant plans and writes this one, such as Claude Code. The model of this
+   * computer then leaves it alone, until the learner hands it over.
+   */
+  assistant?: {
+    /** What it calls itself. */
+    name?: string;
+    /** The model of this computer goes on in its place. */
+    handed?: true;
+  };
   request: Request;
   scope: Scope | null;
   /** Searches that are done, by their words. */
@@ -160,7 +170,7 @@ export interface Project {
   earlierOutcomes?: string[];
   addition: Addition | null;
   revision: Revision | null;
-  /** Pages and texts that the learner gave. They never leave this computer. */
+  /** Pages and texts that the learner gave. Only an assistant that they chose sees them too. */
   materials: Material[];
   /** What the old exams among them ask for. */
   exam?: ExamPoints;
@@ -340,6 +350,11 @@ export const withoutStep = (p: Project, id: Id): Project => {
   return { ...p, stages };
 };
 
+/** The name of the whole roadmap, as the learner wants it. */
+export const renameRoadmap = (p: Project, title: string): Project => {
+  const clean = title.trim().slice(0, 160).trim();
+  return clean && p.scope ? { ...p, scope: { ...p.scope, title: clean } } : p;
+};
 export const renameStep = (p: Project, id: Id, title: string): Project => {
   const clean = title.trim().slice(0, 120);
   if (!clean) return p;
