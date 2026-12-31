@@ -652,7 +652,35 @@ test("a reader comments on a lesson, and hears what the keeper did", async ({ pa
   });
   expect(await said.json()).toEqual({ done: true });
   await reader.goto("/messages");
-  await expect(reader.getByText("changed the lesson after your comment")).toBeVisible();
+  await expect(reader.getByText("made a change after your comment")).toBeVisible();
+
+  // About all of it, on the page of the roadmap.
+  await reader.goto(link);
+  await reader.getByLabel("Your comment on the whole roadmap").fill("I miss rye bread.");
+  await look(reader, "wish-whole");
+  await reader.getByRole("button", { name: "Send the comment" }).click();
+  await expect(reader.getByText("You get a message when it is dealt with.")).toBeVisible();
+  await page.goto(link);
+  await expect(page.getByText("I miss rye bread.")).toBeVisible();
+  const open = (await (
+    await page.request.get("/api/v1/app/wishes", { headers })
+  ).json()) as unknown;
+  expect(open).toMatchObject([{ step: "", body: "I miss rye bread." }]);
+  await page.getByRole("button", { name: "Leave the roadmap as it is" }).click();
+  await expect(page.getByText("stays as it is")).toBeVisible();
+  // The link still works: a comment changes nothing about who may read it.
+  expect((await reader.goto(link))?.status()).toBe(200);
+
+  // The same on a public roadmap.
+  await page.goto(`/share?kept=${link.split("/").at(-1)}`);
+  await page.getByLabel("Your name on the hub").fill("Fay");
+  await page.getByLabel("I may share this content").check();
+  await page.getByRole("button", { name: "Share with everybody" }).click();
+  await expect(page).toHaveURL(/\/road\//);
+  await reader.goto(page.url());
+  await reader.getByLabel("Your comment on the whole roadmap").fill("Now in public.");
+  await reader.getByRole("button", { name: "Send the comment" }).click();
+  await expect(reader.getByText("Now in public.")).toBeVisible();
   expect(errors).toEqual([]);
 });
 

@@ -19,6 +19,8 @@ interface Account {
   keeping: boolean;
   /** "late": nobody said yes in time. Otherwise in the words of the computer. */
   problem: string | null;
+  /** Goes up when it is time to try again what did not go online. */
+  round: number;
 }
 const ADDRESS = "mindroads.hub.address";
 const ONLINE = "mindroads.hub.online";
@@ -35,6 +37,7 @@ let state: Account = {
   online: onlineNow(),
   keeping: false,
   problem: null,
+  round: 0,
 };
 const listeners = new Set<() => void>();
 const change = (next: Partial<Account>) => {
@@ -51,7 +54,29 @@ export const useAccount = () =>
   );
 
 export const hubNow = () => state.hub;
-export const noteProblem = (error: unknown) => change({ problem: reason(error) });
+export const noteProblem = (error: unknown) => {
+  change({ problem: reason(error) });
+  tryLater(reason(error));
+};
+export const noteWell = () => {
+  waited = 0;
+  if (state.problem !== null && state.problem !== "late") change({ problem: null });
+};
+
+const FIRST_WAIT = 2 * 60_000;
+const LONGEST_WAIT = 60 * 60_000;
+let waited = 0;
+let next: ReturnType<typeof setTimeout> | undefined;
+/** The site can be away or older than the app for a while. Each time the wait gets longer. */
+const tryLater = (problem: string) => {
+  // The site read it and said no. Sending the same again would change nothing.
+  if (/status (400|401|409|413)|signed out/.test(problem) || next) return;
+  waited = Math.min(waited ? waited * 2 : FIRST_WAIT, LONGEST_WAIT);
+  next = setTimeout(() => {
+    next = undefined;
+    void lookWho().then(() => change({ round: state.round + 1 }));
+  }, waited);
+};
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -62,7 +87,7 @@ export const lookWho = async () => {
     const person = await hubLink.me(hub);
     if (state.hub === hub) change({ person, problem: null });
   } catch (error) {
-    if (state.hub === hub) change({ problem: reason(error) });
+    if (state.hub === hub) noteProblem(error);
   }
 };
 
@@ -182,11 +207,12 @@ const keepAll = async (entries: readonly Entry[], stopped: () => boolean) => {
   } finally {
     busy = false;
     if (state.keeping) change({ keeping: false, problem });
+    if (problem) tryLater(problem);
   }
 };
 /** While a roadmap is being written it changes all the time, so it goes online when that rests. */
 export const useKeptOnline = (entries: readonly Entry[] | null, working: string | null) => {
-  const { person, online } = useAccount();
+  const { person, online, round: again } = useAccount();
   const on = Boolean(person) && online === true;
   useEffect(() => {
     void lookWho();
@@ -206,5 +232,5 @@ export const useKeptOnline = (entries: readonly Entry[] | null, working: string 
       gone = true;
       clearTimeout(wait);
     };
-  }, [on, entries, working]);
+  }, [on, entries, working, again]);
 };

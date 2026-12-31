@@ -17,3 +17,8 @@ Date: 2026-12-31. Status: accepted by the owner, who asked for both.
 - The app of the keeper fetches the comments. The keeper edits the text first, then the model on this computer or an own assistant changes the lesson. Nothing changes without the keeper, because a comment is text from a stranger.
 - "It is done" or "leave it as it is" sends the reader a message.
 - The key of the app (0026) can therefore also send exams, and read and close comments. It still cannot make anything public.
+- A comment can also be about the whole roadmap. The keeper then says what the model does with it: change lessons that the keeper chooses, propose new ones, or change every lesson. Only the keeper can know which of these a comment means, so no model guesses it.
+
+## When the site is away
+
+The site can be away, or older than the app, for a while. The app then tries again after two minutes, and waits longer each time, up to an hour. What the site read and refused is not sent again.

@@ -4,11 +4,19 @@ import { useEffect, useSyncExternalStore } from "react";
 import { hubLink, inDesktopApp } from "../host.ts";
 import { hubNow, useAccount } from "./account.ts";
 
+/**
+ * What was begun. "one" is for the lesson of the comment, "some" for lessons that the keeper chose
+ * for a comment on the whole roadmap.
+ */
+export type How = "one" | "some" | "all" | "add" | "assistant";
+/** The lesson, or the roadmap when a comment is about all of it. */
+export const placeOf = (w: { roadmap: string; step: string }) => w.step || `whole ${w.roadmap}`;
+
 /** What readers on the hub would change in the lessons of this person. */
 interface Wishes {
   list: HubWish[];
-  /** By lesson: the comments that a model is working on, and the words that it got. */
-  started: Record<Id, { ids: Id[]; text: string }>;
+  /** By place: the comments that a model is working on, and the words that it got. */
+  started: Record<string, { ids: Id[]; text: string; how: How }>;
   problem: string | null;
 }
 const STARTED = "mindroads.wishes";
@@ -57,20 +65,20 @@ export const useWishRounds = () => {
   }, [who]);
 };
 
-export const startWish = (step: Id, ids: Id[], text: string) =>
-  change({ started: { ...state.started, [step]: { ids, text } } });
-export const againWish = (step: Id) => {
-  const { [step]: _, ...started } = state.started;
+export const startWish = (place: string, ids: Id[], text: string, how: How) =>
+  change({ started: { ...state.started, [place]: { ids, text, how } } });
+export const againWish = (place: string) => {
+  const { [place]: _, ...started } = state.started;
   change({ started });
 };
 /** The readers hear it. What could not be sent stays in the list. */
-export const closeWishes = async (step: Id, ids: readonly Id[], how: "done" | "declined") => {
+export const closeWishes = async (place: string, ids: readonly Id[], how: "done" | "declined") => {
   try {
     for (const id of ids) {
       await hubLink.closeWish(hubNow(), id, how);
       change({ list: state.list.filter((w) => w.id !== id), problem: null });
     }
-    if (!state.list.some((w) => w.step === step)) againWish(step);
+    if (!state.list.some((w) => placeOf(w) === place)) againWish(place);
   } catch (error) {
     change({ problem: reason(error) });
   }

@@ -33,6 +33,8 @@ const core = async (
     /** Copies that went online, and pages that were opened there. */
     kept?: number;
     opened?: string[];
+    /** So often the site is older than the app, and does not know exams. */
+    old?: number;
     /** Old exams that went online, as the bytes of the file. */
     exams?: number[][];
     /** What readers wrote, and what became of it. */
@@ -294,6 +296,10 @@ const core = async (
         settings.renewed = (settings.renewed ?? 0) + 1;
         return null;
       case "hub_exams":
+        if (settings.old) {
+          settings.old -= 1;
+          throw new Error("the hub answered with status 403");
+        }
         settings.exams = [...(settings.exams ?? []), Object.values(args).map(Number)];
         return null;
       case "hub_wishes":
@@ -1060,6 +1066,53 @@ test("a new version that is not ours is refused, and looking can be turned off",
   await expect(page.getByRole("button", { name: "Update and open again" })).toBeVisible();
 });
 
+test("a comment on the whole roadmap becomes new lessons or other ones, as the keeper says", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const { roadmap } = await examples.bread();
+  const [first, second] = roadmap.stages.flatMap((s) => s.stepIds);
+  const said = (id: string, body: string) => ({
+    id,
+    roadmap: roadmap.id,
+    step: "",
+    author: "Gus",
+    body,
+    date: "2026-12-30T10:00:00.000Z",
+  });
+  const { settings, store } = await core(page, {
+    signedIn: true,
+    wishes: [said("w1", "I miss rye bread."), said("w2", "Too long.")],
+  });
+  const project = () =>
+    JSON.parse(store.get(`project ${roadmap.id}`) ?? "{}") as {
+      wishes?: Record<string, { text: string }>;
+      addition?: { wish: string } | null;
+    };
+  await page.goto(`/?lang=en#/road/${roadmap.id}/comments`);
+  await expect(page.getByRole("heading", { name: "About the whole roadmap" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Change these lessons" })).toBeDisabled();
+  await check(page, "wish-whole");
+  // Some lessons, of the choice of the keeper.
+  await page.getByRole("textbox", { name: "What to change" }).fill("Say it in fewer words.");
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: "Change these lessons" }).click();
+  await expect.poll(() => Object.keys(project().wishes ?? {})).toEqual([first]);
+  expect(Object.keys(project().wishes ?? {})).not.toContain(second);
+  await check(page, "wish-whole-started");
+  // Still there after a restart, and it can become something else.
+  await page.reload();
+  await page.getByRole("button", { name: "Write it differently" }).click();
+  await page.getByRole("radio", { name: /^Add lessons/ }).check();
+  await expect(page.getByRole("button", { name: "Ask my own assistant" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "What to change" }).fill("Add rye bread.");
+  await page.getByRole("button", { name: "Propose lessons" }).click();
+  await expect.poll(() => project().addition?.wish).toBe("Add rye bread.");
+  await page.getByRole("button", { name: "It is done, tell the readers" }).click();
+  await expect(page.getByText("No comment is waiting.")).toBeVisible();
+  expect(settings.closed).toEqual(["w1 done", "w2 done"]);
+});
+
 test("a busy graphics card changes the suggestion", async ({ page }) => {
   await core(page, { models: [], card: 16 });
   await page.goto("/?lang=en#/models");
@@ -1687,7 +1740,7 @@ test("old exams follow their roadmap online, without what the learner answered",
   page,
 }) => {
   test.setTimeout(90_000);
-  const { settings } = await core(page, { signedIn: true });
+  const { settings } = await core(page, { signedIn: true, old: 1 });
   const { roadmap } = await examples.bread();
   await page.goto(`/?lang=en#/road/${roadmap.id}/exam`);
   await page.locator("input[type=file]").setInputFiles({
@@ -1706,16 +1759,22 @@ test("old exams follow their roadmap online, without what the learner answered",
   await page.getByRole("button", { name: "Put them under my lessons" }).click();
   await expect(page.getByText("All 3 questions have been sorted.")).toBeVisible();
   expect(settings.exams ?? []).toHaveLength(0);
+  await page.clock.install();
   await page.goto("/?lang=en#/account");
   await page.getByRole("button", { name: "Yes, keep them online" }).click();
+  // The site is still the old one. The app says so, and tries again without a restart.
+  await expect(page.getByText(/status 403/)).toBeVisible({ timeout: 20_000 });
+  expect(settings.exams ?? []).toHaveLength(0);
+  await page.clock.runFor(150_000);
   await expect.poll(() => settings.exams?.length ?? 0, { timeout: 40_000 }).toBe(1);
+  await expect(page.getByText(/status 403/)).toHaveCount(0);
   const { exams } = await readExams(new Uint8Array(settings.exams![0]!));
   expect(exams.roadmap).toBe(roadmap.id);
   expect(exams.papers[0]?.questions.map((q) => q.right)).toEqual([[1], [1], [1]]);
   expect(exams.papers[0]?.questions[0]?.lessons).toEqual([roadmap.stages[0]!.stepIds[0]!]);
   // The same again is not sent again.
   await page.reload();
-  await page.waitForTimeout(12_000);
+  await page.clock.runFor(30_000);
   expect(settings.exams).toHaveLength(1);
 });
 

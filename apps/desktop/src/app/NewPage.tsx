@@ -12,7 +12,7 @@ import { Suggestion } from "./ModelsPage.tsx";
 const LEVELS = ["starter", "intermediate", "advanced"] as const;
 const DEPTHS = ["quick", "solid", "deep"] as const;
 
-const Choices = <T extends string>({
+export const Choices = <T extends string>({
   name,
   title,
   options,

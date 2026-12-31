@@ -16,11 +16,14 @@ import { hub } from "../../server/context.ts";
 import { countOf, examsOf } from "../../server/exams.ts";
 import { authorsOf, copy, suggestionsOf } from "../../server/improve.ts";
 import { ShareError, read, withdraw } from "../../server/sharing.ts";
+import { WHOLE, wishesAt } from "../../server/wishes.ts";
 import { goAlong, isAlong, questionCounts } from "../../server/talk.ts";
 import { Facts, coverOf } from "../cards.tsx";
+import { Wishes } from "../lesson-more.tsx";
 import { RoadMap, outlineOf } from "../map.tsx";
 import { useDone } from "../progress.ts";
 import { localeOf, named, personOf, signedIn, textOf } from "../server.ts";
+import { actOnWish } from "../wish-action.ts";
 import { about, useT } from "../words.ts";
 
 /** The number of an earlier version, from ?version=2. */
@@ -39,12 +42,13 @@ export const loader = async (asked: LoaderFunctionArgs) => {
   if (!found) throw gone();
   const { card, versions, content, shown, keeperId, origin, companions } = found;
   const parts = asked.context.get(hub);
-  const [authors, suggestions, questions, along, exams] = await Promise.all([
+  const [authors, suggestions, questions, along, exams, wishes] = await Promise.all([
     authorsOf(parts, card.id),
     suggestionsOf(parts, card.id),
     questionCounts(parts.db, card.id),
     person ? isAlong(parts.db, person.profile.id, card.id) : false,
     examsOf(parts.db, { owner: keeperId, roadmap: card.id, shared: true }),
+    wishesAt(parts.db, keeperId, card.id, WHOLE, person?.profile.id ?? null),
   ]);
   const { stages, links, outcomes, assumedKnowledge, title, summary, language } = content.roadmap;
   return {
@@ -58,6 +62,7 @@ export const loader = async (asked: LoaderFunctionArgs) => {
     questions,
     along,
     exams: countOf(exams),
+    wishes,
     sources: Object.values(content.sources).map(({ id, title, url, publisher }) => ({
       id,
       title,
@@ -78,6 +83,14 @@ export const action = async (asked: ActionFunctionArgs) => {
   const form = await asked.request.formData();
   const found = await read(parts, id);
   if (!found) throw gone();
+  try {
+    const about = { keeper: found.keeperId, roadmap: id, step: WHOLE, path: `/road/${id}` };
+    if (await actOnWish(asked, form, profile, about)) return { problem: null };
+  } catch (error) {
+    if (error instanceof ShareError)
+      return data({ problem: null, wishProblem: error.problem }, { status: 400 });
+    throw error;
+  }
   switch (textOf(form, "do")) {
     case "along":
     case "alongStop":
@@ -107,8 +120,10 @@ export default function Road() {
   const { t, locale } = useT();
   const { card, versions, shown, mine, road, steps, origin, companions, ...more } =
     useLoaderData<typeof loader>();
-  const { authors, suggestions, questions, along, me, sources, exams } = more;
-  const problem = useActionData<typeof action>()?.problem;
+  const { authors, suggestions, questions, along, me, sources, exams, wishes } = more;
+  const did = useActionData<typeof action>();
+  const problem = did?.problem;
+  const wrong = did && "wishProblem" in did ? did.wishProblem : null;
   const done = useDone(card.id);
   const order = useMemo(() => road.stages.flatMap((s) => s.stepIds), [road]);
   const next = order.find((id) => !done.includes(id));
@@ -293,6 +308,14 @@ export default function Road() {
           </section>
         </div>
       </div>
+      <Wishes
+        whole
+        wishes={wishes}
+        me={me !== null}
+        keeps={mine}
+        named={Boolean(me?.name)}
+        problem={wrong ? t(`hub.problem.${wrong}`) : null}
+      />
       <p className="hub-facts">
         {t("hub.licence")} <Link to={`/road/${card.id}/report`}>{t("hub.report")}</Link>
       </p>

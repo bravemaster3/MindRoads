@@ -3,13 +3,16 @@ import { inTransaction, type Database } from "./db.ts";
 import { notify } from "./notices.ts";
 import { ShareError, type Profile } from "./sharing.ts";
 
+/** Stands where a lesson would, for a comment on the whole roadmap. */
+export const WHOLE = "";
 /**
- * What a reader would change in a lesson, in their own words. Only the reader and the keeper see it.
+ * What a reader would change in a lesson or in the whole roadmap, in their own words. Only the reader and the keeper see it.
  * The keeper takes it over in the app, where a model can write the new lesson.
  */
 export interface Wish {
   id: Id;
   roadmap: string;
+  /** WHOLE when it is about all of it. */
   step: Id;
   author: string | null;
   body: string;

@@ -10,7 +10,7 @@ import {
 } from "@mindroads/format";
 import { useEffect } from "react";
 import { hubLink } from "../host.ts";
-import { hubNow, noteProblem, sentNow, useAccount } from "./account.ts";
+import { hubNow, noteProblem, noteWell, sentNow, useAccount } from "./account.ts";
 import type { Entry } from "./library.ts";
 import { projectNow, useMaker } from "./maker.ts";
 import { papersWithPictures, usePaperStore, type OwnPaper } from "./papers.ts";
@@ -104,6 +104,7 @@ const sendAll = async (roads: readonly Id[], stopped: () => boolean) => {
       try {
         await hubLink.exams(hubNow(), writeExams(exams, pictures));
         localStorage.setItem(SENT, JSON.stringify({ ...sent(), [id]: print }));
+        noteWell();
       } catch (error) {
         noteProblem(error);
       }
@@ -115,7 +116,7 @@ const sendAll = async (roads: readonly Id[], stopped: () => boolean) => {
 
 /** After their roadmap, and not while questions are being sorted or pictures are still coming. */
 export const useExamsOnline = (entries: readonly Entry[] | null) => {
-  const { person, online, keeping } = useAccount();
+  const { person, online, keeping, round } = useAccount();
   const store = usePaperStore();
   const sortings = useSortings();
   const { running } = useMaker();
@@ -135,5 +136,5 @@ export const useExamsOnline = (entries: readonly Entry[] | null) => {
       gone = true;
       clearTimeout(wait);
     };
-  }, [on, entries, sortings, store.added, store.pictures, running]);
+  }, [on, entries, sortings, store.added, store.pictures, running, round]);
 };
